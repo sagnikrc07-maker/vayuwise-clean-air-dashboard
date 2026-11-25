@@ -170,15 +170,7 @@
           <!-- 1. Top Section Greeting & Time Context -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-xs">
             <div class="flex flex-col">
-              <div class="flex items-center gap-space-xs flex-wrap">
-                <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Telemetry &amp; Prognosis</span>
-                <span class="text-on-surface-variant text-label-sm">•</span>
-                <span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary font-medium">
-                  <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
-                  Inversion Model v4.2
-                </span>
-              </div>
-              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface tracking-tight mt-0.5">
+              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface tracking-tight">
                 Live Smog &amp; Clean-Window Intelligence
               </h1>
             </div>
