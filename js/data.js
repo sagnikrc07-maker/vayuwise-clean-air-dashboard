@@ -5,45 +5,40 @@
     delhi: {
       id: "delhi",
       name: "New Delhi, IN",
-      station: "Anand Vihar Monitoring Station, Delhi",
+      shortName: "New Delhi",
+      region: "NCR",
+      lat: 28.6139,
+      lon: 77.2090,
+      trafficPoint: "28.6289,77.2410", // ITO / Ring Road arterial
+      station: "Anand Vihar & ITO Cluster, New Delhi",
       cluster: "Anand Vihar & South Delhi Cluster",
       neighborhoodFilterLabel: "New Delhi Neighborhoods",
-      neighborhoods: [
-        "All Delhi NCR",
-        "Anand Vihar & East Delhi",
-        "South Delhi (GK & Saket)",
-        "Vasant Kunj & Dwarka"
+      neighborhoods: ["All Delhi NCR", "Anand Vihar & East Delhi", "South Delhi (GK & Saket)", "Vasant Kunj & Dwarka"],
+      corridors: [
+        { name: "Ring Road (ITO – Ashram)", peakFactor: 1.15 },
+        { name: "NH-24 / Ghazipur Border", peakFactor: 1.10 },
+        { name: "Outer Ring Rd (Munirka)", peakFactor: 0.95 }
       ],
       severe: {
-        aqi: 368,
-        category: "Severe Smog",
-        standard: "US AQI Standard",
+        aqi: 368, category: "Severe Smog", standard: "US AQI Standard",
         categoryDesc: "Category 5 · Hazardous to all demographics",
-        tierColor: "error",
-        pm25: 218,
-        pm25Note: "14.5x WHO 24h guide",
-        pm10: 310,
-        pm10Note: "High coarse particulates",
-        no2: 64,
-        no2Note: "Dense traffic emissions",
-        alertTitle: "Emergency Atmospheric Notice",
-        alertTag: "Ground Trapping Event",
-        alertMsg:
-          "Severe Winter Inversion Active — Morning smog is trapped near ground level. Use N95 masks for school commutes and move seniors' walks indoors until 1:00 PM.",
+        pm25: 218, pm25Note: "14.5x WHO 24h guide",
+        pm10: 310, pm10Note: "High coarse particulates",
+        no2: 64, no2Note: "Dense traffic emissions",
+        co: 2100, o3: 14, so2: 48,
+        tempC: 14.2, humidity: 74, windKmh: 3.1, windDir: 295, boundaryM: 115,
+        alertTitle: "Emergency Atmospheric Notice", alertTag: "Ground Trapping Event",
+        alertMsg: "Severe Winter Inversion Active — Morning smog is trapped near ground level. Use N95 masks for school commutes and move seniors' walks indoors until 1:00 PM.",
         briefDepressed: "78%",
-        briefText:
-          "Cold stagnant air is trapping diesel and industrial particulates close to the soil line. Ventilation efficiency is currently depressed by <strong>78%</strong>. Keep all street-facing windows sealed through morning hours.",
+        briefText: "Cold stagnant air is trapping diesel and industrial particulates close to the soil line. Ventilation efficiency is currently depressed by <strong>78%</strong>. Keep all street-facing windows sealed through morning hours.",
         infiltrationRisk: "Indoor Infiltration Risk: High",
         infiltrationDesc: "Operate mechanical HEPA filters on fan speed 3; avoid opening balcony apertures.",
         nextShiftTitle: "Next Airflow Shift: ~12:45 PM",
         nextShiftDesc: "Solar thermal convective mixing begins breaking boundary cap, creating a 3-hour relief pocket.",
         confidence: "Confidence: 94% · ECMWF Assimilation",
-        cleanWindowRange: "1:00 PM – 4:00 PM",
-        cleanWindowAqi: "~195",
+        cleanWindowRange: "1:00 PM – 4:00 PM", cleanWindowAqi: "~195",
         cleanWindowSummary: "Boundary layer unlatched · Sun heating",
-        bestHourIdx: 14, // 2P
-        bestHourDesc: "Ideal for dog walks & brief outdoor errands",
-        cleanIndices: [13, 14, 15], // 1P, 2P, 3P
+        bestHourIdx: 14, bestHourDesc: "Ideal for dog walks & brief outdoor errands", cleanIndices: [13, 14, 15],
         hourly: [
           { label: "12A", full: "12:00 AM", aqi: 372, note: "Overnight inversion locking ground soot" },
           { label: "1A", full: "1:00 AM", aqi: 380, note: "Boundary layer dropping below 110m" },
@@ -54,7 +49,7 @@
           { label: "6A", full: "6:00 AM", aqi: 405, note: "Early commuter & biomass spike" },
           { label: "7A", full: "7:00 AM", aqi: 412, note: "Peak morning rush hour lock" },
           { label: "8A", full: "8:00 AM", aqi: 388, note: "School bus corridors congested" },
-          { label: "9A", full: "9:00 AM", aqi: 368, note: "Current reading · Keep windows sealed", isNow: true },
+          { label: "9A", full: "9:00 AM", aqi: 368, note: "Simulated peak reading · Keep windows sealed", isNow: true },
           { label: "10A", full: "10:00 AM", aqi: 340, note: "Early solar warming beginning" },
           { label: "11A", full: "11:00 AM", aqi: 290, note: "Inversion ceiling slowly lifting" },
           { label: "12P", full: "12:00 PM", aqi: 235, note: "Transition toward convective mixing" },
@@ -72,430 +67,294 @@
         ]
       },
       baseline: {
-        aqi: 88,
-        category: "Moderate Air",
-        standard: "US AQI Standard",
-        categoryDesc: "Category 2 · Acceptable; sensitive groups monitor prolonged exertion",
-        tierColor: "secondary",
-        pm25: 29,
-        pm25Note: "1.9x WHO 24h guide",
-        pm10: 68,
-        pm10Note: "Moderate coarse dust",
-        no2: 24,
-        no2Note: "Normal urban flow",
-        alertTitle: "Clean Dispersion Advisory",
-        alertTag: "Active Boundary Mixing",
-        alertMsg:
-          "Favorable NW surface winds (14 km/h) are dispersing surface particulates. Natural cross-ventilation is safe for most rooms until evening rush.",
-        briefDepressed: "12%",
-        briefText:
-          "Steady afternoon winds are clearing urban traffic exhaust efficiently. Boundary mixing height exceeds <strong>950m</strong>, allowing safe morning walks and natural bedroom ventilation.",
-        infiltrationRisk: "Indoor Infiltration Risk: Low",
-        infiltrationDesc: "Cross-ventilate bedrooms for 30 minutes; standard window screens sufficient.",
-        nextShiftTitle: "Extended Clean Pocket: All Afternoon",
-        nextShiftDesc: "Steady wind corridor preserves moderate-to-good breathing conditions through 5:30 PM.",
-        confidence: "Confidence: 96% · ECMWF Assimilation",
-        cleanWindowRange: "10:00 AM – 5:00 PM",
-        cleanWindowAqi: "~62",
-        cleanWindowSummary: "Steady breeze · Healthy mixing",
-        bestHourIdx: 14,
-        bestHourDesc: "Prime outdoor exercise & family park window",
-        cleanIndices: [10, 11, 12, 13, 14, 15, 16],
+        aqi: 186, category: "Unhealthy", standard: "US AQI Standard",
+        categoryDesc: "Category 3 · Unhealthy ambient air; sensitive groups reduce exertion",
+        pm25: 140, pm25Note: "9.3x WHO 24h guide",
+        pm10: 142, pm10Note: "Elevated fine & coarse load",
+        no2: 47, no2Note: "High urban traffic NO₂",
+        co: 2100, o3: 10, so2: 53,
+        tempC: 16.5, humidity: 67, windKmh: 3.5, windDir: 285, boundaryM: 220,
+        alertTitle: "Urban Pollution & Dispersion Notice", alertTag: "Moderate Wind Mixing",
+        alertMsg: "Elevated PM2.5 and evening arterial NO₂ detected across Delhi NCR. Keep roadside windows closed during commute peaks and ventilate during afternoon mixing.",
+        briefDepressed: "48%",
+        briefText: "Light winds (3.5 km/h) are slowing afternoon dispersion across central Delhi. Afternoon convective mixing offers the best outdoor relief pocket.",
+        infiltrationRisk: "Indoor Infiltration Risk: Moderate–High",
+        infiltrationDesc: "Avoid opening road-facing windows during morning/evening rush hours.",
+        nextShiftTitle: "Next Clean Pocket: Afternoon Mixing",
+        nextShiftDesc: "Afternoon solar heating increases vertical mixing height for safer errands.",
+        confidence: "Confidence: 95% · Open-Meteo CAMS",
+        cleanWindowRange: "1:00 PM – 4:00 PM", cleanWindowAqi: "~138",
+        cleanWindowSummary: "Solar mixing · Lower road soot",
+        bestHourIdx: 14, bestHourDesc: "Best afternoon pocket for brief outdoor errands", cleanIndices: [13, 14, 15],
         hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 96, note: "Mild overnight settling" },
-          { label: "1A", full: "1:00 AM", aqi: 94, note: "Calm nighttime conditions" },
-          { label: "2A", full: "2:00 AM", aqi: 92, note: "Light traffic baseline" },
-          { label: "3A", full: "3:00 AM", aqi: 90, note: "Stable surface layer" },
-          { label: "4A", full: "4:00 AM", aqi: 89, note: "Cool pre-dawn air" },
-          { label: "5A", full: "5:00 AM", aqi: 92, note: "Safe for light outdoor walks" },
-          { label: "6A", full: "6:00 AM", aqi: 98, note: "Morning commute starting" },
-          { label: "7A", full: "7:00 AM", aqi: 105, note: "Moderate rush hour bump" },
-          { label: "8A", full: "8:00 AM", aqi: 98, note: "Winds picking up to 11 km/h" },
-          { label: "9A", full: "9:00 AM", aqi: 88, note: "Current reading · Good ventilation", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 76, note: "Fresh NW breeze clearing haze" },
-          { label: "11A", full: "11:00 AM", aqi: 68, note: "Open balconies for fresh air" },
-          { label: "12P", full: "12:00 PM", aqi: 64, note: "Strong convective dispersion" },
-          { label: "1P", full: "1:00 PM", aqi: 60, note: "Cleanest daytime stretch" },
-          { label: "2P", full: "2:00 PM", aqi: 58, note: "Prime outdoor exercise & family park window" },
-          { label: "3P", full: "3:00 PM", aqi: 62, note: "Ideal for seniors & school sports" },
-          { label: "4P", full: "4:00 PM", aqi: 69, note: "Clear visibility & low PM2.5" },
-          { label: "5P", full: "5:00 PM", aqi: 79, note: "Evening traffic starting" },
-          { label: "6P", full: "6:00 PM", aqi: 92, note: "Moderate commute corridor spike" },
-          { label: "7P", full: "7:00 PM", aqi: 104, note: "Close roadside windows" },
-          { label: "8P", full: "8:00 PM", aqi: 108, note: "Peak evening road density" },
-          { label: "9P", full: "9:00 PM", aqi: 102, note: "Settling down post-dinner" },
-          { label: "10P", full: "10:00 PM", aqi: 96, note: "Moderate nighttime baseline" },
-          { label: "11P", full: "11:00 PM", aqi: 92, note: "Steady airflow overnight" }
-        ]
-      }
-    },
-    gurugram: {
-      id: "gurugram",
-      name: "Gurugram, IN",
-      station: "Sector 51 NISE Station, Gurugram",
-      cluster: "DLF Phase IV & Golf Course Road",
-      neighborhoodFilterLabel: "Gurugram Sectors",
-      neighborhoods: ["All Gurugram", "DLF Phase I–V", "Sohna Road Cluster", "Cyber City Corridor"],
-      severe: {
-        aqi: 342,
-        category: "Severe Smog",
-        standard: "US AQI Standard",
-        categoryDesc: "Category 5 · Hazardous particulate buildup along expressways",
-        tierColor: "error",
-        pm25: 196,
-        pm25Note: "13.1x WHO 24h guide",
-        pm10: 295,
-        pm10Note: "Construction & road dust",
-        no2: 58,
-        no2Note: "NH-48 freight exhaust",
-        alertTitle: "Emergency Atmospheric Notice",
-        alertTag: "Expressway Dust & Inversion",
-        alertMsg:
-          "Thermal inversion trapping construction dust and NH-48 diesel soot. Keep balcony sliders locked and run kitchen exhaust during meal prep.",
-        briefDepressed: "74%",
-        briefText:
-          "Coarse construction PM10 and fine traffic soot are pooling across high-rise podium levels. Ventilation efficiency is down <strong>74%</strong> until afternoon sun lifts the cap.",
-        infiltrationRisk: "Indoor Infiltration Risk: High",
-        infiltrationDesc: "High-rise balcony sliding tracks leak soot; place draft stoppers along tracks.",
-        nextShiftTitle: "Next Airflow Shift: ~1:15 PM",
-        nextShiftDesc: "Afternoon gusts (9 km/h) open a clean dispersion window through 4:00 PM.",
-        confidence: "Confidence: 92% · ECMWF Assimilation",
-        cleanWindowRange: "1:15 PM – 4:15 PM",
-        cleanWindowAqi: "~178",
-        cleanWindowSummary: "Afternoon breeze · Dust settling",
-        bestHourIdx: 14,
-        bestHourDesc: "Best pocket for brief outdoor errands & dog walks",
-        cleanIndices: [13, 14, 15],
-        hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 348, note: "Nighttime settling" },
-          { label: "1A", full: "1:00 AM", aqi: 356, note: "Low mixing height" },
-          { label: "2A", full: "2:00 AM", aqi: 362, note: "NH-48 nocturnal trucks" },
-          { label: "3A", full: "3:00 AM", aqi: 368, note: "Stagnant cold pocket" },
-          { label: "4A", full: "4:00 AM", aqi: 372, note: "Pre-dawn peak" },
-          { label: "5A", full: "5:00 AM", aqi: 366, note: "Avoid early morning jogs" },
-          { label: "6A", full: "6:00 AM", aqi: 378, note: "Morning commute starts" },
-          { label: "7A", full: "7:00 AM", aqi: 386, note: "Peak office traffic lock" },
-          { label: "8A", full: "8:00 AM", aqi: 362, note: "Slow morning dispersion" },
-          { label: "9A", full: "9:00 AM", aqi: 342, note: "Current reading · Keep sealed", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 312, note: "Gradual warming" },
-          { label: "11A", full: "11:00 AM", aqi: 268, note: "Mixing layer rising" },
-          { label: "12P", full: "12:00 PM", aqi: 215, note: "Moderate relief approaching" },
-          { label: "1P", full: "1:00 PM", aqi: 186, note: "Safe window opening" },
-          { label: "2P", full: "2:00 PM", aqi: 175, note: "Best pocket for brief outdoor errands & dog walks" },
-          { label: "3P", full: "3:00 PM", aqi: 180, note: "Cross-ventilate bedrooms 20 mins" },
-          { label: "4P", full: "4:00 PM", aqi: 198, note: "Closing clean pocket" },
-          { label: "5P", full: "5:00 PM", aqi: 238, note: "Evening inversion returns" },
-          { label: "6P", full: "6:00 PM", aqi: 272, note: "Rush hour buildup" },
-          { label: "7P", full: "7:00 PM", aqi: 298, note: "Close balcony sliders" },
-          { label: "8P", full: "8:00 PM", aqi: 320, note: "High nocturnal PM2.5" },
-          { label: "9P", full: "9:00 PM", aqi: 334, note: "Stagnant surface air" },
-          { label: "10P", full: "10:00 PM", aqi: 345, note: "Seal sleeping rooms" },
-          { label: "11P", full: "11:00 PM", aqi: 350, note: "Overnight inversion lock" }
-        ]
-      },
-      baseline: {
-        aqi: 74,
-        category: "Moderate Air",
-        standard: "US AQI Standard",
-        categoryDesc: "Category 2 · Clear skies with mild roadway dust",
-        tierColor: "secondary",
-        pm25: 23,
-        pm25Note: "1.5x WHO 24h guide",
-        pm10: 54,
-        pm10Note: "Mild ambient dust",
-        no2: 19,
-        no2Note: "Light traffic NO₂",
-        alertTitle: "Clean Dispersion Advisory",
-        alertTag: "Open Window Day",
-        alertMsg:
-          "Brisk afternoon winds keep particulate concentrations low across Cyber City and Sector 51. Great afternoon for outdoor play.",
-        briefDepressed: "8%",
-        briefText:
-          "Active horizontal airflow is preventing road dust buildup. Natural cross-ventilation can replace trapped indoor CO₂ efficiently.",
-        infiltrationRisk: "Indoor Infiltration Risk: Low",
-        infiltrationDesc: "Open opposite windows for 25 minutes during midday.",
-        nextShiftTitle: "Clean Pocket: 9:30 AM – 5:30 PM",
-        nextShiftDesc: "Clear conditions hold steady throughout daylight hours.",
-        confidence: "Confidence: 95% · ECMWF Assimilation",
-        cleanWindowRange: "9:30 AM – 5:30 PM",
-        cleanWindowAqi: "~54",
-        cleanWindowSummary: "Fresh breeze · Clear air",
-        bestHourIdx: 14,
-        bestHourDesc: "Optimal outdoor running & cycling window",
-        cleanIndices: [10, 11, 12, 13, 14, 15, 16],
-        hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 82, note: "Calm overnight" },
-          { label: "1A", full: "1:00 AM", aqi: 80, note: "Quiet corridor" },
-          { label: "2A", full: "2:00 AM", aqi: 78, note: "Clear air" },
-          { label: "3A", full: "3:00 AM", aqi: 76, note: "Minimal dust" },
-          { label: "4A", full: "4:00 AM", aqi: 75, note: "Fresh pre-dawn" },
-          { label: "5A", full: "5:00 AM", aqi: 78, note: "Good for early runners" },
-          { label: "6A", full: "6:00 AM", aqi: 84, note: "Mild commute start" },
-          { label: "7A", full: "7:00 AM", aqi: 88, note: "Light traffic bump" },
-          { label: "8A", full: "8:00 AM", aqi: 81, note: "Breeze picking up" },
-          { label: "9A", full: "9:00 AM", aqi: 74, note: "Current reading · Moderate & clear", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 66, note: "Healthy ventilation" },
-          { label: "11A", full: "11:00 AM", aqi: 58, note: "Air out bedrooms" },
-          { label: "12P", full: "12:00 PM", aqi: 54, note: "Cleanest midday" },
-          { label: "1P", full: "1:00 PM", aqi: 50, note: "Good AQI tier" },
-          { label: "2P", full: "2:00 PM", aqi: 48, note: "Optimal outdoor running & cycling window" },
-          { label: "3P", full: "3:00 PM", aqi: 52, note: "Great for kids & seniors" },
-          { label: "4P", full: "4:00 PM", aqi: 58, note: "Sustained airflow" },
-          { label: "5P", full: "5:00 PM", aqi: 66, note: "Mild evening breeze" },
-          { label: "6P", full: "6:00 PM", aqi: 76, note: "Evening traffic" },
-          { label: "7P", full: "7:00 PM", aqi: 86, note: "Moderate rush hour" },
-          { label: "8P", full: "8:00 PM", aqi: 88, note: "Normal evening" },
-          { label: "9P", full: "9:00 PM", aqi: 84, note: "Settling down" },
-          { label: "10P", full: "10:00 PM", aqi: 80, note: "Clear evening" },
-          { label: "11P", full: "11:00 PM", aqi: 78, note: "Calm overnight" }
+          { label: "12A", full: "12:00 AM", aqi: 196, note: "Overnight settling" },
+          { label: "1A", full: "1:00 AM", aqi: 194, note: "Calm nighttime" },
+          { label: "2A", full: "2:00 AM", aqi: 190, note: "Light freight corridor" },
+          { label: "3A", full: "3:00 AM", aqi: 188, note: "Stable boundary layer" },
+          { label: "4A", full: "4:00 AM", aqi: 186, note: "Cool pre-dawn air" },
+          { label: "5A", full: "5:00 AM", aqi: 192, note: "Morning mist forming" },
+          { label: "6A", full: "6:00 AM", aqi: 204, note: "Commute starting" },
+          { label: "7A", full: "7:00 AM", aqi: 218, note: "Morning rush buildup" },
+          { label: "8A", full: "8:00 AM", aqi: 208, note: "School corridor traffic" },
+          { label: "9A", full: "9:00 AM", aqi: 186, note: "Dispersion beginning", isNow: true },
+          { label: "10A", full: "10:00 AM", aqi: 168, note: "Winds lifting haze" },
+          { label: "11A", full: "11:00 AM", aqi: 152, note: "Improving visibility" },
+          { label: "12P", full: "12:00 PM", aqi: 142, note: "Midday warming" },
+          { label: "1P", full: "1:00 PM", aqi: 136, note: "Cleanest daytime stretch" },
+          { label: "2P", full: "2:00 PM", aqi: 132, note: "Best afternoon pocket for brief outdoor errands" },
+          { label: "3P", full: "3:00 PM", aqi: 138, note: "Cross-ventilate bedrooms" },
+          { label: "4P", full: "4:00 PM", aqi: 148, note: "Winds tapering down" },
+          { label: "5P", full: "5:00 PM", aqi: 168, note: "Evening rush starting" },
+          { label: "6P", full: "6:00 PM", aqi: 182, note: "Arterial corridor buildup" },
+          { label: "7P", full: "7:00 PM", aqi: 194, note: "Close roadside windows" },
+          { label: "8P", full: "8:00 PM", aqi: 198, note: "Peak evening traffic density" },
+          { label: "9P", full: "9:00 PM", aqi: 192, note: "Evening settling" },
+          { label: "10P", full: "10:00 PM", aqi: 186, note: "Late evening baseline" },
+          { label: "11P", full: "11:00 PM", aqi: 184, note: "Overnight steady haze" }
         ]
       }
     },
     mumbai: {
       id: "mumbai",
       name: "Mumbai, IN",
-      station: "Bandra Kurla Complex Station, Mumbai",
+      shortName: "Mumbai",
+      region: "Maharashtra",
+      lat: 19.0760,
+      lon: 72.8777,
+      trafficPoint: "19.0652,72.8644", // BKC / Western Express Hwy
+      station: "Bandra Kurla Complex & Worli, Mumbai",
       cluster: "Bandra, Dadar & Lower Parel",
       neighborhoodFilterLabel: "Mumbai Wards",
       neighborhoods: ["All Mumbai", "Bandra & Khar", "Powai & Chandivali", "South Mumbai"],
-      severe: {
-        aqi: 238,
-        category: "Very Unhealthy",
-        standard: "US AQI Standard",
-        categoryDesc: "Category 4 · Coastal haze & delayed sea breeze",
-        tierColor: "error",
-        pm25: 132,
-        pm25Note: "8.8x WHO 24h guide",
-        pm10: 215,
-        pm10Note: "Metro & coastal construction dust",
-        no2: 49,
-        no2Note: "Western Express Highway congestion",
-        alertTitle: "Coastal Haze Advisory",
-        alertTag: "Delayed Sea Breeze",
-        alertMsg:
-          "Stagnant land breeze is holding construction dust and highway exhaust inland until the 2:00 PM sea breeze arrives. Use N95 masks along arterial roads.",
-        briefDepressed: "56%",
-        briefText:
-          "High coastal humidity coupled with delayed afternoon sea breeze is slowing dispersion by <strong>56%</strong>. Keep road-facing windows shut during morning rush.",
-        infiltrationRisk: "Indoor Infiltration Risk: Elevated",
-        infiltrationDesc: "Humidity swells fine droplets; run AC on dry/recirculate mode or damp-wipe sills.",
-        nextShiftTitle: "Sea Breeze Shift: ~2:00 PM",
-        nextShiftDesc: "Onshore Arabian Sea winds sweep out trapped urban particulates for 4 hours.",
-        confidence: "Confidence: 91% · Coastal Mesoscale Model",
-        cleanWindowRange: "2:00 PM – 5:30 PM",
-        cleanWindowAqi: "~118",
-        cleanWindowSummary: "Arabian Sea breeze active",
-        bestHourIdx: 15,
-        bestHourDesc: "Sea breeze clears marine drive & local parks",
-        cleanIndices: [14, 15, 16],
-        hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 245, note: "Humid stagnant night" },
-          { label: "1A", full: "1:00 AM", aqi: 248, note: "Land breeze trapping haze" },
-          { label: "2A", full: "2:00 AM", aqi: 252, note: "High humidity" },
-          { label: "3A", full: "3:00 AM", aqi: 250, note: "Low wind speed" },
-          { label: "4A", full: "4:00 AM", aqi: 246, note: "Coastal mist + soot" },
-          { label: "5A", full: "5:00 AM", aqi: 242, note: "Keep jogs indoors" },
-          { label: "6A", full: "6:00 AM", aqi: 255, note: "Early commute spike" },
-          { label: "7A", full: "7:00 AM", aqi: 268, note: "Highway traffic peak" },
-          { label: "8A", full: "8:00 AM", aqi: 252, note: "Dense morning haze" },
-          { label: "9A", full: "9:00 AM", aqi: 238, note: "Current reading · Keep sealed", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 218, note: "Gradual thermal lift" },
-          { label: "11A", full: "11:00 AM", aqi: 194, note: "Pre-sea-breeze transition" },
-          { label: "12P", full: "12:00 PM", aqi: 168, note: "Visibility improving" },
-          { label: "1P", full: "1:00 PM", aqi: 142, note: "Onshore breeze starting" },
-          { label: "2P", full: "2:00 PM", aqi: 118, note: "Clean sea breeze corridor" },
-          { label: "3P", full: "3:00 PM", aqi: 112, note: "Sea breeze clears marine drive & local parks" },
-          { label: "4P", full: "4:00 PM", aqi: 122, note: "Best window to open sea-facing windows" },
-          { label: "5P", full: "5:00 PM", aqi: 148, note: "Evening traffic building" },
-          { label: "6P", full: "6:00 PM", aqi: 178, note: "Commute surge" },
-          { label: "7P", full: "7:00 PM", aqi: 204, note: "Breeze weakening" },
-          { label: "8P", full: "8:00 PM", aqi: 218, note: "Evening haze returns" },
-          { label: "9P", full: "9:00 PM", aqi: 228, note: "Close arterial-facing windows" },
-          { label: "10P", full: "10:00 PM", aqi: 236, note: "Overnight coastal haze" },
-          { label: "11P", full: "11:00 PM", aqi: 242, note: "Land breeze resumes" }
-        ]
-      },
-      baseline: {
-        aqi: 52,
-        category: "Moderate Air",
-        standard: "US AQI Standard",
-        categoryDesc: "Category 2 · Clean coastal air quality",
-        tierColor: "secondary",
-        pm25: 14,
-        pm25Note: "Near WHO 24h guide",
-        pm10: 42,
-        pm10Note: "Low coastal particulate",
-        no2: 16,
-        no2Note: "Well-dispersed exhaust",
-        alertTitle: "Coastal Clean Air Window",
-        alertTag: "Brisk Sea Breeze",
-        alertMsg:
-          "Strong onshore Arabian Sea winds are maintaining crisp visibility and healthy air across Mumbai. Ideal conditions for outdoor sports.",
-        briefDepressed: "4%",
-        briefText:
-          "Consistent marine airflow keeps particulate accumulation minimal across residential zones. Enjoy full natural ventilation today.",
-        infiltrationRisk: "Indoor Infiltration Risk: Very Low",
-        infiltrationDesc: "Keep balcony doors open for natural airflow throughout the afternoon.",
-        nextShiftTitle: "Clean Air Window: All Day",
-        nextShiftDesc: "Steady onshore breeze maintains clean air through late evening.",
-        confidence: "Confidence: 97% · Coastal Mesoscale Model",
-        cleanWindowRange: "9:00 AM – 8:00 PM",
-        cleanWindowAqi: "~46",
-        cleanWindowSummary: "Clean marine breeze",
-        bestHourIdx: 15,
-        bestHourDesc: "Crisp coastal air for running & outdoor workouts",
-        cleanIndices: [10, 11, 12, 13, 14, 15, 16, 17],
-        hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 58, note: "Calm sea air" },
-          { label: "1A", full: "1:00 AM", aqi: 56, note: "Clean night" },
-          { label: "2A", full: "2:00 AM", aqi: 54, note: "Light winds" },
-          { label: "3A", full: "3:00 AM", aqi: 52, note: "Crisp coastal baseline" },
-          { label: "4A", full: "4:00 AM", aqi: 50, note: "Fresh air" },
-          { label: "5A", full: "5:00 AM", aqi: 54, note: "Great for sunrise run" },
-          { label: "6A", full: "6:00 AM", aqi: 58, note: "Early commute" },
-          { label: "7A", full: "7:00 AM", aqi: 62, note: "Light rush hour" },
-          { label: "8A", full: "8:00 AM", aqi: 56, note: "Sea breeze rising" },
-          { label: "9A", full: "9:00 AM", aqi: 52, note: "Current reading · Clean air", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 48, note: "Good AQI tier" },
-          { label: "11A", full: "11:00 AM", aqi: 45, note: "Fresh marine air" },
-          { label: "12P", full: "12:00 PM", aqi: 44, note: "Healthy daytime pocket" },
-          { label: "1P", full: "1:00 PM", aqi: 42, note: "Cleanest midday" },
-          { label: "2P", full: "2:00 PM", aqi: 40, note: "Peak coastal clarity" },
-          { label: "3P", full: "3:00 PM", aqi: 39, note: "Crisp coastal air for running & outdoor workouts" },
-          { label: "4P", full: "4:00 PM", aqi: 42, note: "Safe outdoor play" },
-          { label: "5P", full: "5:00 PM", aqi: 48, note: "Pleasant promenade air" },
-          { label: "6P", full: "6:00 PM", aqi: 56, note: "Mild evening commute" },
-          { label: "7P", full: "7:00 PM", aqi: 60, note: "Normal evening" },
-          { label: "8P", full: "8:00 PM", aqi: 62, note: "Light traffic" },
-          { label: "9P", full: "9:00 PM", aqi: 58, note: "Calm night" },
-          { label: "10P", full: "10:00 PM", aqi: 55, note: "Fresh breeze" },
-          { label: "11P", full: "11:00 PM", aqi: 53, note: "Clean night baseline" }
-        ]
-      }
+      corridors: [
+        { name: "Western Express Hwy (BKC)", peakFactor: 1.18 },
+        { name: "Eastern Express / Sion", peakFactor: 1.08 },
+        { name: "Bandra-Worli Sea Link", peakFactor: 0.85 }
+      ]
     },
     bengaluru: {
       id: "bengaluru",
       name: "Bengaluru, IN",
-      station: "Hebbal & Silk Board Station, Bengaluru",
+      shortName: "Bengaluru",
+      region: "Karnataka",
+      lat: 12.9716,
+      lon: 77.5946,
+      trafficPoint: "12.9177,77.6238", // Silk Board / ORR
+      station: "Hebbal & Silk Board Cluster, Bengaluru",
       cluster: "Indiranagar, Koramangala & Hebbal",
       neighborhoodFilterLabel: "Bengaluru Zones",
       neighborhoods: ["All Bengaluru", "Indiranagar & East", "Koramangala & HSR", "Hebbal & North"],
-      severe: {
-        aqi: 168,
-        category: "Unhealthy",
-        standard: "US AQI Standard",
-        categoryDesc: "Category 3 · Morning fog & Outer Ring Road bottleneck",
-        tierColor: "error",
-        pm25: 84,
-        pm25Note: "5.6x WHO 24h guide",
-        pm10: 142,
-        pm10Note: "Road corridor dust",
-        no2: 44,
-        no2Note: "Idling traffic corridors",
-        alertTitle: "Morning Smog & Traffic Notice",
-        alertTag: "Cool Morning Inversion",
-        alertMsg:
-          "Cool morning mist is holding Outer Ring Road exhaust low until 11:30 AM. Use N95 on two-wheeler commutes and delay outdoor jogs until midday.",
-        briefDepressed: "42%",
-        briefText:
-          "Cool overnight temperatures around 14°C created a shallow morning mist layer, trapping traffic particulates near arterial roads by <strong>42%</strong>.",
-        infiltrationRisk: "Indoor Infiltration Risk: Moderate",
-        infiltrationDesc: "Keep main-road facing windows shut during 8–10 AM traffic peaks.",
-        nextShiftTitle: "Next Airflow Shift: ~11:45 AM",
-        nextShiftDesc: "Plateau winds clear morning mist quickly for a long midday clean pocket.",
-        confidence: "Confidence: 93% · Plateau Dispersion Model",
-        cleanWindowRange: "12:00 PM – 4:30 PM",
-        cleanWindowAqi: "~78",
-        cleanWindowSummary: "Plateau sun & breeze clearing",
-        bestHourIdx: 14,
-        bestHourDesc: "Clear & pleasant afternoon for parks & errands",
-        cleanIndices: [12, 13, 14, 15],
-        hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 156, note: "Cool night settling" },
-          { label: "1A", full: "1:00 AM", aqi: 160, note: "Light fog forming" },
-          { label: "2A", full: "2:00 AM", aqi: 164, note: "Shallow boundary cap" },
-          { label: "3A", full: "3:00 AM", aqi: 166, note: "Cool mist pocket" },
-          { label: "4A", full: "4:00 AM", aqi: 170, note: "Pre-dawn mist peak" },
-          { label: "5A", full: "5:00 AM", aqi: 168, note: "Avoid arterial road jogs" },
-          { label: "6A", full: "6:00 AM", aqi: 174, note: "School commute starts" },
-          { label: "7A", full: "7:00 AM", aqi: 184, note: "Peak morning traffic" },
-          { label: "8A", full: "8:00 AM", aqi: 178, note: "ORR corridor buildup" },
-          { label: "9A", full: "9:00 AM", aqi: 168, note: "Current reading · Keep roadside shut", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 142, note: "Mist lifting fast" },
-          { label: "11A", full: "11:00 AM", aqi: 112, note: "Sun breaking mist" },
-          { label: "12P", full: "12:00 PM", aqi: 86, note: "Clean window starting" },
-          { label: "1P", full: "1:00 PM", aqi: 78, note: "Good ventilation window" },
-          { label: "2P", full: "2:00 PM", aqi: 72, note: "Clear & pleasant afternoon for parks & errands" },
-          { label: "3P", full: "3:00 PM", aqi: 76, note: "Cross-ventilate bedrooms" },
-          { label: "4P", full: "4:00 PM", aqi: 84, note: "Safe outdoor errands" },
-          { label: "5P", full: "5:00 PM", aqi: 108, note: "Evening rush starts" },
-          { label: "6P", full: "6:00 PM", aqi: 136, note: "Silk Board / ORR traffic" },
-          { label: "7P", full: "7:00 PM", aqi: 152, note: "Close roadside windows" },
-          { label: "8P", full: "8:00 PM", aqi: 160, note: "Evening cooling" },
-          { label: "9P", full: "9:00 PM", aqi: 158, note: "Moderate night haze" },
-          { label: "10P", full: "10:00 PM", aqi: 154, note: "Calm late night" },
-          { label: "11P", full: "11:00 PM", aqi: 150, note: "Overnight baseline" }
-        ]
-      },
-      baseline: {
-        aqi: 44,
-        category: "Good Air",
-        standard: "US AQI Standard",
-        categoryDesc: "Category 1 · Clean air with minimal particulate load",
-        tierColor: "secondary",
-        pm25: 11,
-        pm25Note: "Within WHO 24h guide",
-        pm10: 32,
-        pm10Note: "Minimal road dust",
-        no2: 14,
-        no2Note: "Well-dispersed",
-        alertTitle: "Clean Air Window Active",
-        alertTag: "Optimal Plateau Breeze",
-        alertMsg:
-          "Clean easterly winds and recent showers keep PM2.5 well within safe ranges across Bengaluru. Enjoy open windows and outdoor exercise.",
-        briefDepressed: "2%",
-        briefText:
-          "Crisp Deccan plateau breezes are maintaining pristine indoor-to-outdoor airflow. No containment measures required today.",
-        infiltrationRisk: "Indoor Infiltration Risk: Minimal",
-        infiltrationDesc: "Open windows throughout the day to flush indoor CO₂ naturally.",
-        nextShiftTitle: "Clean Air: Full Day",
-        nextShiftDesc: "Steady breeze sustains Good AQI across all neighborhoods.",
-        confidence: "Confidence: 98% · Plateau Dispersion Model",
-        cleanWindowRange: "All Day (6:00 AM – 10:00 PM)",
-        cleanWindowAqi: "~42",
-        cleanWindowSummary: "Crisp & clean plateau air",
-        bestHourIdx: 14,
-        bestHourDesc: "Ideal all-day conditions for parks & exercise",
-        cleanIndices: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
-        hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 46, note: "Clean night air" },
-          { label: "1A", full: "1:00 AM", aqi: 45, note: "Fresh air" },
-          { label: "2A", full: "2:00 AM", aqi: 44, note: "Clean baseline" },
-          { label: "3A", full: "3:00 AM", aqi: 42, note: "Minimal emissions" },
-          { label: "4A", full: "4:00 AM", aqi: 42, note: "Crisp pre-dawn" },
-          { label: "5A", full: "5:00 AM", aqi: 44, note: "Ideal morning run" },
-          { label: "6A", full: "6:00 AM", aqi: 48, note: "Clean sunrise" },
-          { label: "7A", full: "7:00 AM", aqi: 52, note: "Light commute" },
-          { label: "8A", full: "8:00 AM", aqi: 48, note: "Fresh morning" },
-          { label: "9A", full: "9:00 AM", aqi: 44, note: "Current reading · Good tier", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 40, note: "Crisp air" },
-          { label: "11A", full: "11:00 AM", aqi: 38, note: "Optimal ventilation" },
-          { label: "12P", full: "12:00 PM", aqi: 36, note: "Peak clarity" },
-          { label: "1P", full: "1:00 PM", aqi: 35, note: "Pure outdoor air" },
-          { label: "2P", full: "2:00 PM", aqi: 34, note: "Ideal all-day conditions for parks & exercise" },
-          { label: "3P", full: "3:00 PM", aqi: 36, note: "Pleasant breeze" },
-          { label: "4P", full: "4:00 PM", aqi: 40, note: "Great for school sports" },
-          { label: "5P", full: "5:00 PM", aqi: 46, note: "Mild evening" },
-          { label: "6P", full: "6:00 PM", aqi: 52, note: "Moderate traffic" },
-          { label: "7P", full: "7:00 PM", aqi: 54, note: "Evening breeze" },
-          { label: "8P", full: "8:00 PM", aqi: 52, note: "Clean evening" },
-          { label: "9P", full: "9:00 PM", aqi: 48, note: "Fresh night air" },
-          { label: "10P", full: "10:00 PM", aqi: 46, note: "Calm overnight" },
-          { label: "11P", full: "11:00 PM", aqi: 45, note: "Clean baseline" }
-        ]
-      }
+      corridors: [
+        { name: "Outer Ring Rd (Marathahalli)", peakFactor: 1.25 },
+        { name: "Silk Board – Hosur Rd", peakFactor: 1.22 },
+        { name: "Hebbal Flyover (NH-44)", peakFactor: 1.05 }
+      ]
+    },
+    hyderabad: {
+      id: "hyderabad",
+      name: "Hyderabad, IN",
+      shortName: "Hyderabad",
+      region: "Telangana",
+      lat: 17.3850,
+      lon: 78.4867,
+      trafficPoint: "17.4435,78.3772", // HITEC City / Madhapur
+      station: "Sanathnagar & Jubilee Hills, Hyderabad",
+      cluster: "HITEC City, Banjara Hills & Secunderabad",
+      neighborhoodFilterLabel: "Hyderabad Zones",
+      neighborhoods: ["All Hyderabad", "HITEC City & Gachibowli", "Jubilee & Banjara Hills", "Secunderabad"],
+      corridors: [
+        { name: "HITEC City – Gachibowli ORR", peakFactor: 1.14 },
+        { name: "Punjagutta – Ameerpet", peakFactor: 1.10 },
+        { name: "PVNR Expressway", peakFactor: 0.90 }
+      ]
+    },
+    chennai: {
+      id: "chennai",
+      name: "Chennai, IN",
+      shortName: "Chennai",
+      region: "Tamil Nadu",
+      lat: 13.0827,
+      lon: 80.2707,
+      trafficPoint: "13.0102,80.2157", // Guindy / Anna Salai
+      station: "Alandur & Manali Industrial, Chennai",
+      cluster: "Guindy, Adyar & Anna Salai",
+      neighborhoodFilterLabel: "Chennai Zones",
+      neighborhoods: ["All Chennai", "Adyar & OMR", "Anna Nagar & Central", "Guindy & Velachery"],
+      corridors: [
+        { name: "Anna Salai (Mount Rd)", peakFactor: 1.12 },
+        { name: "OMR IT Expressway", peakFactor: 1.08 },
+        { name: "Kathipara – Guindy", peakFactor: 1.16 }
+      ]
+    },
+    kolkata: {
+      id: "kolkata",
+      name: "Kolkata, IN",
+      shortName: "Kolkata",
+      region: "West Bengal",
+      lat: 22.5726,
+      lon: 88.3639,
+      trafficPoint: "22.5448,88.3962", // EM Bypass / Science City
+      station: "Ballygunge & Victoria Memorial, Kolkata",
+      cluster: "Salt Lake, Park Street & Ballygunge",
+      neighborhoodFilterLabel: "Kolkata Wards",
+      neighborhoods: ["All Kolkata", "Salt Lake & New Town", "Park Street & Ballygunge", "Howrah Corridor"],
+      corridors: [
+        { name: "EM Bypass (Science City)", peakFactor: 1.15 },
+        { name: "AJC Bose Rd Flyover", peakFactor: 1.12 },
+        { name: "Vidyasagar Setu Approach", peakFactor: 1.02 }
+      ]
+    },
+    pune: {
+      id: "pune",
+      name: "Pune, IN",
+      shortName: "Pune",
+      region: "Maharashtra",
+      lat: 18.5204,
+      lon: 73.8567,
+      trafficPoint: "18.5913,73.7389", // Hinjewadi / Wakad
+      station: "Shivajinagar & Lohegaon, Pune",
+      cluster: "Kothrud, Baner & Hinjewadi",
+      neighborhoodFilterLabel: "Pune Zones",
+      neighborhoods: ["All Pune", "Baner & Hinjewadi", "Kothrud & Shivajinagar", "Viman Nagar & Kharadi"],
+      corridors: [
+        { name: "Hinjewadi – Wakad Bypass", peakFactor: 1.20 },
+        { name: "University Chowk – Baner", peakFactor: 1.12 },
+        { name: "Nagar Rd (Kharadi)", peakFactor: 1.06 }
+      ]
+    },
+    ahmedabad: {
+      id: "ahmedabad",
+      name: "Ahmedabad, IN",
+      shortName: "Ahmedabad",
+      region: "Gujarat",
+      lat: 23.0225,
+      lon: 72.5714,
+      trafficPoint: "23.0300,72.5070", // SG Highway
+      station: "Maninagar & Navrangpura, Ahmedabad",
+      cluster: "SG Highway, Navrangpura & Maninagar",
+      neighborhoodFilterLabel: "Ahmedabad Zones",
+      neighborhoods: ["All Ahmedabad", "SG Highway & Satellite", "Navrangpura & Ashram Rd", "Maninagar & East"],
+      corridors: [
+        { name: "SG Highway (Iskcon – Sola)", peakFactor: 1.12 },
+        { name: "Ashram Road Corridor", peakFactor: 1.06 },
+        { name: "SP Ring Road (Bopal)", peakFactor: 0.96 }
+      ]
+    },
+    jaipur: {
+      id: "jaipur",
+      name: "Jaipur, IN",
+      shortName: "Jaipur",
+      region: "Rajasthan",
+      lat: 26.9124,
+      lon: 75.7873,
+      trafficPoint: "26.8851,75.7963", // Tonk Road
+      station: "Adarsh Nagar & Shastri Nagar, Jaipur",
+      cluster: "Malviya Nagar, C-Scheme & Mansarovar",
+      neighborhoodFilterLabel: "Jaipur Zones",
+      neighborhoods: ["All Jaipur", "C-Scheme & MI Road", "Malviya Nagar & Tonk Rd", "Vaishali & Ajmer Rd"],
+      corridors: [
+        { name: "Tonk Road (Durgapura)", peakFactor: 1.08 },
+        { name: "Ajmer Road (200ft Bypass)", peakFactor: 1.10 },
+        { name: "JLN Marg", peakFactor: 0.92 }
+      ]
+    },
+    lucknow: {
+      id: "lucknow",
+      name: "Lucknow, IN",
+      shortName: "Lucknow",
+      region: "Uttar Pradesh",
+      lat: 26.8467,
+      lon: 80.9462,
+      trafficPoint: "26.8467,80.9896", // Gomti Nagar / Shaheed Path
+      station: "Lalbagh & Gomti Nagar, Lucknow",
+      cluster: "Gomti Nagar, Hazratganj & Aliganj",
+      neighborhoodFilterLabel: "Lucknow Zones",
+      neighborhoods: ["All Lucknow", "Gomti Nagar & Shaheed Path", "Hazratganj & Central", "Alambagh & Kanpur Rd"],
+      corridors: [
+        { name: "Shaheed Path Ring", peakFactor: 1.05 },
+        { name: "Hazratganj – Vidhan Sabha", peakFactor: 1.12 },
+        { name: "Kanpur Road (Amausi)", peakFactor: 1.08 }
+      ]
+    },
+    gurugram: {
+      id: "gurugram",
+      name: "Gurugram, IN",
+      shortName: "Gurugram",
+      region: "NCR",
+      lat: 28.4595,
+      lon: 77.0266,
+      trafficPoint: "28.4950,77.0895", // Cyber City / NH-48
+      station: "Sector 51 NISE Station, Gurugram",
+      cluster: "DLF Phase IV & Golf Course Road",
+      neighborhoodFilterLabel: "Gurugram Sectors",
+      neighborhoods: ["All Gurugram", "DLF Phase I–V", "Sohna Road Cluster", "Cyber City Corridor"],
+      corridors: [
+        { name: "NH-48 Cyber City Toll", peakFactor: 1.22 },
+        { name: "Golf Course Extension Rd", peakFactor: 1.06 },
+        { name: "Sohna Road", peakFactor: 1.08 }
+      ]
     }
   };
+
+  // Fill baseline/severe defaults for cities that share the template structure cleanly
+  function buildTemplateScenario(city, isSevere) {
+    const baseHourly = CITIES.delhi[isSevere ? "severe" : "baseline"].hourly;
+    const scale = isSevere ? 0.78 : 0.45;
+    const aqi = Math.max(28, Math.round((isSevere ? 245 : 76) * (city.id === "gurugram" ? 1.35 : 1)));
+    const pm25 = Math.round(aqi * (isSevere ? 0.54 : 0.34));
+    const pm10 = Math.round(pm25 * 1.45);
+    const no2 = Math.round(isSevere ? 52 : 22);
+    return {
+      aqi,
+      category: aqi > 300 ? "Severe Smog" : aqi > 200 ? "Very Unhealthy" : aqi > 150 ? "Unhealthy" : aqi > 100 ? "Sensitive" : aqi > 50 ? "Moderate" : "Good",
+      standard: "US AQI Standard",
+      categoryDesc: aqi > 200 ? "Category 4–5 · Limit outdoor exertion & seal doors" : "Category 2 · Acceptable urban air with mild traffic load",
+      pm25,
+      pm25Note: `${(pm25 / 15).toFixed(1)}x WHO 24h guide`,
+      pm10,
+      pm10Note: aqi > 150 ? "Elevated urban particulate" : "Mild coarse dust",
+      no2,
+      no2Note: aqi > 150 ? "Peak corridor exhaust" : "Normal arterial flow",
+      co: Math.round(no2 * 18),
+      o3: isSevere ? 28 : 42,
+      so2: isSevere ? 24 : 11,
+      tempC: isSevere ? 18.0 : 24.5,
+      humidity: isSevere ? 72 : 58,
+      windKmh: isSevere ? 4.2 : 11.4,
+      windDir: 270,
+      boundaryM: isSevere ? 160 : 880,
+      alertTitle: isSevere ? "Severe Smog & Traffic Notice" : "Clean Dispersion Advisory",
+      alertTag: isSevere ? "Thermal Inversion Lock" : "Active Airflow Window",
+      alertMsg: isSevere
+        ? `Trapped morning soot and corridor exhaust across ${city.shortName}. Keep roadside windows sealed and wear N95 masks on arterial commutes.`
+        : `Favorable surface winds are dispersing urban traffic emissions across ${city.shortName}. Afternoon cross-ventilation is safe.`,
+      briefDepressed: isSevere ? "66%" : "10%",
+      briefText: isSevere
+        ? `Calm surface winds are holding ${city.shortName} road and construction particulates near ground level. Ventilation efficiency is depressed by <strong>66%</strong>.`
+        : `Steady horizontal breezes are keeping ${city.shortName} particulate accumulation well dispersed across residential neighborhoods.`,
+      infiltrationRisk: isSevere ? "Indoor Infiltration Risk: High" : "Indoor Infiltration Risk: Low",
+      infiltrationDesc: isSevere ? "Keep arterial-facing windows shut during rush hours." : "Cross-ventilate rooms for 25 minutes during afternoon mixing.",
+      nextShiftTitle: isSevere ? "Next Airflow Shift: ~1:15 PM" : "Extended Clean Window Today",
+      nextShiftDesc: isSevere ? "Afternoon solar heating opens a 3-hour dispersion window." : "Clear airflow continues across residential corridors.",
+      confidence: "Confidence: 93% · Dispersion Model",
+      cleanWindowRange: isSevere ? "1:00 PM – 4:00 PM" : "10:00 AM – 5:00 PM",
+      cleanWindowAqi: `~${Math.max(30, Math.round(aqi * 0.62))}`,
+      cleanWindowSummary: isSevere ? "Afternoon thermal lift" : "Steady clean airflow",
+      bestHourIdx: 14,
+      bestHourDesc: "Best daytime pocket for outdoor walks & errands",
+      cleanIndices: isSevere ? [13, 14, 15] : [10, 11, 12, 13, 14, 15, 16],
+      hourly: baseHourly.map(function (h) {
+        return Object.assign({}, h, {
+          aqi: Math.max(25, Math.round(h.aqi * scale))
+        });
+      })
+    };
+  }
+
+  Object.keys(CITIES).forEach(function (id) {
+    if (!CITIES[id].severe) CITIES[id].severe = buildTemplateScenario(CITIES[id], true);
+    if (!CITIES[id].baseline) CITIES[id].baseline = buildTemplateScenario(CITIES[id], false);
+  });
 
   const ACTION_PLAN_ITEMS = [
     {
@@ -610,150 +469,72 @@
 
   const IMPACT_RANGES = {
     today: {
-      pm25: "-41%",
-      pm25Sub: "Avg. -72 µg/m³ lower indoors vs. outside",
-      co2Num: "3.4",
+      pm25: "-41%", pm25Sub: "Avg. -72 µg/m³ lower indoors vs. outside", co2Num: "3.4",
       equiv: "Keeping 1 petrol car off city roads for 18 km",
       chartTitle: "Outdoor Smog vs. Estimated Household Exposure (Today Hourly)",
       xLabels: ["6A", "9A", "12P", "3P", "6P", "9P", "11P"],
       outdoorPts: [395, 368, 235, 195, 285, 360, 382],
       indoorPts: [148, 128, 92, 82, 118, 126, 122],
-      annotations: [
-        { idx: 1, label: "Metro Switch" },
-        { idx: 3, label: "Clean Window" },
-        { idx: 5, label: "Door Seal" }
-      ],
+      annotations: [{ idx: 1, label: "Metro Switch" }, { idx: 3, label: "Clean Window" }, { idx: 5, label: "Door Seal" }],
       ledgerLimit: 2
     },
     week: {
-      pm25: "-38%",
-      pm25Sub: "Avg. -64 µg/m³ lower indoors vs. outside",
-      co2Num: "14.6",
+      pm25: "-38%", pm25Sub: "Avg. -64 µg/m³ lower indoors vs. outside", co2Num: "14.6",
       equiv: "Keeping 1 petrol car off city roads for 62 km",
       chartTitle: "Outdoor Smog vs. Estimated Household Exposure (7 Days)",
       xLabels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
       outdoorPts: [232, 285, 258, 298, 245, 272, 288],
       indoorPts: [92, 102, 74, 84, 65, 76, 60],
-      annotations: [
-        { idx: 1, label: "Metro Switch" },
-        { idx: 3, label: "HEPA + Wet Mop" },
-        { idx: 5, label: "Induction Swap" }
-      ],
+      annotations: [{ idx: 1, label: "Metro Switch" }, { idx: 3, label: "HEPA + Wet Mop" }, { idx: 5, label: "Induction Swap" }],
       ledgerLimit: 6
     },
     month: {
-      pm25: "-35%",
-      pm25Sub: "Avg. -58 µg/m³ lower indoors vs. outside",
-      co2Num: "58.2",
+      pm25: "-35%", pm25Sub: "Avg. -58 µg/m³ lower indoors vs. outside", co2Num: "58.2",
       equiv: "Keeping 1 petrol car off city roads for 248 km",
       chartTitle: "Outdoor Smog vs. Estimated Household Exposure (30-Day Trend)",
       xLabels: ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6", "Now"],
       outdoorPts: [195, 242, 278, 310, 290, 325, 288],
       indoorPts: [88, 96, 98, 94, 84, 88, 68],
-      annotations: [
-        { idx: 1, label: "Transit Habit" },
-        { idx: 3, label: "Room Seals" },
-        { idx: 5, label: "Clean Cooking" }
-      ],
+      annotations: [{ idx: 1, label: "Transit Habit" }, { idx: 3, label: "Room Seals" }, { idx: 5, label: "Clean Cooking" }],
       ledgerLimit: 10
     }
   };
 
   const BASE_LEDGER = [
-    {
-      date: "Today, 08:30",
-      action: "Metro commute instead of solo drive",
-      category: "Swap",
-      impact: "-3.4 kg CO₂e",
-      range: "today"
-    },
-    {
-      date: "Yesterday",
-      action: "HEPA Max + Wet-mop living room",
-      category: "IAQ",
-      impact: "-22% indoor PM2.5",
-      range: "week"
-    },
-    {
-      date: "Thu, Nov 14",
-      action: "Induction cooking + exhaust hood on",
-      category: "Swap",
-      impact: "-42% kitchen NO₂",
-      range: "week"
-    },
-    {
-      date: "Wed, Nov 13",
-      action: "Sealed balcony & window gaps",
-      category: "Routine",
-      impact: "-18 µg/m³ infiltration",
-      range: "week"
-    }
+    { date: "Today, 08:30", action: "Metro commute instead of solo drive", category: "Swap", impact: "-3.4 kg CO₂e", range: "today" },
+    { date: "Yesterday", action: "HEPA Max + Wet-mop living room", category: "IAQ", impact: "-22% indoor PM2.5", range: "week" },
+    { date: "Thu, Nov 14", action: "Induction cooking + exhaust hood on", category: "Swap", impact: "-42% kitchen NO₂", range: "week" },
+    { date: "Wed, Nov 13", action: "Sealed balcony & window gaps", category: "Routine", impact: "-18 µg/m³ infiltration", range: "week" }
   ];
 
   const COMMUNITY_PLEDGES = [
     {
-      id: "pledge-school",
-      title: "No-Idling School Pickup Zone",
-      badge: "Mobility",
-      badgeClass: "bg-surface-container text-on-surface-variant",
-      category: "Mobility",
-      joinedCount: 142,
-      unit: "local families joined",
-      location: "Vasant Kunj & DPS Sector",
-      description:
-        "Parents pledge to cut car ignition while waiting in the 2:00 PM school pickup queue, keeping cold-soot exhaust away from children's direct inhalation range.",
-      impactIcon: "trending_down",
-      impactText: "Estimated -18% PM2.5 at school gates",
-      target: "Target: 200 Families",
-      defaultJoined: true
+      id: "pledge-school", title: "No-Idling School Pickup Zone", badge: "Mobility",
+      badgeClass: "bg-surface-container text-on-surface-variant", category: "Mobility",
+      joinedCount: 142, unit: "local families joined", location: "Vasant Kunj & DPS Sector",
+      description: "Parents pledge to cut car ignition while waiting in the 2:00 PM school pickup queue, keeping cold-soot exhaust away from children's direct inhalation range.",
+      impactIcon: "trending_down", impactText: "Estimated -18% PM2.5 at school gates", target: "Target: 200 Families", defaultJoined: true
     },
     {
-      id: "pledge-carpool",
-      title: "South Sector Carpool Week",
-      badge: "Low Emission",
-      badgeClass: "bg-tertiary-fixed text-on-tertiary-fixed",
-      category: "Mobility",
-      joinedCount: 89,
-      unit: "commuters joined",
-      location: "Greater Kailash & Saket",
-      description:
-        "Linking office commutes across South Delhi corridors to eliminate single-occupancy personal vehicles during dense morning peak inversion hours.",
-      impactIcon: "directions_car",
-      impactText: "34 vehicles removed daily",
-      target: "Target: 150 Commuters",
-      defaultJoined: false
+      id: "pledge-carpool", title: "South Sector Carpool Week", badge: "Low Emission",
+      badgeClass: "bg-tertiary-fixed text-on-tertiary-fixed", category: "Mobility",
+      joinedCount: 89, unit: "commuters joined", location: "Greater Kailash & Saket",
+      description: "Linking office commutes across South Delhi corridors to eliminate single-occupancy personal vehicles during dense morning peak inversion hours.",
+      impactIcon: "directions_car", impactText: "34 vehicles removed daily", target: "Target: 150 Commuters", defaultJoined: false
     },
     {
-      id: "pledge-rwa",
-      title: "Zero Leaf-Burning RWA Watch",
-      badge: "Community Alert",
-      badgeClass: "bg-error-container text-on-error-container",
-      category: "Civic",
-      joinedCount: 215,
-      unit: "residents joined",
-      location: "Anand Vihar & Patparganj",
-      description:
-        "Equipping neighborhood night guards with warm blankets, thermal jackets, and dedicated organic compost bins to replace hazardous street-side biomass waste fires.",
-      impactIcon: "compost",
-      impactText: "12 composting hubs established",
-      target: "Target: 300 Residents",
-      defaultJoined: false
+      id: "pledge-rwa", title: "Zero Leaf-Burning RWA Watch", badge: "Community Alert",
+      badgeClass: "bg-error-container text-on-error-container", category: "Civic",
+      joinedCount: 215, unit: "residents joined", location: "Anand Vihar & Patparganj",
+      description: "Equipping neighborhood night guards with warm blankets, thermal jackets, and dedicated organic compost bins to replace hazardous street-side biomass waste fires.",
+      impactIcon: "compost", impactText: "12 composting hubs established", target: "Target: 300 Residents", defaultJoined: false
     },
     {
-      id: "pledge-induction",
-      title: "Clean-Fuel Community Kitchen Shift",
-      badge: "Clean Energy",
-      badgeClass: "bg-secondary-container text-on-secondary-container",
-      category: "Clean Energy",
-      joinedCount: 118,
-      unit: "households joined",
-      location: "Mayur Vihar & Indirapuram",
-      description:
-        "Switching high-boil evening cooking and night guard warming stations from open biomass or unvented gas to electric kettles and induction coils.",
-      impactIcon: "bolt",
-      impactText: "-31% block-level evening NO₂",
-      target: "Target: 250 Households",
-      defaultJoined: false
+      id: "pledge-induction", title: "Clean-Fuel Community Kitchen Shift", badge: "Clean Energy",
+      badgeClass: "bg-secondary-container text-on-secondary-container", category: "Clean Energy",
+      joinedCount: 118, unit: "households joined", location: "Mayur Vihar & Indirapuram",
+      description: "Switching high-boil evening cooking and night guard warming stations from open biomass or unvented gas to electric kettles and induction coils.",
+      impactIcon: "bolt", impactText: "-31% block-level evening NO₂", target: "Target: 250 Households", defaultJoined: false
     }
   ];
 

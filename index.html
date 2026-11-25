@@ -401,9 +401,9 @@
             </button>
 
             <!-- City Dropdown Menu -->
-            <div id="city-dropdown" class="hidden absolute left-0 mt-2 w-72 bg-surface-container-lowest border border-outline-variant/60 rounded-xl shadow-[0_20px_35px_-8px_rgba(24,24,27,0.12)] py-2 z-50">
-              <div class="px-3 py-1.5 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Monitoring Stations</div>
-              <div id="city-options-list" class="flex flex-col"></div>
+            <div id="city-dropdown" class="hidden absolute left-0 mt-2 w-80 bg-surface-container-lowest border border-outline-variant/60 rounded-xl shadow-[0_20px_35px_-8px_rgba(24,24,27,0.12)] py-2 z-50">
+              <div class="px-3 py-1.5 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Indian Monitoring Stations (11 Cities)</div>
+              <div id="city-options-list" class="flex flex-col max-h-96 overflow-y-auto"></div>
             </div>
           </div>
         </div>
@@ -542,9 +542,10 @@
     <span id="vayu-toast-msg">Updated</span>
   </div>
 
-  <!-- Application Config (gitignored local config), Data, State, Firebase DB, Pages, and Router -->
+  <!-- Application Config (gitignored local config), Data, Live Telemetry, Firebase DB, State, Pages, and Router -->
   <script defer src="js/firebase-config.local.js" onerror="window.VAYU_FIREBASE_CONFIG=window.VAYU_FIREBASE_CONFIG||null;"></script>
   <script defer src="js/data.js"></script>
+  <script defer src="js/live-telemetry.js"></script>
   <script defer src="js/firebase-db.js"></script>
   <script defer src="js/state.js"></script>
   <script defer src="js/pages/dashboard.js"></script>

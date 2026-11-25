@@ -144,7 +144,7 @@
     if (cityOptionsList) {
       cityOptionsList.innerHTML = Object.values(window.VAYU_DATA.CITIES)
         .map(function (c) {
-          const ct = state.simulateSevereSmog ? c.severe : c.baseline;
+          const ct = window.VAYU_STATE.getTelemetry(c.id);
           const active = c.id === state.cityId;
           return `
             <button type="button" data-city="${c.id}" class="city-option-btn w-full flex items-center justify-between px-3 py-2 text-left hover:bg-surface-container-low transition-colors ${
@@ -154,8 +154,8 @@
                 <span class="font-label-md text-label-md text-on-surface">${c.name}</span>
                 <span class="font-label-sm text-[11px] text-on-surface-variant truncate">${c.station}</span>
               </div>
-              <span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums ${
-                ct.aqi > 200 ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"
+              <span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums shrink-0 ${
+                ct.aqi > 200 ? "bg-error-container text-on-error-container" : ct.aqi > 100 ? "bg-tertiary-fixed text-on-tertiary-fixed" : "bg-secondary-container text-on-secondary-container"
               }">AQI ${ct.aqi}</span>
             </button>
           `;
@@ -164,14 +164,8 @@
 
       cityOptionsList.querySelectorAll(".city-option-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          state.cityId = btn.getAttribute("data-city");
-          state.selectedNeighborhood = "All";
-          state.selectedHourIdx = null;
-          window.VAYU_STATE.saveState();
           document.getElementById("city-dropdown").classList.add("hidden");
-          syncHeader();
-          renderActiveRoute();
-          showToast("Switched telemetry station to " + window.VAYU_STATE.getCity().name);
+          selectCity(btn.getAttribute("data-city"));
         });
       });
     }
@@ -370,6 +364,44 @@
     });
   }
 
+  function selectCity(cityId) {
+    if (!window.VAYU_DATA.CITIES[cityId]) return;
+    const { state, saveState, getCity } = window.VAYU_STATE;
+    state.cityId = cityId;
+    state.selectedNeighborhood = "All";
+    state.selectedHourIdx = null;
+    saveState();
+    syncHeader();
+    renderActiveRoute();
+    showToast("Switched telemetry station to " + getCity().name);
+
+    if (window.VAYU_LIVE && window.VAYU_LIVE.fetchCityHourlyLive) {
+      window.VAYU_LIVE.fetchCityHourlyLive(cityId).then(function (ok) {
+        if (ok) {
+          syncHeader();
+          renderActiveRoute();
+        }
+      });
+    }
+  }
+
+  function refreshLiveTelemetry(showNotification) {
+    if (!window.VAYU_LIVE) return Promise.resolve(false);
+    const { state } = window.VAYU_STATE;
+    return Promise.all([
+      window.VAYU_LIVE.fetchAllCitiesLive(true),
+      window.VAYU_LIVE.fetchCityHourlyLive(state.cityId, true)
+    ]).then(function () {
+      syncHeader();
+      renderActiveRoute();
+      if (showNotification) {
+        const st = window.VAYU_LIVE.getStatus();
+        showToast(st.isLive ? "Live AQI, pollution & traffic telemetry refreshed" : "Using cached atmospheric baseline");
+      }
+      return true;
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initHeaderListeners();
     syncHeader();
@@ -382,6 +414,17 @@
     window.addEventListener("hashchange", function () {
       renderActiveRoute();
     });
+
+    if (window.VAYU_LIVE) {
+      const activeCity = window.VAYU_STATE.state.cityId;
+      Promise.all([
+        window.VAYU_LIVE.fetchAllCitiesLive(false),
+        window.VAYU_LIVE.fetchCityHourlyLive(activeCity, false)
+      ]).then(function () {
+        syncHeader();
+        renderActiveRoute();
+      });
+    }
 
     if (window.VAYU_DB && window.VAYU_DB.init) {
       window.VAYU_DB.init().then(function () {
@@ -398,6 +441,8 @@
     syncHeader,
     syncThemeUI,
     toggleTheme,
+    selectCity,
+    refreshLiveTelemetry,
     renderActiveRoute,
     markNotificationsRead,
     showToast

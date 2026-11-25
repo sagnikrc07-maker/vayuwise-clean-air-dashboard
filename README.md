@@ -3,7 +3,8 @@
 A zero-build, multi-view air quality intelligence web application built with HTML5, Tailwind CSS, Vanilla ES6 JavaScript, and optional Firebase Firestore + Analytics synchronization.
 
 ## Features
-- **Live Smog & Clean-Window Dashboard (`#dashboard`)**: Live AQI gauge, particulate breakdown (`PM2.5`, `PM10`, `NO₂`), AI Plain-English Brief, interactive 24-hour dispersion timeline, and Top 3 Priority Actions.
+- **Live Smog & Clean-Window Dashboard (`#dashboard`)**: Real-time web AQI, `PM2.5`, `PM10`, `NO₂`, `CO`, `O₃`, `SO₂`, wind/boundary-layer meteorology (via Open-Meteo CAMS & Weather API), arterial traffic & exhaust pulse (with optional TomTom Live Traffic Flow API key), 11-city live India telemetry board (`New Delhi`, `Mumbai`, `Bengaluru`, `Hyderabad`, `Chennai`, `Kolkata`, `Pune`, `Ahmedabad`, `Jaipur`, `Lucknow`, `Gurugram`), interactive 24-hour dispersion timeline, and Top 3 Priority Actions.
+- **Light / Dark Theme**: Zero-flash CSS custom property theme toggle in the header, onboarding bar, and Settings.
 - **Personalized Action Plan (`#action-plan`)**: Time-blocked routines (Morning / Midday / Evening), category & cost filters, live SVG radial progress tracker, and custom household tips.
 - **Impact Tracker (`#impact-tracker`)**: Date-range KPIs, interactive dual-line exposure SVG chart, Completed Actions Ledger, and calculation methodology.
 - **AI Smog Copilot (`#ai-assistant`)**: Context-grounded conversational assistant with quick-prompt chips, structured protocols, and one-click routine additions.

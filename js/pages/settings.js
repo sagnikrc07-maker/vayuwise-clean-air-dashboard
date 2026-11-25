@@ -152,6 +152,34 @@
             </div>
           </div>
         </section>
+
+        <section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container pb-space-md">
+            <div>
+              <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Live Web Pollution &amp; Traffic Sources</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                Real-time AQI, PM2.5, PM10, NO₂, CO, O₃, SO₂ &amp; wind data streams via Open-Meteo (no API key needed). Optionally add a free TomTom Traffic key for live GPS road speeds.
+              </p>
+            </div>
+            <span class="px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold ${
+              window.VAYU_LIVE && window.VAYU_LIVE.getTomTomKey()
+                ? "bg-secondary-container text-on-secondary-container"
+                : "bg-surface-container-high text-on-surface-variant"
+            }">${window.VAYU_LIVE && window.VAYU_LIVE.getTomTomKey() ? "TomTom Key Active" : "NO₂/CO Emission Proxy"}</span>
+          </div>
+
+          <div class="bg-surface-container-low p-space-md rounded-xl flex flex-col gap-2">
+            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Optional TomTom Traffic API Key (Stored Locally Only)</span>
+            <div class="flex items-center gap-2">
+              <input id="settings-tomtom-key" type="password" placeholder="Paste optional free TomTom API key..." value="${
+                window.VAYU_LIVE && window.VAYU_LIVE.getTomTomKey() ? window.VAYU_LIVE.getTomTomKey() : ""
+              }" class="flex-1 min-w-0 bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-1.5 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary" />
+              <button id="settings-tomtom-save" type="button" class="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90 shrink-0">
+                Save &amp; Fetch
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
     `;
 
@@ -224,6 +252,19 @@
         const st = window.VAYU_DB.getStatus();
         window.VayuApp.showToast(
           st.mode === "connected" ? "Synced household state with Firestore" : "Saved locally (" + st.note + ")"
+        );
+      });
+    }
+
+    const tomtomSaveBtn = document.getElementById("settings-tomtom-save");
+    const tomtomInput = document.getElementById("settings-tomtom-key");
+    if (tomtomSaveBtn && tomtomInput && window.VAYU_LIVE) {
+      tomtomSaveBtn.addEventListener("click", async function () {
+        window.VAYU_LIVE.setTomTomKey(tomtomInput.value);
+        await window.VayuApp.refreshLiveTelemetry(false);
+        render();
+        window.VayuApp.showToast(
+          tomtomInput.value.trim() ? "TomTom key saved locally & live traffic refreshed" : "Cleared TomTom key; using NO₂/CO proxy"
         );
       });
     }

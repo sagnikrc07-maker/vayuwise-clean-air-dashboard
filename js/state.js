@@ -59,7 +59,7 @@
   const state = {
     theme: getInitialTheme(),
     cityId: saved.cityId && window.VAYU_DATA.CITIES[saved.cityId] ? saved.cityId : "delhi",
-    simulateSevereSmog: typeof saved.simulateSevereSmog === "boolean" ? saved.simulateSevereSmog : true,
+    simulateSevereSmog: typeof saved.simulateSevereSmog === "boolean" ? saved.simulateSevereSmog : false,
     profile: Object.assign({}, DEFAULT_PROFILE, saved.profile || {}),
     settings: Object.assign({}, DEFAULT_SETTINGS, saved.settings || {}),
     doneActionIds: Array.isArray(saved.doneActionIds) ? saved.doneActionIds : getDefaultDoneIds(),
@@ -168,13 +168,29 @@
     }
   }
 
-  function getCity() {
-    return window.VAYU_DATA.CITIES[state.cityId] || window.VAYU_DATA.CITIES.delhi;
+  function getCity(cityIdOverride) {
+    const id = cityIdOverride || state.cityId;
+    return window.VAYU_DATA.CITIES[id] || window.VAYU_DATA.CITIES.delhi;
   }
 
-  function getTelemetry() {
-    const city = getCity();
-    return state.simulateSevereSmog ? city.severe : city.baseline;
+  function getTelemetry(cityIdOverride) {
+    const city = getCity(cityIdOverride);
+    if (state.simulateSevereSmog) {
+      return city.severe;
+    }
+    if (window.VAYU_LIVE && window.VAYU_LIVE.getCityLiveTelemetry) {
+      const live = window.VAYU_LIVE.getCityLiveTelemetry(city.id);
+      if (live) return live;
+    }
+    return city.baseline;
+  }
+
+  function getTraffic(cityIdOverride) {
+    const city = getCity(cityIdOverride);
+    if (window.VAYU_LIVE && window.VAYU_LIVE.getCityTraffic) {
+      return window.VAYU_LIVE.getCityTraffic(city.id);
+    }
+    return null;
   }
 
   function toggleActionDone(actionId) {
@@ -242,7 +258,7 @@
       window.localStorage.removeItem(STORAGE_KEY);
     } catch (e) {}
     state.cityId = "delhi";
-    state.simulateSevereSmog = true;
+    state.simulateSevereSmog = false;
     state.profile = Object.assign({}, DEFAULT_PROFILE);
     state.settings = Object.assign({}, DEFAULT_SETTINGS);
     state.doneActionIds = getDefaultDoneIds();
@@ -266,6 +282,7 @@
     applyCloudSnapshot,
     getCity,
     getTelemetry,
+    getTraffic,
     toggleActionDone,
     isActionDone,
     togglePledgeJoined,

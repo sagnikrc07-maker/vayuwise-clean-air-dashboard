@@ -28,6 +28,7 @@ window.VAYU_FIREBASE_CONFIG = {
   appId: "$($vars['FIREBASE_APP_ID'])",
   measurementId: "$($vars['FIREBASE_MEASUREMENT_ID'])"
 };
+window.VAYU_TOMTOM_KEY = "$($vars['TOMTOM_API_KEY'])";
 "@
 
 Set-Content -Path $outPath -Value $content -Encoding UTF8

@@ -14,7 +14,10 @@ service cloud.firestore {
 
     // Monitoring station telemetry cache
     match /vayuwise_telemetry/{cityId} {
-      allow read, write: if cityId in ['delhi', 'gurugram', 'mumbai', 'bengaluru'];
+      allow read, write: if cityId in [
+        'delhi', 'gurugram', 'mumbai', 'bengaluru', 'hyderabad',
+        'chennai', 'kolkata', 'pune', 'ahmedabad', 'jaipur', 'lucknow'
+      ];
     }
   }
 }

@@ -69,9 +69,11 @@
     const container = document.getElementById("page-dashboard");
     if (!container) return;
 
-    const { state, getCity, getTelemetry, isActionDone } = window.VAYU_STATE;
+    const { state, getCity, getTelemetry, getTraffic, isActionDone } = window.VAYU_STATE;
     const city = getCity();
     const t = getTelemetry();
+    const traffic = getTraffic(city.id);
+    const liveStatus = window.VAYU_LIVE ? window.VAYU_LIVE.getStatus() : { isLive: false, lastUpdatedText: "Baseline" };
     const tier = getTierClasses(t.aqi);
     const pointerPct = getGaugePointerPercent(t.aqi).toFixed(1);
 
@@ -183,8 +185,11 @@
             <div class="flex items-center gap-space-xs self-start sm:self-center px-space-md py-space-xs bg-surface-container-low rounded-full">
               <span class="material-symbols-outlined text-[16px] text-on-surface-variant">schedule</span>
               <span class="font-label-md text-label-md text-on-surface-variant">
-                Updated 4 mins ago <span class="text-outline-variant">·</span> ${city.station}
+                ${state.simulateSevereSmog ? "Simulated Severe Smog" : liveStatus.lastUpdatedText} <span class="text-outline-variant">·</span> ${city.station}
               </span>
+              <button id="dash-refresh-live-btn" type="button" title="Refresh live web AQI &amp; traffic data" class="ml-1 p-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors">
+                <span class="material-symbols-outlined text-[16px]">refresh</span>
+              </button>
             </div>
           </div>
 
@@ -295,6 +300,15 @@
                   <span class="font-label-sm text-[11px] text-on-tertiary-container font-medium mt-0.5">${t.no2Note}</span>
                 </div>
               </div>
+
+              <!-- Secondary Gases & Meteorological Dispersion Strip -->
+              <div class="flex flex-wrap items-center gap-2 pt-1 text-on-surface-variant font-label-sm text-label-sm">
+                <span class="bg-surface-container-low px-2.5 py-1 rounded-md tabular-nums">CO: <strong class="text-on-surface">${t.co || 650}</strong> µg/m³</span>
+                <span class="bg-surface-container-low px-2.5 py-1 rounded-md tabular-nums">O₃: <strong class="text-on-surface">${t.o3 || 24}</strong> µg/m³</span>
+                <span class="bg-surface-container-low px-2.5 py-1 rounded-md tabular-nums">SO₂: <strong class="text-on-surface">${t.so2 || 18}</strong> µg/m³</span>
+                <span class="bg-surface-container-low px-2.5 py-1 rounded-md tabular-nums">Wind: <strong class="text-on-surface">${t.windKmh || "5.0"}</strong> km/h</span>
+                <span class="bg-surface-container-low px-2.5 py-1 rounded-md tabular-nums">Temp: <strong class="text-on-surface">${t.tempC || "20.0"}°C</strong> · ${t.humidity || 60}% RH</span>
+              </div>
             </div>
 
             <!-- Right Column: AI Plain-English Brief -->
@@ -402,7 +416,123 @@
             </div>
           </div>
 
-          <!-- 5. Bottom Strip ("Today's Top 3 Priority Actions") -->
+          <!-- 5. Live Traffic & Major Indian Cities Pollution Matrix -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
+            <!-- Traffic & Vehicular Pollution Card (5 cols) -->
+            <div class="lg:col-span-5 bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col justify-between gap-space-md">
+              <div class="flex flex-col gap-space-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-label-sm text-label-sm uppercase tracking-wider font-semibold text-on-surface-variant">Mobility &amp; Exhaust Pulse</span>
+                  <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold ${
+                    traffic && traffic.tone === "error"
+                      ? "bg-error-container text-on-error-container"
+                      : traffic && traffic.tone === "tertiary"
+                      ? "bg-tertiary-fixed text-on-tertiary-fixed"
+                      : "bg-secondary-container text-on-secondary-container"
+                  }">${traffic ? traffic.level : "Moderate Flow"}</span>
+                </div>
+                <div class="flex items-baseline justify-between pt-1">
+                  <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">${city.shortName} Arterial Traffic</h3>
+                  <span class="font-headline-md text-headline-md font-extrabold text-on-surface tabular-nums">${traffic ? traffic.congestionPct : 48}% <span class="font-label-sm text-label-sm font-normal text-on-surface-variant">load</span></span>
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">
+                  ${
+                    traffic && traffic.mode === "tomtom-live"
+                      ? `Live arterial flow: <strong>${traffic.currentSpeedKmh} km/h</strong> vs ${traffic.freeFlowSpeedKmh} km/h free-flow.`
+                      : `Derived from live tailpipe NO₂ (<strong>${t.no2Ug || t.no2} µg/m³</strong>), CO (<strong>${t.co || 650} µg/m³</strong>) &amp; IST rush curve.`
+                  }
+                </p>
+              </div>
+
+              <div class="flex flex-col gap-space-sm">
+                ${(traffic ? traffic.corridors : []).map(function (cor) {
+                  const barCls = cor.congestionPct >= 70 ? "bg-error" : cor.congestionPct >= 45 ? "bg-on-tertiary-container" : "bg-secondary";
+                  return `
+                    <div class="flex flex-col gap-1 bg-surface-container-low p-2.5 rounded-lg">
+                      <div class="flex items-center justify-between font-label-sm text-label-sm">
+                        <span class="font-semibold text-on-surface truncate">${cor.name}</span>
+                        <span class="text-on-surface-variant tabular-nums shrink-0">${cor.estSpeedKmh} km/h · ${cor.status}</span>
+                      </div>
+                      <div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                        <div class="${barCls} h-full rounded-full" style="width: ${cor.congestionPct}%;"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-space-xs border-t border-surface-container text-on-surface-variant font-label-sm text-[11px]">
+                <span class="truncate">${traffic ? traffic.sourceLabel : "Live NO₂/CO Proxy"}</span>
+                <a href="#settings" class="text-secondary font-semibold hover:underline shrink-0">
+                  ${liveStatus.hasTomTomKey ? "TomTom Connected" : "Add TomTom Key →"}
+                </a>
+              </div>
+            </div>
+
+            <!-- All-India Major Cities Live Board (7 cols) -->
+            <div class="lg:col-span-7 bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-label-sm text-label-sm uppercase tracking-wider font-semibold text-on-surface-variant">National Live Telemetry</span>
+                  <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Major Indian Cities — Live AQI &amp; Pollution</h3>
+                </div>
+                <span class="font-label-sm text-[11px] bg-secondary-container/40 text-on-secondary-container px-2.5 py-1 rounded-full font-semibold">
+                  Click any city to inspect
+                </span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-surface-container font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant">
+                      <th class="py-2 pr-3 font-semibold">City</th>
+                      <th class="py-2 px-2 font-semibold">US AQI</th>
+                      <th class="py-2 px-2 font-semibold">PM2.5 <span class="normal-case font-normal">µg/m³</span></th>
+                      <th class="py-2 px-2 font-semibold">PM10 <span class="normal-case font-normal">µg/m³</span></th>
+                      <th class="py-2 px-2 font-semibold">NO₂ <span class="normal-case font-normal">µg/m³</span></th>
+                      <th class="py-2 pl-2 text-right font-semibold">Traffic</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-surface-container text-body-sm">
+                    ${Object.values(window.VAYU_DATA.CITIES)
+                      .map(function (c) {
+                        const ct = window.VAYU_STATE.getTelemetry(c.id);
+                        const tr = window.VAYU_STATE.getTraffic(c.id);
+                        const isActive = c.id === city.id;
+                        const aqiBadge =
+                          ct.aqi > 200
+                            ? "bg-error-container text-on-error-container"
+                            : ct.aqi > 100
+                            ? "bg-tertiary-fixed text-on-tertiary-fixed"
+                            : "bg-secondary-container text-on-secondary-container";
+                        return `
+                          <tr data-city-row="${c.id}" class="dash-city-row cursor-pointer transition-colors ${
+                            isActive ? "bg-surface-container-low font-semibold" : "hover:bg-surface-container-low/60"
+                          }">
+                            <td class="py-2 pr-3">
+                              <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${isActive ? "bg-secondary" : "bg-outline-variant"}"></span>
+                                <span class="text-on-surface font-medium">${c.shortName}</span>
+                              </div>
+                            </td>
+                            <td class="py-2 px-2">
+                              <span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums ${aqiBadge}">${ct.aqi}</span>
+                            </td>
+                            <td class="py-2 px-2 text-on-surface-variant tabular-nums">${ct.pm25}</td>
+                            <td class="py-2 px-2 text-on-surface-variant tabular-nums">${ct.pm10}</td>
+                            <td class="py-2 px-2 text-on-surface-variant tabular-nums">${ct.no2Ug || Math.round(ct.no2 * 1.88)}</td>
+                            <td class="py-2 pl-2 text-right tabular-nums text-on-surface-variant">${tr ? tr.congestionPct + "%" : "—"}</td>
+                          </tr>
+                        `;
+                      })
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. Bottom Strip ("Today's Top 3 Priority Actions") -->
           <div class="flex flex-col gap-space-sm pt-space-xs">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-space-xs">
@@ -445,6 +575,26 @@
         window.VayuApp.showToast(
           cb.checked ? "Action marked completed · Impact updated" : "Action unmarked"
         );
+      });
+    });
+
+    // Bind Refresh Live Feed button
+    const refreshBtn = document.getElementById("dash-refresh-live-btn");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", function () {
+        const icon = refreshBtn.querySelector(".material-symbols-outlined");
+        if (icon) icon.classList.add("animate-spin");
+        window.VayuApp.refreshLiveTelemetry(true).finally(function () {
+          if (icon) icon.classList.remove("animate-spin");
+        });
+      });
+    }
+
+    // Bind clickable Indian Cities board rows
+    container.querySelectorAll(".dash-city-row").forEach(function (row) {
+      row.addEventListener("click", function () {
+        const cid = row.getAttribute("data-city-row");
+        if (cid) window.VayuApp.selectCity(cid);
       });
     });
 
