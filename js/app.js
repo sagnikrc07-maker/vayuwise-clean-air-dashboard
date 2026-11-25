@@ -2,6 +2,7 @@
   "use strict";
 
   const VALID_ROUTES = [
+    "auth",
     "dashboard",
     "action-plan",
     "impact-tracker",
@@ -12,12 +13,19 @@
     "onboarding"
   ];
 
-  let currentRoute = "dashboard";
+  let currentRoute = "auth";
   let toastTimer = null;
 
   function parseRoute() {
     const raw = (window.location.hash || "").replace(/^#\/?/, "").trim();
     if (!raw || VALID_ROUTES.indexOf(raw) < 0) {
+      const { state } = window.VAYU_STATE;
+      if (!state.user && !state.guestMode && !state.profile.onboardingCompleted) {
+        return "auth";
+      }
+      if (state.user && !state.profile.onboardingCompleted) {
+        return "onboarding";
+      }
       return "dashboard";
     }
     return raw;
@@ -96,7 +104,14 @@
 
   function syncHeader() {
     syncThemeUI();
-    const { state, getCity, getTelemetry, getHouseholdSummaryText } = window.VAYU_STATE;
+    const {
+      state,
+      getCity,
+      getTelemetry,
+      getHouseholdSummaryText,
+      getUserDisplayLabel,
+      getUserInitials
+    } = window.VAYU_STATE;
     const city = getCity();
     const t = getTelemetry();
 
@@ -216,10 +231,51 @@
         .join("");
     }
 
-    // Profile popover household summary
+    // User / Account header & profile popover
+    const signInPill = document.getElementById("header-signin-pill");
+    const userPhotoEl = document.getElementById("header-user-photo");
+    const userInitEl = document.getElementById("header-user-initials");
+    const authDotEl = document.getElementById("header-auth-dot");
+    const popInitEl = document.getElementById("popover-user-initials");
+    const popNameEl = document.getElementById("popover-user-name");
     const popHousehold = document.getElementById("popover-household-summary");
-    if (popHousehold) {
-      popHousehold.textContent = getHouseholdSummaryText();
+    const popAuthBtn = document.getElementById("popover-auth-action-btn");
+
+    const initials = getUserInitials();
+    const displayLabel = getUserDisplayLabel();
+    const signedIn = Boolean(state.user);
+
+    if (signInPill) signInPill.classList.toggle("hidden", signedIn);
+    if (authDotEl) authDotEl.classList.toggle("hidden", !signedIn);
+    if (userPhotoEl && userInitEl) {
+      if (signedIn && state.user.photoURL) {
+        userPhotoEl.src = state.user.photoURL;
+        userPhotoEl.classList.remove("hidden");
+        userInitEl.classList.add("hidden");
+      } else {
+        userPhotoEl.classList.add("hidden");
+        userInitEl.classList.remove("hidden");
+        userInitEl.textContent = initials;
+      }
+    }
+    if (popInitEl) popInitEl.textContent = initials;
+    if (popNameEl) popNameEl.textContent = displayLabel;
+    if (popHousehold) popHousehold.textContent = getHouseholdSummaryText();
+    if (popAuthBtn) {
+      popAuthBtn.innerHTML = signedIn
+        ? '<span class="material-symbols-outlined text-[18px] text-error">logout</span><span>Sign Out</span>'
+        : '<span class="material-symbols-outlined text-[18px] text-secondary">login</span><span>Sign in with Google</span>';
+    }
+
+    const standaloneBadge = document.getElementById("standalone-avatar-badge");
+    if (standaloneBadge) {
+      if (signedIn && state.user.photoURL) {
+        standaloneBadge.innerHTML = `<img src="${state.user.photoURL}" alt="User" class="w-8 h-8 rounded-full object-cover" />`;
+      } else if (signedIn) {
+        standaloneBadge.innerHTML = `<span class="font-label-sm font-bold text-on-primary">${initials}</span>`;
+      } else {
+        standaloneBadge.innerHTML = '<span class="material-symbols-outlined text-on-primary text-[18px]">person</span>';
+      }
     }
   }
 
@@ -244,12 +300,17 @@
     const dashboardShell = document.getElementById("dashboard-shell");
     const onboardingShell = document.getElementById("onboarding-shell");
 
-    if (currentRoute === "onboarding") {
+    if (currentRoute === "onboarding" || currentRoute === "auth") {
       if (dashboardShell) dashboardShell.classList.add("hidden");
       if (onboardingShell) onboardingShell.classList.remove("hidden");
     } else {
       if (onboardingShell) onboardingShell.classList.add("hidden");
       if (dashboardShell) dashboardShell.classList.remove("hidden");
+    }
+
+    const standaloneGuestLink = document.getElementById("standalone-guest-link");
+    if (standaloneGuestLink) {
+      standaloneGuestLink.classList.toggle("hidden", currentRoute === "auth");
     }
 
     document.querySelectorAll(".route-view").forEach(function (el) {
@@ -278,7 +339,7 @@
   }
 
   function initHeaderListeners() {
-    // Theme Toggle Buttons (Dashboard + Onboarding)
+    // Theme Toggle Buttons (Dashboard + Onboarding/Auth)
     ["theme-toggle-btn", "onboarding-theme-toggle-btn"].forEach(function (id) {
       const btn = document.getElementById(id);
       if (btn) {
@@ -301,7 +362,7 @@
         showToast(
           state.simulateSevereSmog
             ? "Severe Winter Smog simulation enabled"
-            : "Switched to moderate baseline dispersion"
+            : "Live web atmospheric telemetry active"
         );
       });
     }
@@ -341,6 +402,21 @@
         e.stopPropagation();
         closeAllPopovers(profMenu);
         profMenu.classList.toggle("hidden");
+      });
+    }
+
+    const popAuthBtn = document.getElementById("popover-auth-action-btn");
+    if (popAuthBtn) {
+      popAuthBtn.addEventListener("click", async function () {
+        if (profMenu) profMenu.classList.add("hidden");
+        if (window.VAYU_STATE.state.user && window.VAYU_DB && window.VAYU_DB.signOutUser) {
+          await window.VAYU_DB.signOutUser();
+          syncHeader();
+          window.location.hash = "#auth";
+          showToast("Signed out");
+        } else {
+          window.location.hash = "#auth";
+        }
       });
     }
 
@@ -427,6 +503,19 @@
     }
 
     if (window.VAYU_DB && window.VAYU_DB.init) {
+      if (window.VAYU_DB.onAuthChange) {
+        window.VAYU_DB.onAuthChange(function (user, info) {
+          syncHeader();
+          if (user && info && info.isNewUser && currentRoute === "auth") {
+            window.VAYU_STATE.state.onboardingStep = 1;
+            window.location.hash = "#onboarding";
+          } else if (user && currentRoute === "auth") {
+            window.location.hash = "#dashboard";
+          } else {
+            renderActiveRoute();
+          }
+        });
+      }
       window.VAYU_DB.init().then(function () {
         if (currentRoute === "settings" && window.VAYU_PAGES && window.VAYU_PAGES.settings) {
           window.VAYU_PAGES.settings.render();

@@ -2,9 +2,10 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Household clean-air preferences, daily checklist, and copilot history
+    // Authenticated users own their user_{uid} document; guest hh_* sessions remain isolated
     match /vayuwise_households/{householdId} {
-      allow read, write: if householdId.size() >= 6 && householdId.size() <= 64;
+      allow read, write: if (request.auth != null && householdId == 'user_' + request.auth.uid)
+                         || (householdId.matches('hh_.*') && householdId.size() >= 6 && householdId.size() <= 64);
     }
 
     // Community clean-air pledge counters

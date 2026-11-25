@@ -8,9 +8,13 @@
   let analytics = null;
   let db = null;
   let fs = null;
+  let auth = null;
+  let authMod = null;
+  let currentUser = null;
   let initialized = false;
   let saveTimer = null;
   let lastCloudTimestamp = 0;
+  const authListeners = [];
 
   const cfgAtLoad = window.VAYU_FIREBASE_CONFIG;
   const hasConfigAtLoad = Boolean(
@@ -18,12 +22,12 @@
   );
 
   const statusInfo = {
-    mode: hasConfigAtLoad ? "connecting" : "local", // "local" | "connecting" | "connected" | "awaiting-db"
+    mode: hasConfigAtLoad ? "connecting" : "local",
     projectId: hasConfigAtLoad ? cfgAtLoad.projectId : null,
     householdId: getOrCreateHouseholdId(),
     lastSyncedAt: null,
     note: hasConfigAtLoad
-      ? `Connecting to Firestore (${cfgAtLoad.projectId})...`
+      ? `Connecting to Firebase (${cfgAtLoad.projectId})...`
       : "Using local browser storage"
   };
 
@@ -40,17 +44,39 @@
     }
   }
 
-  function setHouseholdId(newId) {
-    const clean = (newId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-    if (clean.length < 6 || clean.length > 64) return false;
-    try {
-      window.localStorage.setItem(HOUSEHOLD_ID_KEY, clean);
-    } catch (e) {}
-    statusInfo.householdId = clean;
-    if (initialized && db && fs) {
-      hydrateFromCloud();
+  function notifyAuthListeners(user, info) {
+    authListeners.forEach(function (cb) {
+      try {
+        cb(user, info || {});
+      } catch (e) {}
+    });
+  }
+
+  function onAuthChange(cb) {
+    if (typeof cb === "function") {
+      authListeners.push(cb);
     }
-    return true;
+  }
+
+  function formatAuthError(err) {
+    const code = (err && err.code) || "";
+    const msg = (err && err.message) || "";
+    if (window.location.protocol === "file:") {
+      return "Google sign-in requires serving the app over HTTP/HTTPS (e.g. localhost or a hosted domain) rather than file://.";
+    }
+    if (code === "auth/operation-not-allowed") {
+      return "Enable the Google sign-in provider in Firebase Console → Authentication → Sign-in method.";
+    }
+    if (code === "auth/unauthorized-domain") {
+      return `Add "${window.location.hostname}" under Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+      return "Google sign-in window was closed before completing.";
+    }
+    if (code === "auth/popup-blocked") {
+      return "Pop-up was blocked by the browser. Allow pop-ups for this site and try again.";
+    }
+    return msg || "Unable to complete Google sign-in.";
   }
 
   async function init() {
@@ -65,15 +91,19 @@
     statusInfo.projectId = cfg.projectId;
 
     try {
-      const appMod = await import(`${SDK_BASE}/firebase-app.js`);
-      const fsMod = await import(`${SDK_BASE}/firebase-firestore.js`);
+      const [appModule, fsModule, authModule] = await Promise.all([
+        import(`${SDK_BASE}/firebase-app.js`),
+        import(`${SDK_BASE}/firebase-firestore.js`),
+        import(`${SDK_BASE}/firebase-auth.js`)
+      ]);
 
-      app = appMod.initializeApp(cfg);
-      fs = fsMod;
-      db = fsMod.getFirestore(app);
+      app = appModule.initializeApp(cfg);
+      fs = fsModule;
+      db = fsModule.getFirestore(app);
+      authMod = authModule;
+      auth = authModule.getAuth(app);
       initialized = true;
 
-      // Enable Analytics only on HTTP/HTTPS origins to avoid file:// cookie exceptions
       if (
         cfg.measurementId &&
         (window.location.protocol === "http:" || window.location.protocol === "https:")
@@ -81,12 +111,30 @@
         try {
           const analyticsMod = await import(`${SDK_BASE}/firebase-analytics.js`);
           analytics = analyticsMod.getAnalytics(app);
-        } catch (analyticsErr) {
-          // Analytics blocked or disabled in private mode; ignore silently
-        }
+        } catch (analyticsErr) {}
       }
 
-      await hydrateFromCloud();
+      // Check redirect sign-in result if returning from redirect flow
+      try {
+        await authMod.getRedirectResult(auth);
+      } catch (redirErr) {}
+
+      // Listen for Firebase Auth state changes
+      authMod.onAuthStateChanged(auth, async function (user) {
+        currentUser = user || null;
+        if (user) {
+          statusInfo.householdId = "user_" + user.uid;
+          if (window.VAYU_STATE) {
+            window.VAYU_STATE.bindAuthenticatedUser(user);
+          }
+          const result = await hydrateFromCloud();
+          notifyAuthListeners(user, { isNewUser: result && result.isNewUser });
+        } else {
+          statusInfo.householdId = getOrCreateHouseholdId();
+          notifyAuthListeners(null, { isNewUser: false });
+        }
+      });
+
       await seedTelemetryIfNeeded();
     } catch (err) {
       statusInfo.mode = "awaiting-db";
@@ -94,6 +142,73 @@
     }
 
     return statusInfo;
+  }
+
+  async function signInWithGoogle() {
+    if (!initialized || !auth || !authMod) {
+      return {
+        ok: false,
+        error: window.location.protocol === "file:"
+          ? "Google sign-in requires HTTP/HTTPS hosting (such as http://localhost). Click 'Continue as Guest' for local file:// preview."
+          : "Firebase Authentication is not initialized yet. Check your Firebase configuration."
+      };
+    }
+
+    try {
+      const provider = new authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      const cred = await authMod.signInWithPopup(auth, provider);
+      const user = cred.user;
+      currentUser = user;
+      statusInfo.householdId = "user_" + user.uid;
+
+      const isNewAuthUser = Boolean(
+        cred._tokenResponse && cred._tokenResponse.isNewUser
+      ) || Boolean(
+        user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime
+      );
+
+      if (window.VAYU_STATE) {
+        window.VAYU_STATE.bindAuthenticatedUser(user);
+      }
+
+      const cloudRes = await hydrateFromCloud();
+      const needsOnboarding =
+        isNewAuthUser ||
+        (cloudRes && cloudRes.isNewUser) ||
+        !(window.VAYU_STATE && window.VAYU_STATE.state.profile.onboardingCompleted);
+
+      return {
+        ok: true,
+        user,
+        isNewUser: needsOnboarding
+      };
+    } catch (err) {
+      if (err && err.code === "auth/popup-blocked") {
+        try {
+          const provider = new authMod.GoogleAuthProvider();
+          await authMod.signInWithRedirect(auth, provider);
+          return { ok: true, redirecting: true };
+        } catch (redirErr) {
+          return { ok: false, error: formatAuthError(redirErr) };
+        }
+      }
+      return { ok: false, error: formatAuthError(err) };
+    }
+  }
+
+  async function signOutUser() {
+    try {
+      if (auth && authMod) {
+        await authMod.signOut(auth);
+      }
+    } catch (e) {}
+    currentUser = null;
+    statusInfo.householdId = getOrCreateHouseholdId();
+    if (window.VAYU_STATE) {
+      window.VAYU_STATE.clearAuthenticatedUser();
+    }
+    notifyAuthListeners(null, { signedOut: true });
   }
 
   function withTimeout(promise, ms, label) {
@@ -108,7 +223,7 @@
   }
 
   async function hydrateFromCloud() {
-    if (!initialized || !db || !fs) return;
+    if (!initialized || !db || !fs) return { isNewUser: false };
     try {
       const ref = fs.doc(db, "vayuwise_households", statusInfo.householdId);
       const snap = await withTimeout(fs.getDoc(ref), 3500, "firestore-timeout");
@@ -123,9 +238,11 @@
         statusInfo.mode = "connected";
         statusInfo.lastSyncedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         statusInfo.note = `Synced with Firestore (${statusInfo.projectId})`;
+        const completed = Boolean(remote && remote.profile && remote.profile.onboardingCompleted);
+        return { isNewUser: !completed };
       } else {
-        // First run for this household: seed Firestore document silently
         await withTimeout(pushStateImmediate(), 3500, "firestore-timeout");
+        return { isNewUser: true };
       }
     } catch (err) {
       const msg = (err && (err.code || err.message)) ? String(err.code || err.message) : "";
@@ -134,6 +251,7 @@
         msg.includes("not-found") || msg.includes("404") || msg.includes("unavailable") || msg.includes("timeout")
           ? `Firestore database not created yet in project "${statusInfo.projectId}" (local fallback active)`
           : `Cloud sync fallback active (${msg || "offline"})`;
+      return { isNewUser: !(window.VAYU_STATE && window.VAYU_STATE.state.profile.onboardingCompleted) };
     }
   }
 
@@ -154,9 +272,7 @@
         },
         { merge: true }
       );
-    } catch (e) {
-      // Ignore quietly if rules/DB are pending
-    }
+    } catch (e) {}
   }
 
   async function pushStateImmediate() {
@@ -169,6 +285,9 @@
       await fs.setDoc(
         ref,
         {
+          uid: currentUser ? currentUser.uid : null,
+          userEmail: currentUser ? currentUser.email : null,
+          userName: currentUser ? currentUser.displayName : null,
           theme: s.theme,
           cityId: s.cityId,
           simulateSevereSmog: s.simulateSevereSmog,
@@ -181,19 +300,6 @@
           simFamilies: s.simFamilies,
           simHabits: s.simHabits,
           chatHistory: (s.chatHistory || []).slice(-12),
-          updatedAtMs: nowMs
-        },
-        { merge: true }
-      );
-
-      // Sync community pledge participation counter
-      const commRef = fs.doc(db, "vayuwise_community", "delhi_ncr_pledges");
-      await fs.setDoc(
-        commRef,
-        {
-          householdId: statusInfo.householdId,
-          joinedPledgeIds: s.joinedPledgeIds,
-          simFamilies: s.simFamilies,
           updatedAtMs: nowMs
         },
         { merge: true }
@@ -215,16 +321,25 @@
     }, 450);
   }
 
+  function getCurrentUser() {
+    return currentUser;
+  }
+
   function getStatus() {
-    return Object.assign({}, statusInfo);
+    return Object.assign({}, statusInfo, {
+      isSignedIn: Boolean(currentUser)
+    });
   }
 
   window.VAYU_DB = {
     init,
+    signInWithGoogle,
+    signOutUser,
+    onAuthChange,
+    getCurrentUser,
     scheduleSync,
     pushStateImmediate,
     hydrateFromCloud,
-    getStatus,
-    setHouseholdId
+    getStatus
   };
 })(window);

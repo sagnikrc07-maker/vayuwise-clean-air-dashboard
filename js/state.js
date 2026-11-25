@@ -1,18 +1,25 @@
 (function (window) {
   "use strict";
 
-  const STORAGE_KEY = "vayuwise_state_v1";
+  const STORAGE_KEY = "vayuwise_state_v2";
 
   const DEFAULT_PROFILE = {
-    adults: 2,
-    kids: 1,
-    seniors: 1,
-    sensitivity: "Senior: Asthma Sensitive",
-    commute: ["Private Car", "Metro / Public Transit"],
+    householdName: "",
+    memberCount: 1,
+    members: [
+      { name: "", role: "Adult", commute: "Metro / Public Transit" }
+    ],
+    sensitivity: "No Known Respiratory Condition",
+    commute: ["Metro / Public Transit"],
     homeType: "Apartment",
     filtration: ["Natural Ventilation Only"],
-    indoorSources: ["Gas Stove"],
-    budget: "Budget-Friendly Upgrades"
+    indoorSources: [],
+    electricityRoutines: [],
+    gasBurnerRoutines: [],
+    fossilFuelRoutines: [],
+    customRoutineNote: "",
+    budget: "Budget-Friendly Upgrades",
+    onboardingCompleted: false
   };
 
   const DEFAULT_SETTINGS = {
@@ -37,6 +44,10 @@
 
   function loadPersisted() {
     try {
+      // Remove legacy v1 storage containing old default household fixture if present
+      if (window.localStorage.getItem("vayuwise_state_v1")) {
+        window.localStorage.removeItem("vayuwise_state_v1");
+      }
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return {};
       return JSON.parse(raw) || {};
@@ -52,15 +63,21 @@
       var direct = window.localStorage.getItem("vayuwise_theme");
       if (direct === "dark" || direct === "light") return direct;
       if (saved.theme === "dark" || saved.theme === "light") return saved.theme;
-    } catch (e) {}
+    } catch (e) { }
     return "light";
+  }
+
+  function cloneDefaultProfile() {
+    return JSON.parse(JSON.stringify(DEFAULT_PROFILE));
   }
 
   const state = {
     theme: getInitialTheme(),
+    user: saved.user || null, // { uid, displayName, email, photoURL }
+    guestMode: Boolean(saved.guestMode),
     cityId: saved.cityId && window.VAYU_DATA.CITIES[saved.cityId] ? saved.cityId : "delhi",
     simulateSevereSmog: typeof saved.simulateSevereSmog === "boolean" ? saved.simulateSevereSmog : false,
-    profile: Object.assign({}, DEFAULT_PROFILE, saved.profile || {}),
+    profile: Object.assign(cloneDefaultProfile(), saved.profile || {}),
     settings: Object.assign({}, DEFAULT_SETTINGS, saved.settings || {}),
     doneActionIds: Array.isArray(saved.doneActionIds) ? saved.doneActionIds : getDefaultDoneIds(),
     joinedPledgeIds: Array.isArray(saved.joinedPledgeIds) ? saved.joinedPledgeIds : getDefaultJoinedPledges(),
@@ -77,14 +94,47 @@
     ),
     selectedHourIdx: null,
     notificationsRead: false,
-    onboardingStep: 3,
+    onboardingStep: 1,
     chatHistory: Array.isArray(saved.chatHistory) ? saved.chatHistory : []
   };
 
+  function syncLegacyCountsAndSources() {
+    const p = state.profile;
+    if (!Array.isArray(p.members) || p.members.length === 0) {
+      p.members = [{ name: "", role: "Adult", commute: "Metro / Public Transit" }];
+    }
+    p.memberCount = p.members.length;
+    p.adults = p.members.filter(function (m) { return m.role === "Adult"; }).length;
+    p.kids = p.members.filter(function (m) { return m.role === "Child"; }).length;
+    p.seniors = p.members.filter(function (m) { return m.role === "Senior"; }).length;
+
+    // Collect unique commute modes from members if available
+    const memberCommutes = p.members
+      .map(function (m) { return m.commute; })
+      .filter(Boolean);
+    if (memberCommutes.length > 0) {
+      p.commute = Array.from(new Set(memberCommutes));
+    }
+
+    // Derive combined indoorSources summary from gas, electricity, and fossil routines
+    const combinedSources = [];
+    if ((p.gasBurnerRoutines || []).length > 0) combinedSources.push("Gas Burner");
+    if ((p.electricityRoutines || []).length > 0) combinedSources.push("Electric Appliances");
+    if ((p.fossilFuelRoutines || []).length > 0) combinedSources.push("Fossil Fuel Combustion");
+    if (combinedSources.length > 0) {
+      p.indoorSources = combinedSources;
+    }
+  }
+
+  syncLegacyCountsAndSources();
+
   function saveState(skipCloudSync) {
+    syncLegacyCountsAndSources();
     try {
       const toPersist = {
         theme: state.theme,
+        user: state.user,
+        guestMode: state.guestMode,
         cityId: state.cityId,
         simulateSevereSmog: state.simulateSevereSmog,
         profile: state.profile,
@@ -102,12 +152,62 @@
         chatHistory: state.chatHistory
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
-    } catch (e) {
-      // Ignore storage quota / private mode issues
-    }
+    } catch (e) {}
     if (!skipCloudSync && window.VAYU_DB && window.VAYU_DB.scheduleSync) {
       window.VAYU_DB.scheduleSync();
     }
+  }
+
+  function bindAuthenticatedUser(firebaseUser) {
+    if (!firebaseUser) return;
+    state.user = {
+      uid: firebaseUser.uid,
+      displayName: firebaseUser.displayName || "",
+      email: firebaseUser.email || "",
+      photoURL: firebaseUser.photoURL || ""
+    };
+    state.guestMode = false;
+
+    // Pre-fill first household member name with user's Google name if empty
+    if (
+      state.profile.members &&
+      state.profile.members[0] &&
+      !state.profile.members[0].name &&
+      firebaseUser.displayName
+    ) {
+      state.profile.members[0].name = firebaseUser.displayName;
+    }
+    if (!state.profile.householdName && firebaseUser.displayName) {
+      state.profile.householdName = firebaseUser.displayName.split(" ")[0] + "'s Household";
+    }
+    saveState(true);
+  }
+
+  function clearAuthenticatedUser() {
+    state.user = null;
+    state.guestMode = false;
+    state.profile = cloneDefaultProfile();
+    state.chatHistory = [];
+    saveState(true);
+  }
+
+  function setHouseholdMemberCount(count) {
+    const target = Math.max(1, Math.min(12, parseInt(count, 10) || 1));
+    const current = (state.profile.members || []).slice();
+    while (current.length < target) {
+      current.push({
+        name: "",
+        role: "Adult",
+        commute: (state.profile.commute && state.profile.commute[0]) || "Metro / Public Transit"
+      });
+    }
+    if (current.length > target) {
+      current.length = target;
+    }
+    state.profile.members = current;
+    state.profile.memberCount = target;
+    syncLegacyCountsAndSources();
+    saveState();
   }
 
   function applyCloudSnapshot(remote) {
@@ -115,7 +215,7 @@
     let changed = false;
     if ((remote.theme === "dark" || remote.theme === "light") && remote.theme !== state.theme) {
       state.theme = remote.theme;
-      try { window.localStorage.setItem("vayuwise_theme", state.theme); } catch (e) {}
+      try { window.localStorage.setItem("vayuwise_theme", state.theme); } catch (e) { }
       document.documentElement.classList.toggle("dark", state.theme === "dark");
       changed = true;
     }
@@ -128,7 +228,8 @@
       changed = true;
     }
     if (remote.profile && typeof remote.profile === "object") {
-      state.profile = Object.assign({}, DEFAULT_PROFILE, remote.profile);
+      state.profile = Object.assign(cloneDefaultProfile(), remote.profile);
+      syncLegacyCountsAndSources();
       changed = true;
     }
     if (remote.settings && typeof remote.settings === "object") {
@@ -223,27 +324,76 @@
     return state.joinedPledgeIds.indexOf(pledgeId) >= 0;
   }
 
+  function getUserDisplayLabel() {
+    if (state.user && state.user.displayName) return state.user.displayName;
+    if (state.profile.householdName) return state.profile.householdName;
+    if (state.user && state.user.email) return state.user.email.split("@")[0];
+    return "Guest Session";
+  }
+
+  function getUserInitials() {
+    const label = (state.user && state.user.displayName) ||
+      (state.profile.members && state.profile.members[0] && state.profile.members[0].name) ||
+      (state.user && state.user.email);
+    if (!label) return "VW";
+    const parts = label.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return label.slice(0, 2).toUpperCase();
+  }
+
   function getHouseholdCount() {
-    return (state.profile.adults || 0) + (state.profile.kids || 0) + (state.profile.seniors || 0);
+    const members = state.profile.members || [];
+    return members.length || state.profile.memberCount || 1;
+  }
+
+  function getMemberNamesList() {
+    return (state.profile.members || [])
+      .map(function (m, idx) {
+        return (m.name && m.name.trim()) ? m.name.trim() : "Member " + (idx + 1);
+      });
   }
 
   function getHouseholdSummaryText() {
     const p = state.profile;
+    if (!p.onboardingCompleted && (!p.members || !p.members.some(function (m) { return m.name && m.name.trim(); }))) {
+      return "Setup pending · Click to personalize";
+    }
+    const count = getHouseholdCount();
+    const named = (p.members || [])
+      .map(function (m) { return m.name ? m.name.trim() : ""; })
+      .filter(Boolean);
+    if (named.length > 0) {
+      const preview = named.slice(0, 3).join(", ") + (named.length > 3 ? ` +${named.length - 3}` : "");
+      return `${count} Member${count > 1 ? "s" : ""} (${preview})`;
+    }
     const parts = [];
     if (p.adults) parts.push(`${p.adults} Adult${p.adults > 1 ? "s" : ""}`);
     if (p.kids) parts.push(`${p.kids} Child${p.kids > 1 ? "ren" : ""}`);
     if (p.seniors) parts.push(`${p.seniors} Senior${p.seniors > 1 ? "s" : ""}`);
-    return parts.join(", ") || "1 Adult";
+    return parts.join(", ") || `${count} Member${count > 1 ? "s" : ""}`;
   }
 
   function getCommuteShortLabel() {
     const c = state.profile.commute || [];
-    if (c.includes("Private Car") && c.includes("Metro / Public Transit")) return "Car + Metro";
-    if (c.length === 0) return "Flexible Commute";
-    if (c.length === 1) return c[0].replace(" / Public Transit", "");
+    if (c.length === 0) return "No commute set";
+    if (c.length === 1) return c[0].replace(" / Public Transit", "").replace(" (Petrol/Diesel)", "");
     return c.slice(0, 2).map(function (item) {
       return item.split(" ")[0];
     }).join(" + ");
+  }
+
+  function getAllEnergyFossilRoutines() {
+    const p = state.profile;
+    const all = []
+      .concat(p.electricityRoutines || [])
+      .concat(p.gasBurnerRoutines || [])
+      .concat(p.fossilFuelRoutines || []);
+    if (p.customRoutineNote && p.customRoutineNote.trim()) {
+      all.push(p.customRoutineNote.trim());
+    }
+    return all;
   }
 
   function getBudgetShortLabel() {
@@ -256,10 +406,12 @@
   function resetAll() {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
-    } catch (e) {}
+    } catch (e) { }
+    state.user = null;
+    state.guestMode = false;
     state.cityId = "delhi";
     state.simulateSevereSmog = false;
-    state.profile = Object.assign({}, DEFAULT_PROFILE);
+    state.profile = cloneDefaultProfile();
     state.settings = Object.assign({}, DEFAULT_SETTINGS);
     state.doneActionIds = getDefaultDoneIds();
     state.joinedPledgeIds = getDefaultJoinedPledges();
@@ -279,6 +431,9 @@
   window.VAYU_STATE = {
     state,
     saveState,
+    bindAuthenticatedUser,
+    clearAuthenticatedUser,
+    setHouseholdMemberCount,
     applyCloudSnapshot,
     getCity,
     getTelemetry,
@@ -287,9 +442,13 @@
     isActionDone,
     togglePledgeJoined,
     isPledgeJoined,
+    getUserDisplayLabel,
+    getUserInitials,
     getHouseholdCount,
+    getMemberNamesList,
     getHouseholdSummaryText,
     getCommuteShortLabel,
+    getAllEnergyFossilRoutines,
     getBudgetShortLabel,
     resetAll
   };

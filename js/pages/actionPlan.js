@@ -203,7 +203,7 @@
             <div class="flex flex-wrap items-center gap-space-xs mt-1">
               <span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container-high text-on-surface font-label-md text-label-md">
                 <span class="material-symbols-outlined text-[15px] text-on-surface-variant">group</span>
-                Family of ${getHouseholdCount()}
+                ${getHouseholdCount()} Member${getHouseholdCount() > 1 ? "s" : ""}
               </span>
               <span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container-high text-on-surface font-label-md text-label-md">
                 <span class="material-symbols-outlined text-[15px] text-on-surface-variant">escalator_warning</span>
@@ -214,8 +214,8 @@
                 ${getCommuteShortLabel()}
               </span>
               <span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container-high text-on-surface font-label-md text-label-md">
-                <span class="material-symbols-outlined text-[15px] text-on-surface-variant">savings</span>
-                ${getBudgetShortLabel()}
+                <span class="material-symbols-outlined text-[15px] text-on-surface-variant">local_fire_department</span>
+                ${window.VAYU_STATE.getAllEnergyFossilRoutines().length} Fuel/Energy Routine${window.VAYU_STATE.getAllEnergyFossilRoutines().length === 1 ? "" : "s"}
               </span>
             </div>
           </div>
@@ -233,8 +233,8 @@
         </header>
 
         <!-- TABS & FILTER BAR -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md bg-surface-container-low p-1.5 rounded-xl">
-          <nav aria-label="Action Categories" class="flex items-center gap-1 overflow-x-auto scrollbar-none">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-container-low p-1.5 rounded-xl">
+          <nav aria-label="Action Categories" class="flex flex-wrap items-center gap-1 shrink-0">
             ${tabs
               .map(function (tab) {
                 const active = state.actionTab === tab.id;
@@ -242,7 +242,7 @@
                   <button
                     type="button"
                     data-tab="${tab.id}"
-                    class="action-tab-btn px-space-md py-2 rounded-lg font-label-md text-label-md transition-all whitespace-nowrap flex items-center gap-2 ${
+                    class="action-tab-btn px-3 py-2 rounded-lg font-label-md text-label-md transition-all whitespace-nowrap flex items-center gap-2 ${
                       active
                         ? "bg-surface-container-lowest text-on-surface font-semibold shadow-sm"
                         : "text-on-surface-variant hover:text-on-surface font-medium"
@@ -256,7 +256,7 @@
               .join("")}
           </nav>
 
-          <div class="flex items-center gap-1.5 self-start md:self-auto px-1 flex-wrap">
+          <div class="flex items-center gap-1 px-1 flex-wrap shrink-0">
             ${costFilters
               .map(function (cost) {
                 const active = state.actionCostFilter === cost;
@@ -264,7 +264,7 @@
                   <button
                     type="button"
                     data-cost="${cost}"
-                    class="action-cost-btn px-space-md py-1.5 rounded-full font-label-sm text-label-sm transition-all ${
+                    class="action-cost-btn px-3 py-1.5 rounded-full font-label-sm text-label-sm whitespace-nowrap transition-all ${
                       active
                         ? "bg-primary text-on-primary font-semibold"
                         : "bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-medium"

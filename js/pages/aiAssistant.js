@@ -175,6 +175,8 @@
 
   function renderAiArticle(msg, idx) {
     const r = msg.reply;
+    const initials = window.VAYU_STATE ? window.VAYU_STATE.getUserInitials() : "VW";
+    const userPhoto = window.VAYU_STATE && window.VAYU_STATE.state.user && window.VAYU_STATE.state.user.photoURL;
     const stepsHtml = r.steps
       .map(function (st, sIdx) {
         return `
@@ -200,9 +202,13 @@
           </div>
           <span class="font-label-sm text-label-sm text-on-surface-variant pr-1">${msg.time}</span>
         </div>
-        <div class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/60 flex items-center justify-center flex-shrink-0 mb-5 shadow-sm">
-          <span class="font-label-sm text-label-sm font-bold text-on-surface">RK</span>
-        </div>
+        ${
+          userPhoto
+            ? `<img src="${userPhoto}" alt="User" class="w-8 h-8 rounded-full object-cover flex-shrink-0 mb-5 shadow-sm" />`
+            : `<div class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/60 flex items-center justify-center flex-shrink-0 mb-5 shadow-sm">
+                <span class="font-label-sm text-label-sm font-bold text-on-surface">${initials}</span>
+              </div>`
+        }
       </div>
 
       <!-- AI Assistant Card -->
@@ -464,7 +470,7 @@
                   <span class="material-symbols-outlined text-[18px] text-on-surface-variant">family_restroom</span>
                 </div>
                 <span class="font-headline-sm text-headline-sm font-bold text-on-surface pt-0.5">${getHouseholdSummaryText()}</span>
-                <div class="flex items-center gap-space-xs pt-1">
+                <div class="flex flex-wrap items-center gap-space-xs pt-1">
                   <span class="font-label-sm text-label-sm font-semibold bg-tertiary-fixed text-on-tertiary-fixed px-2 py-0.5 rounded-full flex items-center gap-1">
                     <span class="material-symbols-outlined text-[13px]">vital_signs</span>
                     ${profile.sensitivity}
@@ -474,15 +480,15 @@
 
               <div class="bg-surface-container-lowest border border-outline-variant/70 rounded-xl p-space-md shadow-xs flex flex-col gap-space-xs">
                 <div class="flex items-center justify-between">
-                  <span class="font-label-sm text-label-sm font-semibold text-on-surface-variant uppercase tracking-wider">Indoor Environment</span>
-                  <span class="material-symbols-outlined text-[18px] text-on-surface-variant">apartment</span>
+                  <span class="font-label-sm text-label-sm font-semibold text-on-surface-variant uppercase tracking-wider">Energy, Fuel &amp; Indoor Setup</span>
+                  <span class="material-symbols-outlined text-[18px] text-on-surface-variant">local_fire_department</span>
                 </div>
-                <span class="font-headline-sm text-headline-sm font-bold text-on-surface pt-0.5">${profile.homeType} • ${stoveLabel} • ${filtrationLabel}</span>
+                <span class="font-headline-sm text-headline-sm font-bold text-on-surface pt-0.5">${profile.homeType} • ${filtrationLabel}</span>
                 <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
                   ${
-                    filtrationLabel === "No Purifier"
-                      ? "High risk of combustion accumulation during sealed night hours without active venting."
-                      : "HEPA purifier active; coordinate filter sleep mode with overnight sealing."
+                    window.VAYU_STATE.getAllEnergyFossilRoutines().length > 0
+                      ? "Active routines: " + window.VAYU_STATE.getAllEnergyFossilRoutines().slice(0, 3).join(", ") + "."
+                      : "No energy or fossil-fuel routines configured yet. Complete household setup for tailored guidance."
                   }
                 </p>
               </div>

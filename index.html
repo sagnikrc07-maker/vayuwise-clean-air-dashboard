@@ -290,11 +290,11 @@
     // Pre-paint route shell & theme initialization so reload never flashes
     (function () {
       var hash = (window.location.hash || "").replace(/^#\/?/, "").trim();
-      window.__vayuInitialShell = hash === "onboarding" ? "onboarding" : "dashboard";
+      window.__vayuInitialShell = (hash === "onboarding" || hash === "auth") ? "onboarding" : "dashboard";
       try {
         var savedTheme = window.localStorage.getItem("vayuwise_theme");
         if (!savedTheme) {
-          var rawState = window.localStorage.getItem("vayuwise_state_v1");
+          var rawState = window.localStorage.getItem("vayuwise_state_v2");
           if (rawState) {
             var parsed = JSON.parse(rawState);
             if (parsed && parsed.theme) savedTheme = parsed.theme;
@@ -448,31 +448,36 @@
             </div>
           </div>
 
-          <!-- Profile Avatar Popover Trigger -->
-          <div class="relative flex items-center pl-space-xs">
-            <button id="profile-menu-btn" type="button" class="relative focus:outline-none rounded-full" aria-label="Household profile menu">
+          <!-- Profile / Google Auth Trigger -->
+          <div class="relative flex items-center gap-2 pl-space-xs">
+            <a id="header-signin-pill" href="#auth" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90 transition-opacity">
+              <span class="material-symbols-outlined text-[15px]">login</span>
+              <span>Sign In</span>
+            </a>
+
+            <button id="profile-menu-btn" type="button" class="relative focus:outline-none rounded-full" aria-label="Account &amp; household menu">
               <img
-                alt="Profile"
-                class="w-8 h-8 rounded-full object-cover shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCIoP-6gEpbB2V1L1vQlQdsLrpUCxOhSVHIFkqY_mT_zNLEqxnXltbOj_eKirVQFKM6ZDq1th6dVk7YaDfvLx6r2Siji_MzRi2zd67ywRwY8lg7PkiY13d77zimOjd0SYztxqjLVky8-Zevw3FdSHBQo7rQl9RojtT1T4CUsXgv-aEQDWSWwOI13ivB4lM7XuhEYLzndhly5bvoB72YL44NUV5Oh-ofb7chujtOi35D"
-                onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+                id="header-user-photo"
+                alt="User Avatar"
+                class="hidden w-8 h-8 rounded-full object-cover shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
+                src=""
               />
-              <span class="hidden w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/70 flex items-center justify-center font-label-sm text-label-sm font-bold text-on-surface">RK</span>
-              <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-secondary rounded-full ring-2 ring-surface"></span>
+              <span id="header-user-initials" class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/70 flex items-center justify-center font-label-sm text-label-sm font-bold text-on-surface">VW</span>
+              <span id="header-auth-dot" class="hidden absolute bottom-0 right-0 w-2.5 h-2.5 bg-secondary rounded-full ring-2 ring-surface"></span>
             </button>
 
             <div id="profile-popover" class="hidden absolute right-0 mt-2 top-full w-72 bg-surface-container-lowest border border-outline-variant/60 rounded-xl shadow-[0_20px_35px_-8px_rgba(24,24,27,0.14)] p-4 z-50">
               <div class="flex items-center gap-3 pb-3 border-b border-surface-container">
-                <div class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center font-label-md font-bold">RK</div>
+                <div id="popover-user-initials" class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center font-label-md font-bold shrink-0">VW</div>
                 <div class="flex flex-col min-w-0">
-                  <span class="font-label-md font-bold text-on-surface truncate">Kapoor Household</span>
-                  <span id="popover-household-summary" class="font-body-sm text-[12px] text-on-surface-variant truncate">2 Adults, 1 Child, 1 Senior</span>
+                  <span id="popover-user-name" class="font-label-md font-bold text-on-surface truncate">Guest Session</span>
+                  <span id="popover-household-summary" class="font-body-sm text-[12px] text-on-surface-variant truncate">Setup pending · Click to personalize</span>
                 </div>
               </div>
               <div class="flex flex-col gap-1.5 pt-3">
                 <a href="#onboarding" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
                   <span class="material-symbols-outlined text-[18px] text-secondary">tune</span>
-                  <span>Launch Clean-Air Setup Wizard</span>
+                  <span>Household &amp; Routines Setup</span>
                 </a>
                 <a href="#household-profile" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
                   <span class="material-symbols-outlined text-[18px] text-on-surface-variant">home_health</span>
@@ -482,6 +487,10 @@
                   <span class="material-symbols-outlined text-[18px] text-on-surface-variant">settings</span>
                   <span>Preferences &amp; Alerts</span>
                 </a>
+                <button id="popover-auth-action-btn" type="button" class="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
+                  <span class="material-symbols-outlined text-[18px] text-on-surface-variant">login</span>
+                  <span>Sign in with Google</span>
+                </button>
               </div>
             </div>
           </div>
@@ -521,15 +530,16 @@
             <span id="onboarding-theme-toggle-icon" class="material-symbols-outlined text-[18px]">dark_mode</span>
             <span id="onboarding-theme-toggle-text" class="font-label-sm text-label-sm font-semibold hidden sm:inline">Dark</span>
           </button>
-          <a href="#dashboard" class="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Continue as Guest</a>
-          <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+          <a id="standalone-guest-link" href="#dashboard" class="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Dashboard</a>
+          <div id="standalone-avatar-badge" class="w-8 h-8 rounded-full bg-primary flex items-center justify-center overflow-hidden">
             <span class="material-symbols-outlined text-on-primary text-[18px]">person</span>
           </div>
         </div>
       </div>
     </header>
     <main class="w-full flex-1 pt-16 bg-surface flex flex-col items-center justify-center">
-      <div id="page-onboarding" class="w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
+      <div id="page-auth" class="route-view hidden w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
+      <div id="page-onboarding" class="route-view hidden w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
     </main>
     <footer class="w-full bg-surface-container-low py-space-lg">
       <div class="max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg text-center font-body-sm text-body-sm text-on-surface-variant">
@@ -550,6 +560,7 @@
   <script defer src="js/live-telemetry.js"></script>
   <script defer src="js/firebase-db.js"></script>
   <script defer src="js/state.js"></script>
+  <script defer src="js/pages/auth.js"></script>
   <script defer src="js/pages/dashboard.js"></script>
   <script defer src="js/pages/actionPlan.js"></script>
   <script defer src="js/pages/impactTracker.js"></script>

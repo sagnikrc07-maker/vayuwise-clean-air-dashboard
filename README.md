@@ -9,13 +9,15 @@ A zero-build, multi-view air quality intelligence web application built with HTM
 - **Impact Tracker (`#impact-tracker`)**: Date-range KPIs, interactive dual-line exposure SVG chart, Completed Actions Ledger, and calculation methodology.
 - **AI Smog Copilot (`#ai-assistant`)**: Context-grounded conversational assistant with quick-prompt chips, structured protocols, and one-click routine additions.
 - **Community Clean-Air Hub (`#community`)**: Collective Impact Simulator, neighborhood pledge campaigns, and PNG brief export.
-- **Household Profile & Onboarding (`#household-profile` / `#onboarding`)**: 3-step personalization wizard.
+- **Firebase Google Authentication (`#auth`) & First-Time Household Setup (`#onboarding`)**: Sign in with Google via Firebase Auth (with optional guest session fallback) to persist each user's household profile (`vayuwise_households/user_<uid>`). First-time users configure household member count, member names, individual daily commute modes, and daily routines involving electricity appliances, gas burners, or fossil fuel burning.
 - **Cloud Database Sync (`js/firebase-db.js`)**: Automatically syncs household profile, action checklist, simulator habits, copilot threads, and community pledges with Cloud Firestore (`vayuwise_households`, `vayuwise_community`, `vayuwise_telemetry`), with seamless `localStorage` fallback.
 
 ## Environment & Firebase Setup
 1. Copy `.env.example` to `.env` and fill in your Firebase project keys (`.env` is gitignored).
 2. Run `powershell -ExecutionPolicy Bypass -File .\sync-env.ps1` to generate `js/firebase-config.local.js` (also gitignored).
-3. In the [Firebase Console](https://console.firebase.google.com/), ensure **Cloud Firestore** is created in your project and deploy [firestore.rules](firestore.rules).
+3. In the [Firebase Console](https://console.firebase.google.com/):
+   - Enable **Authentication → Sign-in method → Google** and authorize your hosting/local domain (`localhost` / `127.0.0.1` / GitHub Pages domain).
+   - Ensure **Cloud Firestore** is created in your project and deploy [firestore.rules](firestore.rules).
 4. Open `index.html` in your browser or serve the folder over HTTP.
 
 ## GitHub Actions Deployment
