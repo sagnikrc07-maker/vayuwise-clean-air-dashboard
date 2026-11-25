@@ -1,0 +1,349 @@
+(function (window) {
+  "use strict";
+
+  const VALID_ROUTES = [
+    "dashboard",
+    "action-plan",
+    "impact-tracker",
+    "ai-assistant",
+    "community",
+    "household-profile",
+    "settings",
+    "onboarding"
+  ];
+
+  let currentRoute = "dashboard";
+  let toastTimer = null;
+
+  function parseRoute() {
+    const raw = (window.location.hash || "").replace(/^#\/?/, "").trim();
+    if (!raw || VALID_ROUTES.indexOf(raw) < 0) {
+      return "dashboard";
+    }
+    return raw;
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById("vayu-toast");
+    const msgEl = document.getElementById("vayu-toast-msg");
+    if (!toast || !msgEl) return;
+    msgEl.textContent = msg;
+    toast.classList.remove("hidden");
+    toast.classList.add("flex");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toast.classList.add("hidden");
+      toast.classList.remove("flex");
+    }, 2600);
+  }
+
+  function openMobileNav() {
+    const sidebar = document.getElementById("app-sidebar");
+    const backdrop = document.getElementById("mobile-sidebar-backdrop");
+    if (sidebar) sidebar.classList.remove("-translate-x-full");
+    if (backdrop) backdrop.classList.remove("hidden");
+  }
+
+  function closeMobileNav() {
+    const sidebar = document.getElementById("app-sidebar");
+    const backdrop = document.getElementById("mobile-sidebar-backdrop");
+    if (sidebar) sidebar.classList.add("-translate-x-full");
+    if (backdrop) backdrop.classList.add("hidden");
+  }
+
+  function syncHeader() {
+    const { state, getCity, getTelemetry, getHouseholdSummaryText } = window.VAYU_STATE;
+    const city = getCity();
+    const t = getTelemetry();
+
+    const cityNameEl = document.getElementById("header-city-name");
+    if (cityNameEl) cityNameEl.textContent = city.name;
+
+    const livePing = document.getElementById("header-live-ping");
+    const liveDot = document.getElementById("header-live-dot");
+    const isSevere = t.aqi > 150;
+    if (livePing) {
+      livePing.className = `animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+        isSevere ? "bg-error" : "bg-secondary"
+      }`;
+    }
+    if (liveDot) {
+      liveDot.className = `relative inline-flex rounded-full h-2 w-2 ${
+        isSevere ? "bg-error" : "bg-secondary"
+      }`;
+    }
+
+    // Update Smog Simulation Switch appearance
+    const togglePill = document.getElementById("smog-toggle-pill");
+    const toggleLabel = document.getElementById("smog-toggle-label");
+    const toggleBtn = document.getElementById("smog-toggle-btn");
+    const toggleKnob = document.getElementById("smog-toggle-knob");
+
+    if (toggleBtn && toggleKnob && togglePill) {
+      const checked = state.simulateSevereSmog;
+      toggleBtn.setAttribute("aria-checked", checked ? "true" : "false");
+      if (checked) {
+        togglePill.className = "flex items-center gap-space-sm bg-error-container/40 pl-3 sm:pl-space-md pr-space-xs py-space-xs rounded-full transition-colors";
+        if (toggleLabel) toggleLabel.className = "font-label-sm text-label-sm font-semibold text-on-error-container hidden sm:inline";
+        toggleBtn.className = "w-9 h-5 bg-error rounded-full relative flex items-center p-0.5 transition-colors focus:outline-none";
+        toggleKnob.className = "w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm translate-x-4 transition-transform";
+      } else {
+        togglePill.className = "flex items-center gap-space-sm bg-secondary-container/40 pl-3 sm:pl-space-md pr-space-xs py-space-xs rounded-full transition-colors";
+        if (toggleLabel) toggleLabel.className = "font-label-sm text-label-sm font-semibold text-on-secondary-container hidden sm:inline";
+        toggleBtn.className = "w-9 h-5 bg-surface-container-highest rounded-full relative flex items-center p-0.5 transition-colors focus:outline-none";
+        toggleKnob.className = "w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm translate-x-0 transition-transform";
+      }
+    }
+
+    // City Dropdown list
+    const cityOptionsList = document.getElementById("city-options-list");
+    if (cityOptionsList) {
+      cityOptionsList.innerHTML = Object.values(window.VAYU_DATA.CITIES)
+        .map(function (c) {
+          const ct = state.simulateSevereSmog ? c.severe : c.baseline;
+          const active = c.id === state.cityId;
+          return `
+            <button type="button" data-city="${c.id}" class="city-option-btn w-full flex items-center justify-between px-3 py-2 text-left hover:bg-surface-container-low transition-colors ${
+              active ? "bg-surface-container-low font-semibold" : ""
+            }">
+              <div class="flex flex-col min-w-0">
+                <span class="font-label-md text-label-md text-on-surface">${c.name}</span>
+                <span class="font-label-sm text-[11px] text-on-surface-variant truncate">${c.station}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums ${
+                ct.aqi > 200 ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"
+              }">AQI ${ct.aqi}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      cityOptionsList.querySelectorAll(".city-option-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.cityId = btn.getAttribute("data-city");
+          state.selectedNeighborhood = "All";
+          state.selectedHourIdx = null;
+          window.VAYU_STATE.saveState();
+          document.getElementById("city-dropdown").classList.add("hidden");
+          syncHeader();
+          renderActiveRoute();
+          showToast("Switched telemetry station to " + window.VAYU_STATE.getCity().name);
+        });
+      });
+    }
+
+    // Notifications popover
+    const notifDot = document.getElementById("notif-badge-dot");
+    if (notifDot) {
+      notifDot.classList.toggle("hidden", state.notificationsRead);
+    }
+
+    const notifList = document.getElementById("notifications-list");
+    if (notifList) {
+      const items = [
+        {
+          icon: t.aqi > 200 ? "warning" : "air",
+          iconColor: t.aqi > 200 ? "text-error" : "text-secondary",
+          title: t.alertTitle,
+          desc: `${city.name}: AQI ${t.aqi} (${t.category}).`,
+          href: "#dashboard"
+        },
+        {
+          icon: "wb_sunny",
+          iconColor: "text-secondary",
+          title: `Clean Window: ${t.cleanWindowRange}`,
+          desc: `Expected AQI ${t.cleanWindowAqi}. Ideal time for brief errands and room aeration.`,
+          href: "#action-plan"
+        },
+        {
+          icon: "groups",
+          iconColor: "text-on-surface",
+          title: "Community Watch Active",
+          desc: "1,420+ local families participating in Delhi NCR mitigation pledges.",
+          href: "#community"
+        }
+      ];
+      notifList.innerHTML = items
+        .map(function (n) {
+          return `
+            <a href="${n.href}" onclick="document.getElementById('notifications-popover').classList.add('hidden')" class="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-surface-container-low transition-colors">
+              <span class="material-symbols-outlined text-[18px] ${n.iconColor} mt-0.5">${n.icon}</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-label-md text-label-md font-semibold text-on-surface">${n.title}</span>
+                <span class="font-body-sm text-[12px] text-on-surface-variant leading-snug">${n.desc}</span>
+              </div>
+            </a>
+          `;
+        })
+        .join("");
+    }
+
+    // Profile popover household summary
+    const popHousehold = document.getElementById("popover-household-summary");
+    if (popHousehold) {
+      popHousehold.textContent = getHouseholdSummaryText();
+    }
+  }
+
+  function updateActiveNav(route) {
+    document.querySelectorAll(".nav-link").forEach(function (link) {
+      const path = link.getAttribute("data-path");
+      if (path === route) {
+        link.classList.remove("text-on-surface-variant", "font-body-sm", "text-body-sm");
+        link.classList.add("bg-surface-container-high", "text-on-surface", "font-semibold");
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.classList.remove("bg-surface-container-high", "text-on-surface", "font-semibold");
+        link.classList.add("text-on-surface-variant", "font-body-sm", "text-body-sm");
+        link.removeAttribute("aria-current");
+      }
+    });
+  }
+
+  function renderActiveRoute() {
+    currentRoute = parseRoute();
+
+    const dashboardShell = document.getElementById("dashboard-shell");
+    const onboardingShell = document.getElementById("onboarding-shell");
+
+    if (currentRoute === "onboarding") {
+      if (dashboardShell) dashboardShell.classList.add("hidden");
+      if (onboardingShell) onboardingShell.classList.remove("hidden");
+    } else {
+      if (onboardingShell) onboardingShell.classList.add("hidden");
+      if (dashboardShell) dashboardShell.classList.remove("hidden");
+    }
+
+    document.querySelectorAll(".route-view").forEach(function (el) {
+      el.classList.add("hidden");
+    });
+
+    const activeEl = document.getElementById("page-" + currentRoute);
+    if (activeEl) {
+      activeEl.classList.remove("hidden");
+    }
+
+    updateActiveNav(currentRoute);
+
+    if (window.VAYU_PAGES && window.VAYU_PAGES[currentRoute]) {
+      window.VAYU_PAGES[currentRoute].render();
+    }
+
+    closeMobileNav();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function markNotificationsRead() {
+    window.VAYU_STATE.state.notificationsRead = true;
+    syncHeader();
+    showToast("All notifications marked as read");
+  }
+
+  function initHeaderListeners() {
+    // Smog Toggle Switch
+    const smogBtn = document.getElementById("smog-toggle-btn");
+    if (smogBtn) {
+      smogBtn.addEventListener("click", function () {
+        const { state, saveState } = window.VAYU_STATE;
+        state.simulateSevereSmog = !state.simulateSevereSmog;
+        state.selectedHourIdx = null;
+        saveState();
+        syncHeader();
+        renderActiveRoute();
+        showToast(
+          state.simulateSevereSmog
+            ? "Severe Winter Smog simulation enabled"
+            : "Switched to moderate baseline dispersion"
+        );
+      });
+    }
+
+    // Dropdown toggles
+    const cityBtn = document.getElementById("city-selector-btn");
+    const cityMenu = document.getElementById("city-dropdown");
+    const notifBtn = document.getElementById("notifications-btn");
+    const notifMenu = document.getElementById("notifications-popover");
+    const profBtn = document.getElementById("profile-menu-btn");
+    const profMenu = document.getElementById("profile-popover");
+
+    function closeAllPopovers(except) {
+      if (cityMenu && except !== cityMenu) cityMenu.classList.add("hidden");
+      if (notifMenu && except !== notifMenu) notifMenu.classList.add("hidden");
+      if (profMenu && except !== profMenu) profMenu.classList.add("hidden");
+      const nbMenu = document.getElementById("community-neighborhood-menu");
+      if (nbMenu && except !== nbMenu) nbMenu.classList.add("hidden");
+    }
+
+    if (cityBtn && cityMenu) {
+      cityBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeAllPopovers(cityMenu);
+        cityMenu.classList.toggle("hidden");
+      });
+    }
+    if (notifBtn && notifMenu) {
+      notifBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeAllPopovers(notifMenu);
+        notifMenu.classList.toggle("hidden");
+      });
+    }
+    if (profBtn && profMenu) {
+      profBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeAllPopovers(profMenu);
+        profMenu.classList.toggle("hidden");
+      });
+    }
+
+    document.addEventListener("click", function (e) {
+      if (
+        !e.target.closest("#city-dropdown") &&
+        !e.target.closest("#notifications-popover") &&
+        !e.target.closest("#profile-popover") &&
+        !e.target.closest("#community-neighborhood-menu")
+      ) {
+        closeAllPopovers(null);
+      }
+    });
+  }
+
+  function revealAppCleanly() {
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        document.body.classList.remove("vayu-booting");
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initHeaderListeners();
+    syncHeader();
+    renderActiveRoute();
+    revealAppCleanly();
+    window.setTimeout(function () {
+      document.body.classList.remove("vayu-booting");
+    }, 250);
+
+    window.addEventListener("hashchange", function () {
+      renderActiveRoute();
+    });
+
+    if (window.VAYU_DB && window.VAYU_DB.init) {
+      window.VAYU_DB.init().then(function () {
+        if (currentRoute === "settings" && window.VAYU_PAGES && window.VAYU_PAGES.settings) {
+          window.VAYU_PAGES.settings.render();
+        }
+      });
+    }
+  });
+
+  window.VayuApp = {
+    openMobileNav,
+    closeMobileNav,
+    syncHeader,
+    renderActiveRoute,
+    markNotificationsRead,
+    showToast
+  };
+})(window);

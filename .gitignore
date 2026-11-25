@@ -1,0 +1,13 @@
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+js/firebase-config.local.js
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+
+# Extracted design archive assets (optional local reference)
+mockups/

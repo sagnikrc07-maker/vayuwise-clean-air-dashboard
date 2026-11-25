@@ -1,0 +1,20 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Household clean-air preferences, daily checklist, and copilot history
+    match /vayuwise_households/{householdId} {
+      allow read, write: if householdId.size() >= 6 && householdId.size() <= 64;
+    }
+
+    // Community clean-air pledge counters
+    match /vayuwise_community/{clusterId} {
+      allow read, write: if clusterId.size() >= 3 && clusterId.size() <= 64;
+    }
+
+    // Monitoring station telemetry cache
+    match /vayuwise_telemetry/{cityId} {
+      allow read, write: if cityId in ['delhi', 'gurugram', 'mumbai', 'bengaluru'];
+    }
+  }
+}
