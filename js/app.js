@@ -51,7 +51,51 @@
     if (backdrop) backdrop.classList.add("hidden");
   }
 
+  function syncThemeUI() {
+    const isDark = window.VAYU_STATE.state.theme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    try {
+      window.localStorage.setItem("vayuwise_theme", isDark ? "dark" : "light");
+    } catch (e) {}
+
+    [
+      {
+        btn: document.getElementById("theme-toggle-btn"),
+        icon: document.getElementById("theme-toggle-icon"),
+        text: document.getElementById("theme-toggle-text")
+      },
+      {
+        btn: document.getElementById("onboarding-theme-toggle-btn"),
+        icon: document.getElementById("onboarding-theme-toggle-icon"),
+        text: document.getElementById("onboarding-theme-toggle-text")
+      }
+    ].forEach(function (item) {
+      if (item.icon) item.icon.textContent = isDark ? "light_mode" : "dark_mode";
+      if (item.text) item.text.textContent = isDark ? "Light" : "Dark";
+      if (item.btn) {
+        item.btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+        item.btn.setAttribute("title", isDark ? "Switch to Light Theme" : "Switch to Dark Theme");
+      }
+    });
+  }
+
+  function toggleTheme(explicitTheme) {
+    const { state, saveState } = window.VAYU_STATE;
+    state.theme = explicitTheme === "dark" || explicitTheme === "light"
+      ? explicitTheme
+      : state.theme === "dark"
+      ? "light"
+      : "dark";
+    saveState();
+    syncThemeUI();
+    if (currentRoute === "settings" && window.VAYU_PAGES && window.VAYU_PAGES.settings) {
+      window.VAYU_PAGES.settings.render();
+    }
+    showToast(state.theme === "dark" ? "Dark atmospheric theme enabled" : "Light editorial theme enabled");
+  }
+
   function syncHeader() {
+    syncThemeUI();
     const { state, getCity, getTelemetry, getHouseholdSummaryText } = window.VAYU_STATE;
     const city = getCity();
     const t = getTelemetry();
@@ -240,6 +284,16 @@
   }
 
   function initHeaderListeners() {
+    // Theme Toggle Buttons (Dashboard + Onboarding)
+    ["theme-toggle-btn", "onboarding-theme-toggle-btn"].forEach(function (id) {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener("click", function () {
+          toggleTheme();
+        });
+      }
+    });
+
     // Smog Toggle Switch
     const smogBtn = document.getElementById("smog-toggle-btn");
     if (smogBtn) {
@@ -342,6 +396,8 @@
     openMobileNav,
     closeMobileNav,
     syncHeader,
+    syncThemeUI,
+    toggleTheme,
     renderActiveRoute,
     markNotificationsRead,
     showToast

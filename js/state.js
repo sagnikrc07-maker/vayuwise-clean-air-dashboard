@@ -47,7 +47,17 @@
 
   const saved = loadPersisted();
 
+  function getInitialTheme() {
+    try {
+      var direct = window.localStorage.getItem("vayuwise_theme");
+      if (direct === "dark" || direct === "light") return direct;
+      if (saved.theme === "dark" || saved.theme === "light") return saved.theme;
+    } catch (e) {}
+    return "light";
+  }
+
   const state = {
+    theme: getInitialTheme(),
     cityId: saved.cityId && window.VAYU_DATA.CITIES[saved.cityId] ? saved.cityId : "delhi",
     simulateSevereSmog: typeof saved.simulateSevereSmog === "boolean" ? saved.simulateSevereSmog : true,
     profile: Object.assign({}, DEFAULT_PROFILE, saved.profile || {}),
@@ -74,6 +84,7 @@
   function saveState(skipCloudSync) {
     try {
       const toPersist = {
+        theme: state.theme,
         cityId: state.cityId,
         simulateSevereSmog: state.simulateSevereSmog,
         profile: state.profile,
@@ -102,6 +113,12 @@
   function applyCloudSnapshot(remote) {
     if (!remote || typeof remote !== "object") return;
     let changed = false;
+    if ((remote.theme === "dark" || remote.theme === "light") && remote.theme !== state.theme) {
+      state.theme = remote.theme;
+      try { window.localStorage.setItem("vayuwise_theme", state.theme); } catch (e) {}
+      document.documentElement.classList.toggle("dark", state.theme === "dark");
+      changed = true;
+    }
     if (remote.cityId && window.VAYU_DATA.CITIES[remote.cityId] && remote.cityId !== state.cityId) {
       state.cityId = remote.cityId;
       changed = true;

@@ -69,10 +69,32 @@
 
         <section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
           <div class="flex flex-col gap-space-xs border-b border-surface-container pb-space-md">
-            <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Measurement &amp; Calibration</h2>
+            <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Measurement, Appearance &amp; Calibration</h2>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
+            <div class="flex flex-col gap-2 bg-surface-container-low p-space-md rounded-xl">
+              <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Appearance Theme</span>
+              <div class="flex gap-2">
+                ${[
+                  { id: "light", label: "Light", icon: "light_mode" },
+                  { id: "dark", label: "Dark", icon: "dark_mode" }
+                ]
+                  .map(function (tOpt) {
+                    const active = state.theme === tOpt.id;
+                    return `
+                      <button type="button" data-theme-choice="${tOpt.id}" class="settings-theme-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label-md text-label-md transition-colors ${
+                        active ? "bg-primary text-on-primary font-semibold" : "bg-surface-container-lowest text-on-surface"
+                      }">
+                        <span class="material-symbols-outlined text-[16px]">${tOpt.icon}</span>
+                        <span>${tOpt.label}</span>
+                      </button>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+
             <div class="flex flex-col gap-2 bg-surface-container-low p-space-md rounded-xl">
               <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Concentration Unit</span>
               <div class="flex gap-2">
@@ -92,7 +114,7 @@
             <div class="flex flex-col justify-between gap-2 bg-surface-container-low p-space-md rounded-xl">
               <div>
                 <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Workspace Data</span>
-                <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Restore default New Delhi winter inversion scenario and checklist state.</p>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Restore default New Delhi winter inversion scenario.</p>
               </div>
               <button id="settings-reset-btn" type="button" class="self-start px-4 py-2 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold hover:opacity-90 transition-opacity">
                 Reset Demo Defaults
@@ -161,6 +183,13 @@
         saveState();
       });
     }
+
+    container.querySelectorAll(".settings-theme-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const chosen = btn.getAttribute("data-theme-choice");
+        window.VayuApp.toggleTheme(chosen);
+      });
+    });
 
     container.querySelectorAll(".settings-unit-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {

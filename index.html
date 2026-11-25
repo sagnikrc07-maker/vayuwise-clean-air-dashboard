@@ -10,58 +10,61 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script id="tailwind-config">
+    function vayuColor(varName) {
+      return "rgb(var(" + varName + ") / <alpha-value>)";
+    }
     tailwind.config = {
       darkMode: "class",
       theme: {
         extend: {
           colors: {
-            "inverse-surface": "#2f3130",
-            "surface-container-low": "#f3f4f3",
-            "surface-container-lowest": "#ffffff",
-            "on-secondary-fixed-variant": "#005236",
-            "tertiary-container": "#2f1500",
-            "surface-container-highest": "#e2e2e2",
-            "outline-variant": "#c8c5cb",
-            "on-primary-container": "#858387",
-            "primary-fixed": "#e4e1e6",
-            "primary-fixed-dim": "#c8c5ca",
-            "on-tertiary": "#ffffff",
-            "on-error": "#ffffff",
-            "background": "#f9f9f8",
-            "outline": "#77767b",
-            "secondary-fixed": "#a4f3ca",
-            "error-container": "#ffdad6",
-            "inverse-primary": "#c8c5ca",
-            "tertiary-fixed": "#ffdcc3",
-            "on-secondary-fixed": "#002113",
-            "on-error-container": "#93000a",
-            "surface-container": "#eeeeed",
-            "on-tertiary-container": "#c76c00",
-            "on-tertiary-fixed": "#2f1500",
-            "tertiary": "#000000",
-            "on-surface": "#1a1c1c",
-            "on-primary-fixed": "#1b1b1e",
-            "on-background": "#1a1c1c",
-            "secondary-container": "#a1f0c7",
-            "on-primary-fixed-variant": "#47464a",
-            "secondary-fixed-dim": "#88d6af",
-            "surface-dim": "#dadad9",
-            "surface-bright": "#f9f9f8",
-            "on-primary": "#ffffff",
-            "surface-variant": "#e2e2e2",
-            "inverse-on-surface": "#f1f1f0",
-            "error": "#ba1a1a",
-            "tertiary-fixed-dim": "#ffb77d",
-            "surface": "#f9f9f8",
-            "surface-container-high": "#e8e8e7",
-            "surface-tint": "#5f5e61",
-            "primary": "#000000",
-            "primary-container": "#1b1b1e",
-            "on-tertiary-fixed-variant": "#6e3900",
-            "on-surface-variant": "#47464b",
-            "on-secondary": "#ffffff",
-            "secondary": "#176b4b",
-            "on-secondary-container": "#1d704f"
+            "inverse-surface": vayuColor("--vayu-inverse-surface"),
+            "surface-container-low": vayuColor("--vayu-surface-container-low"),
+            "surface-container-lowest": vayuColor("--vayu-surface-container-lowest"),
+            "on-secondary-fixed-variant": vayuColor("--vayu-on-secondary-fixed-variant"),
+            "tertiary-container": vayuColor("--vayu-tertiary-container"),
+            "surface-container-highest": vayuColor("--vayu-surface-container-highest"),
+            "outline-variant": vayuColor("--vayu-outline-variant"),
+            "on-primary-container": vayuColor("--vayu-on-primary-container"),
+            "primary-fixed": vayuColor("--vayu-primary-fixed"),
+            "primary-fixed-dim": vayuColor("--vayu-primary-fixed-dim"),
+            "on-tertiary": vayuColor("--vayu-on-tertiary"),
+            "on-error": vayuColor("--vayu-on-error"),
+            "background": vayuColor("--vayu-background"),
+            "outline": vayuColor("--vayu-outline"),
+            "secondary-fixed": vayuColor("--vayu-secondary-fixed"),
+            "error-container": vayuColor("--vayu-error-container"),
+            "inverse-primary": vayuColor("--vayu-inverse-primary"),
+            "tertiary-fixed": vayuColor("--vayu-tertiary-fixed"),
+            "on-secondary-fixed": vayuColor("--vayu-on-secondary-fixed"),
+            "on-error-container": vayuColor("--vayu-on-error-container"),
+            "surface-container": vayuColor("--vayu-surface-container"),
+            "on-tertiary-container": vayuColor("--vayu-on-tertiary-container"),
+            "on-tertiary-fixed": vayuColor("--vayu-on-tertiary-fixed"),
+            "tertiary": vayuColor("--vayu-tertiary"),
+            "on-surface": vayuColor("--vayu-on-surface"),
+            "on-primary-fixed": vayuColor("--vayu-on-primary-fixed"),
+            "on-background": vayuColor("--vayu-on-background"),
+            "secondary-container": vayuColor("--vayu-secondary-container"),
+            "on-primary-fixed-variant": vayuColor("--vayu-on-primary-fixed-variant"),
+            "secondary-fixed-dim": vayuColor("--vayu-secondary-fixed-dim"),
+            "surface-dim": vayuColor("--vayu-surface-dim"),
+            "surface-bright": vayuColor("--vayu-surface-bright"),
+            "on-primary": vayuColor("--vayu-on-primary"),
+            "surface-variant": vayuColor("--vayu-surface-variant"),
+            "inverse-on-surface": vayuColor("--vayu-inverse-on-surface"),
+            "error": vayuColor("--vayu-error"),
+            "tertiary-fixed-dim": vayuColor("--vayu-tertiary-fixed-dim"),
+            "surface": vayuColor("--vayu-surface"),
+            "surface-container-high": vayuColor("--vayu-surface-container-high"),
+            "surface-tint": vayuColor("--vayu-surface-tint"),
+            "primary": vayuColor("--vayu-primary"),
+            "primary-container": vayuColor("--vayu-primary-container"),
+            "on-tertiary-fixed-variant": vayuColor("--vayu-on-tertiary-fixed-variant"),
+            "on-surface-variant": vayuColor("--vayu-on-surface-variant"),
+            "on-secondary": vayuColor("--vayu-on-secondary"),
+            "secondary": vayuColor("--vayu-secondary"),
+            "on-secondary-container": vayuColor("--vayu-on-secondary-container")
           },
           borderRadius: {
             DEFAULT: "0.25rem",
@@ -119,11 +122,117 @@
     };
   </script>
   <style id="anti-flash">
+    :root {
+      --vayu-inverse-surface: 47 49 48;
+      --vayu-surface-container-low: 243 244 243;
+      --vayu-surface-container-lowest: 255 255 255;
+      --vayu-on-secondary-fixed-variant: 0 82 54;
+      --vayu-tertiary-container: 47 21 0;
+      --vayu-surface-container-highest: 226 226 226;
+      --vayu-outline-variant: 200 197 203;
+      --vayu-on-primary-container: 133 131 135;
+      --vayu-primary-fixed: 228 225 230;
+      --vayu-primary-fixed-dim: 200 197 202;
+      --vayu-on-tertiary: 255 255 255;
+      --vayu-on-error: 255 255 255;
+      --vayu-background: 249 249 248;
+      --vayu-outline: 119 118 123;
+      --vayu-secondary-fixed: 164 243 202;
+      --vayu-error-container: 255 218 214;
+      --vayu-inverse-primary: 200 197 202;
+      --vayu-tertiary-fixed: 255 220 195;
+      --vayu-on-secondary-fixed: 0 33 19;
+      --vayu-on-error-container: 147 0 10;
+      --vayu-surface-container: 238 238 237;
+      --vayu-on-tertiary-container: 199 108 0;
+      --vayu-on-tertiary-fixed: 47 21 0;
+      --vayu-tertiary: 0 0 0;
+      --vayu-on-surface: 26 28 28;
+      --vayu-on-primary-fixed: 27 27 30;
+      --vayu-on-background: 26 28 28;
+      --vayu-secondary-container: 161 240 199;
+      --vayu-on-primary-fixed-variant: 71 70 74;
+      --vayu-secondary-fixed-dim: 136 214 175;
+      --vayu-surface-dim: 218 218 217;
+      --vayu-surface-bright: 249 249 248;
+      --vayu-on-primary: 255 255 255;
+      --vayu-surface-variant: 226 226 226;
+      --vayu-inverse-on-surface: 241 241 240;
+      --vayu-error: 186 26 26;
+      --vayu-tertiary-fixed-dim: 255 183 125;
+      --vayu-surface: 249 249 248;
+      --vayu-surface-container-high: 232 232 231;
+      --vayu-surface-tint: 95 94 97;
+      --vayu-primary: 0 0 0;
+      --vayu-primary-container: 27 27 30;
+      --vayu-on-tertiary-fixed-variant: 110 57 0;
+      --vayu-on-surface-variant: 71 70 75;
+      --vayu-on-secondary: 255 255 255;
+      --vayu-secondary: 23 107 75;
+      --vayu-on-secondary-container: 29 112 79;
+      color-scheme: light;
+    }
+
+    html.dark {
+      --vayu-inverse-surface: 241 243 242;
+      --vayu-surface-container-low: 31 35 38;
+      --vayu-surface-container-lowest: 24 27 29;
+      --vayu-on-secondary-fixed-variant: 164 243 202;
+      --vayu-tertiary-container: 74 41 12;
+      --vayu-surface-container-highest: 58 63 69;
+      --vayu-outline-variant: 64 69 77;
+      --vayu-on-primary-container: 71 74 79;
+      --vayu-primary-fixed: 46 49 54;
+      --vayu-primary-fixed-dim: 68 72 78;
+      --vayu-on-tertiary: 18 20 21;
+      --vayu-on-error: 40 6 8;
+      --vayu-background: 17 19 20;
+      --vayu-outline: 134 138 145;
+      --vayu-secondary-fixed: 24 85 60;
+      --vayu-error-container: 92 22 25;
+      --vayu-inverse-primary: 71 74 79;
+      --vayu-tertiary-fixed: 78 44 14;
+      --vayu-on-secondary-fixed: 214 250 231;
+      --vayu-on-error-container: 255 208 205;
+      --vayu-surface-container: 38 42 46;
+      --vayu-on-tertiary-container: 245 158 66;
+      --vayu-on-tertiary-fixed: 255 220 195;
+      --vayu-tertiary: 244 244 242;
+      --vayu-on-surface: 241 243 242;
+      --vayu-on-primary-fixed: 241 243 242;
+      --vayu-on-background: 241 243 242;
+      --vayu-secondary-container: 18 68 48;
+      --vayu-on-primary-fixed-variant: 196 200 206;
+      --vayu-secondary-fixed-dim: 68 196 141;
+      --vayu-surface-dim: 12 14 15;
+      --vayu-surface-bright: 28 31 33;
+      --vayu-on-primary: 18 20 21;
+      --vayu-surface-variant: 58 63 69;
+      --vayu-inverse-on-surface: 24 27 29;
+      --vayu-error: 239 91 91;
+      --vayu-tertiary-fixed-dim: 245 158 66;
+      --vayu-surface: 17 19 20;
+      --vayu-surface-container-high: 47 51 56;
+      --vayu-surface-tint: 168 172 178;
+      --vayu-primary: 244 244 242;
+      --vayu-primary-container: 236 238 237;
+      --vayu-on-tertiary-fixed-variant: 255 183 125;
+      --vayu-on-surface-variant: 174 178 184;
+      --vayu-on-secondary: 9 31 21;
+      --vayu-secondary: 68 196 141;
+      --vayu-on-secondary-container: 164 243 202;
+      color-scheme: dark;
+    }
+
+    html.dark .bg-surface-container-lowest {
+      box-shadow: inset 0 0 0 1px rgb(var(--vayu-outline-variant) / 0.35), 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
     @layer base {
       html, body {
         margin: 0;
         padding: 0;
-        background-color: #f9f9f8;
+        background-color: rgb(var(--vayu-surface));
       }
       body {
         overscroll-behavior: none;
@@ -176,10 +285,24 @@
     }
   </style>
   <script>
-    // Pre-paint route shell hint so onboarding vs dashboard never flashes
+    // Pre-paint route shell & theme initialization so reload never flashes
     (function () {
       var hash = (window.location.hash || "").replace(/^#\/?/, "").trim();
       window.__vayuInitialShell = hash === "onboarding" ? "onboarding" : "dashboard";
+      try {
+        var savedTheme = window.localStorage.getItem("vayuwise_theme");
+        if (!savedTheme) {
+          var rawState = window.localStorage.getItem("vayuwise_state_v1");
+          if (rawState) {
+            var parsed = JSON.parse(rawState);
+            if (parsed && parsed.theme) savedTheme = parsed.theme;
+          }
+        }
+        var isDark = savedTheme === "dark";
+        if (isDark) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch (e) {}
     })();
   </script>
 </head>
@@ -296,6 +419,18 @@
             </button>
           </div>
 
+          <!-- Theme Toggle Button -->
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            aria-label="Toggle dark mode"
+            title="Switch Light / Dark Theme"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-colors"
+          >
+            <span id="theme-toggle-icon" class="material-symbols-outlined text-[19px]">dark_mode</span>
+            <span id="theme-toggle-text" class="font-label-sm text-label-sm font-semibold hidden md:inline">Dark</span>
+          </button>
+
           <!-- Notifications Popover Trigger -->
           <div class="relative">
             <button id="notifications-btn" type="button" aria-label="Notifications" class="relative p-space-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-full transition-colors">
@@ -374,7 +509,16 @@
           <span class="material-symbols-outlined text-primary">air</span>
           <span class="font-headline-sm text-headline-sm tracking-tight text-on-surface font-bold">VayuWise</span>
         </a>
-        <div class="flex items-center gap-space-lg">
+        <div class="flex items-center gap-space-md sm:gap-space-lg">
+          <button
+            id="onboarding-theme-toggle-btn"
+            type="button"
+            aria-label="Toggle dark mode"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low shadow-xs transition-colors"
+          >
+            <span id="onboarding-theme-toggle-icon" class="material-symbols-outlined text-[18px]">dark_mode</span>
+            <span id="onboarding-theme-toggle-text" class="font-label-sm text-label-sm font-semibold hidden sm:inline">Dark</span>
+          </button>
           <a href="#dashboard" class="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Continue as Guest</a>
           <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
             <span class="material-symbols-outlined text-on-primary text-[18px]">person</span>

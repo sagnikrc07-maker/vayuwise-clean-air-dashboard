@@ -61,7 +61,7 @@
   function getBarColorClass(aqi, isClean) {
     if (isClean || aqi <= 100) return "bg-secondary";
     if (aqi <= 250) return "bg-on-tertiary-container";
-    if (aqi <= 300) return "bg-on-error-container";
+    if (aqi <= 300) return "bg-error/80";
     return "bg-error";
   }
 

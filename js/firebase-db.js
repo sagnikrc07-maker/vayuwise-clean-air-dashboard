@@ -169,6 +169,7 @@
       await fs.setDoc(
         ref,
         {
+          theme: s.theme,
           cityId: s.cityId,
           simulateSevereSmog: s.simulateSevereSmog,
           profile: s.profile,
