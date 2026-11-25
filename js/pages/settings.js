@@ -7,16 +7,6 @@
 
     const { state, saveState, resetAll } = window.VAYU_STATE;
     const s = state.settings;
-    const dbStatus = window.VAYU_DB ? window.VAYU_DB.getStatus() : { mode: "local", householdId: "local", note: "Local browser storage" };
-
-    const dbBadge =
-      dbStatus.mode === "connected"
-        ? { cls: "bg-secondary-container text-on-secondary-container", label: "Firestore Connected" }
-        : dbStatus.mode === "awaiting-db"
-        ? { cls: "bg-tertiary-fixed text-on-tertiary-fixed", label: "Ready (Create Firestore DB in Console)" }
-        : dbStatus.mode === "connecting"
-        ? { cls: "bg-surface-container-high text-on-surface", label: "Connecting..." }
-        : { cls: "bg-surface-container-high text-on-surface-variant", label: "Local Storage Mode" };
 
     container.innerHTML = `
       <div class="max-w-[960px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-xl page-enter">
@@ -126,36 +116,6 @@
         <section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container pb-space-md">
             <div>
-              <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Cloud Database Sync (Firebase Firestore)</h2>
-              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${dbStatus.note}</p>
-            </div>
-            <span class="px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold ${dbBadge.cls}">${dbBadge.label}</span>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
-            <div class="bg-surface-container-low p-space-md rounded-xl flex flex-col gap-1">
-              <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Firebase Project</span>
-              <span class="font-label-md font-semibold text-on-surface">${dbStatus.projectId || "Not configured locally"}</span>
-              <span class="font-body-sm text-body-sm text-on-surface-variant">
-                ${dbStatus.lastSyncedAt ? "Last synced at " + dbStatus.lastSyncedAt : "Auto-syncs household profile, action checklist & pledges"}
-              </span>
-            </div>
-
-            <div class="bg-surface-container-low p-space-md rounded-xl flex flex-col gap-2">
-              <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Household Sync ID</span>
-              <div class="flex items-center gap-2">
-                <input id="settings-household-id" type="text" value="${dbStatus.householdId}" class="flex-1 min-w-0 bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-1.5 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary" />
-                <button id="settings-sync-btn" type="button" class="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90 shrink-0">
-                  Sync Now
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container pb-space-md">
-            <div>
               <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Live Web Pollution &amp; Traffic Sources</h2>
               <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
                 Real-time AQI, PM2.5, PM10, NO₂, CO, O₃, SO₂ &amp; wind data streams via Open-Meteo (no API key needed). Optionally add a free TomTom Traffic key for live GPS road speeds.
@@ -235,24 +195,6 @@
         window.VayuApp.syncHeader();
         render();
         window.VayuApp.showToast("Restored default New Delhi Severe Inversion scenario");
-      });
-    }
-
-    const syncBtn = document.getElementById("settings-sync-btn");
-    const hhInput = document.getElementById("settings-household-id");
-    if (syncBtn && hhInput && window.VAYU_DB) {
-      syncBtn.addEventListener("click", async function () {
-        const ok = window.VAYU_DB.setHouseholdId(hhInput.value);
-        if (!ok) {
-          window.VayuApp.showToast("Household ID must be 6–64 letters/numbers");
-          return;
-        }
-        await window.VAYU_DB.pushStateImmediate();
-        render();
-        const st = window.VAYU_DB.getStatus();
-        window.VayuApp.showToast(
-          st.mode === "connected" ? "Synced household state with Firestore" : "Saved locally (" + st.note + ")"
-        );
       });
     }
 
