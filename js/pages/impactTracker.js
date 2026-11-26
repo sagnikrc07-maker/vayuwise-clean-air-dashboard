@@ -16,6 +16,9 @@
   }
 
   function renderChartSvg(rangeObj) {
+    if (!rangeObj.hasLiveData) {
+      return `<div class="py-space-xl text-center font-body-sm text-body-sm text-on-surface-variant">Waiting for live Open-Meteo hourly telemetry to plot outdoor vs. indoor exposure...</div>`;
+    }
     const xs = [75, 175, 275, 375, 475, 575, 675];
     const outdoorCoords = rangeObj.outdoorPts.map(function (v, idx) {
       return { x: xs[idx], y: valToY(v), val: v };
@@ -62,38 +65,38 @@
         <!-- X-Axis Labels -->
         <g class="fill-current text-on-surface-variant font-label-sm text-label-sm" text-anchor="middle">
           ${rangeObj.xLabels
-            .map(function (lbl, idx) {
-              return `<text x="${xs[idx]}" y="232">${lbl}</text>`;
-            })
-            .join("")}
+        .map(function (lbl, idx) {
+          return `<text x="${xs[idx]}" y="232">${lbl}</text>`;
+        })
+        .join("")}
         </g>
 
         <!-- Outdoor Ambient Line -->
         <polyline class="text-error" fill="none" points="${outdoorPointsStr}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></polyline>
         <g class="fill-current text-error">
           ${outdoorCoords
-            .map(function (p, idx) {
-              return `
+        .map(function (p, idx) {
+          return `
                 <circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5">
                   <title>${rangeObj.xLabels[idx]} Outdoor: ${p.val} µg/m³</title>
                 </circle>
               `;
-            })
-            .join("")}
+        })
+        .join("")}
         </g>
 
         <!-- Estimated Indoor Exposure Line -->
         <polyline class="text-secondary" fill="none" points="${indoorPointsStr}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></polyline>
         <g class="fill-current text-secondary">
           ${indoorCoords
-            .map(function (p, idx) {
-              return `
+        .map(function (p, idx) {
+          return `
                 <circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5">
                   <title>${rangeObj.xLabels[idx]} Indoor: ${p.val} µg/m³</title>
                 </circle>
               `;
-            })
-            .join("")}
+        })
+        .join("")}
         </g>
 
         ${annotationsHtml}
@@ -101,18 +104,61 @@
     `;
   }
 
+  function buildLiveRangeSeries(rangeKey, t, profile, extraReductionPct) {
+    const meta = window.VAYU_DATA.IMPACT_RANGES[rangeKey] || window.VAYU_DATA.IMPACT_RANGES.week;
+    const hourly = Array.isArray(t.hourly) && t.hourly.length > 0 ? t.hourly : [];
+    const hasLiveData = t.aqi != null && t.aqi > 0;
+    const baseRatio = hasLiveData && t.pm25 != null ? Math.max(0.25, Math.min(0.95, t.pm25 / t.aqi)) : 0.65;
+    const hasHepa = (profile.filtration || []).includes("HEPA Purifier");
+    const envelopeFactor = hasHepa ? 0.42 : 0.68;
+    const actionFactor = Math.max(0.35, 1 - extraReductionPct / 100);
+    const indoorRatio = envelopeFactor * actionFactor;
+
+    const outdoorPts = hasLiveData
+      ? meta.hourIndices.map(function (idx) {
+        const aqiPt = hourly[idx] ? hourly[idx].aqi : t.aqi;
+        return Math.max(8, Math.round(aqiPt * baseRatio));
+      })
+      : [];
+    const indoorPts = outdoorPts.map(function (outVal) {
+      return Math.max(5, Math.round(outVal * indoorRatio));
+    });
+
+    const annotations = [];
+    if (hasLiveData && hasHepa) {
+      annotations.push({ idx: 1, label: "HEPA Filtration" });
+    }
+    if (hasLiveData && extraReductionPct > 0) {
+      annotations.push({ idx: 3, label: `-${Math.min(68, extraReductionPct)}% Actions` });
+    }
+
+    return {
+      hasLiveData,
+      chartTitle: meta.chartTitle,
+      xLabels: meta.xLabels,
+      outdoorPts,
+      indoorPts,
+      annotations
+    };
+  }
+
   function render() {
     const container = document.getElementById("page-impact-tracker");
     if (!container) return;
 
-    const { state, isActionDone, saveState } = window.VAYU_STATE;
-    const rangeKey = state.impactRange || "week";
-    const rangeData = window.VAYU_DATA.IMPACT_RANGES[rangeKey] || window.VAYU_DATA.IMPACT_RANGES.week;
-
-    // Include newly completed actions in ledger dynamically
-    const dynamicEntries = window.VAYU_DATA.ACTION_PLAN_ITEMS.filter(function (item) {
+    const { state, getCity, getTelemetry, isActionDone, saveState } = window.VAYU_STATE;
+    const city = getCity();
+    const t = getTelemetry();
+    const rangeKey = state.impactRange || "today";
+    const baseItems = window.VAYU_RECO
+      ? window.VAYU_RECO.getTailoredActions(city, t, state.profile)
+      : window.VAYU_DATA.ACTION_PLAN_ITEMS;
+    const allItems = baseItems.concat(state.customActions || []);
+    const doneItems = allItems.filter(function (item) {
       return isActionDone(item.id);
-    }).map(function (item) {
+    });
+
+    const dynamicEntries = doneItems.map(function (item) {
       return {
         date: "Today",
         action: item.title,
@@ -121,15 +167,31 @@
       };
     });
 
-    const ledgerRows = dynamicEntries.concat(window.VAYU_DATA.BASE_LEDGER).slice(0, rangeData.ledgerLimit);
-    const totalLoggedCount = Math.max(ledgerRows.length, rangeKey === "today" ? dynamicEntries.length : rangeKey === "week" ? 6 : 24);
+    const ledgerRows = dynamicEntries;
+    const totalLoggedCount = ledgerRows.length;
 
-    // Extra CO2 from completed tasks today
-    const extraCo2 = window.VAYU_DATA.ACTION_PLAN_ITEMS.reduce(function (acc, item) {
-      return acc + (isActionDone(item.id) ? item.co2Kg : 0);
+    const totalCo2 = doneItems.reduce(function (acc, item) {
+      return acc + (item.co2Kg || 0);
     }, 0);
-    const baseCo2 = parseFloat(rangeData.co2Num);
-    const displayCo2 = rangeKey === "today" ? Math.max(baseCo2, extraCo2).toFixed(1) : rangeData.co2Num;
+    const rawReductionPct = doneItems.reduce(function (acc, item) {
+      return acc + (item.pm25ReductionPct || 0);
+    }, 0);
+    const displayReductionPct = Math.min(68, rawReductionPct);
+    const avgIndoorSavedUg = t.pm25 != null ? Math.round((t.pm25 * displayReductionPct) / 100) : 0;
+    const equivKm = totalCo2 > 0 ? Math.max(1, Math.round(totalCo2 / 0.19)) : 0;
+
+    const rangeData = buildLiveRangeSeries(rangeKey, t, state.profile, displayReductionPct);
+
+    const kpiPm25 = displayReductionPct > 0 ? `-${displayReductionPct}%` : "0%";
+    const kpiPm25Sub =
+      displayReductionPct > 0
+        ? (t.pm25 != null ? `Est. -${avgIndoorSavedUg} µg/m³ lower indoors vs. outside (${t.pm25} µg/m³)` : `${displayReductionPct}% indoor reduction from completed actions`)
+        : "Complete actions in Today's Action Plan to log exposure reductions";
+    const displayCo2 = totalCo2.toFixed(1);
+    const equivText =
+      equivKm > 0
+        ? `Equivalent to skipping ${equivKm} km of urban petrol driving`
+        : "Mark actions complete to calculate your real-world fuel & CO₂ offset";
 
     container.innerHTML = `
       <div class="max-w-[1280px] w-full mx-auto px-space-md sm:px-margin-lg py-space-xl flex flex-col gap-space-xl page-enter">
@@ -145,17 +207,16 @@
           <!-- Segmented Date-Range Selector -->
           <div aria-label="Date range" class="inline-flex items-center bg-surface-container-low p-1 rounded-full self-start md:self-auto" role="tablist">
             ${[
-              { id: "today", label: "Today" },
-              { id: "week", label: "This Week" },
-              { id: "month", label: "This Month" }
-            ]
-              .map(function (tab) {
-                const active = rangeKey === tab.id;
-                return `
+        { id: "today", label: "Today" },
+        { id: "week", label: "This Week" },
+        { id: "month", label: "This Month" }
+      ]
+        .map(function (tab) {
+          const active = rangeKey === tab.id;
+          return `
                   <button
-                    class="range-btn px-space-md py-space-xs rounded-full font-label-md text-label-md transition-colors ${
-                      active ? "bg-primary text-on-primary" : "text-on-surface-variant hover:text-on-surface"
-                    }"
+                    class="range-btn px-space-md py-space-xs rounded-full font-label-md text-label-md transition-colors ${active ? "bg-primary text-on-primary" : "text-on-surface-variant hover:text-on-surface"
+            }"
                     data-range="${tab.id}"
                     role="tab"
                     aria-selected="${active}"
@@ -164,8 +225,8 @@
                     ${tab.label}
                   </button>
                 `;
-              })
-              .join("")}
+        })
+        .join("")}
           </div>
         </div>
 
@@ -177,9 +238,9 @@
               <span class="material-symbols-outlined text-[20px] text-secondary">pulmonology</span>
             </div>
             <div class="mt-space-md flex items-baseline gap-space-sm">
-              <span class="font-metric-large text-metric-large text-secondary tabular-nums">${rangeData.pm25}</span>
+              <span class="font-metric-large text-metric-large text-secondary tabular-nums">${kpiPm25}</span>
             </div>
-            <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-sm">${rangeData.pm25Sub}</p>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-sm">${kpiPm25Sub}</p>
           </div>
 
           <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
@@ -190,7 +251,7 @@
             <div class="mt-space-md flex items-baseline gap-space-sm">
               <span class="font-metric-large text-metric-large text-on-surface tabular-nums">${displayCo2} <span class="font-headline-md text-headline-md font-semibold text-on-surface-variant">kg CO₂e</span></span>
             </div>
-            <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-sm">Plus reduced local NO₂ &amp; exhaust particulates</p>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-sm">Derived strictly from your completed actions</p>
           </div>
 
           <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
@@ -200,10 +261,10 @@
                 <span class="material-symbols-outlined text-[20px]">directions_car</span>
               </div>
             </div>
-            <p class="font-headline-sm text-headline-sm text-on-surface mt-space-md leading-snug">${rangeData.equiv}</p>
+            <p class="font-headline-sm text-headline-sm text-on-surface mt-space-md leading-snug">${equivText}</p>
             <div class="mt-space-md flex items-center gap-space-xs text-secondary">
               <span class="material-symbols-outlined text-[16px]">eco</span>
-              <span class="font-label-sm text-label-sm">Verified urban transit offset</span>
+              <span class="font-label-sm text-label-sm">Calculated at ~190g CO₂/km petrol baseline</span>
             </div>
           </div>
         </div>
@@ -253,22 +314,28 @@
                   <div class="col-span-2">Category</div>
                   <div class="col-span-3 text-right">Quantified Impact</div>
                 </div>
-                ${ledgerRows
-                  .map(function (row) {
-                    return `
-                      <div class="grid grid-cols-1 sm:grid-cols-12 gap-space-sm items-center px-space-md py-space-sm rounded-lg bg-surface-container-low/60 hover:bg-surface-container-low transition-colors">
-                        <div class="sm:col-span-2 font-body-sm text-body-sm text-on-surface-variant">${row.date}</div>
-                        <div class="sm:col-span-5 font-body-sm text-body-sm font-medium text-on-surface">${row.action}</div>
-                        <div class="sm:col-span-2">
-                          <span class="inline-flex px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant">${row.category}</span>
-                        </div>
-                        <div class="sm:col-span-3 sm:text-right">
-                          <span class="inline-flex px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-secondary-container text-on-secondary-container">${row.impact}</span>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join("")}
+                ${ledgerRows.length > 0
+        ? ledgerRows
+          .map(function (row) {
+            return `
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-space-sm items-center px-space-md py-space-sm rounded-lg bg-surface-container-low/60 hover:bg-surface-container-low transition-colors">
+                              <div class="sm:col-span-2 font-body-sm text-body-sm text-on-surface-variant">${row.date}</div>
+                              <div class="sm:col-span-5 font-body-sm text-body-sm font-medium text-on-surface">${row.action}</div>
+                              <div class="sm:col-span-2">
+                                <span class="inline-flex px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant">${row.category}</span>
+                              </div>
+                              <div class="sm:col-span-3 sm:text-right">
+                                <span class="inline-flex px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-secondary-container text-on-secondary-container">${row.impact}</span>
+                              </div>
+                            </div>
+                          `;
+          })
+          .join("")
+        : `<div class="p-space-lg rounded-lg bg-surface-container-low/50 text-center flex flex-col items-center gap-2">
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">No completed actions logged yet. Check off tasks on Today's Action Plan to log real impact here.</p>
+                        <a href="#action-plan" class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold">Go to Action Plan →</a>
+                      </div>`
+      }
               </div>
             </div>
           </div>

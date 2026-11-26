@@ -65,53 +65,6 @@
           { label: "10P", full: "10:00 PM", aqi: 375, note: "Activate night indoor seal protocol" },
           { label: "11P", full: "11:00 PM", aqi: 382, note: "Overnight inversion persists" }
         ]
-      },
-      baseline: {
-        aqi: 186, category: "Unhealthy", standard: "US AQI Standard",
-        categoryDesc: "Category 3 · Unhealthy ambient air; sensitive groups reduce exertion",
-        pm25: 140, pm25Note: "9.3x WHO 24h guide",
-        pm10: 142, pm10Note: "Elevated fine & coarse load",
-        no2: 47, no2Note: "High urban traffic NO₂",
-        co: 2100, o3: 10, so2: 53,
-        tempC: 16.5, humidity: 67, windKmh: 3.5, windDir: 285, boundaryM: 220,
-        alertTitle: "Urban Pollution & Dispersion Notice", alertTag: "Moderate Wind Mixing",
-        alertMsg: "Elevated PM2.5 and evening arterial NO₂ detected across Delhi NCR. Keep roadside windows closed during commute peaks and ventilate during afternoon mixing.",
-        briefDepressed: "48%",
-        briefText: "Light winds (3.5 km/h) are slowing afternoon dispersion across central Delhi. Afternoon convective mixing offers the best outdoor relief pocket.",
-        infiltrationRisk: "Indoor Infiltration Risk: Moderate–High",
-        infiltrationDesc: "Avoid opening road-facing windows during morning/evening rush hours.",
-        nextShiftTitle: "Next Clean Pocket: Afternoon Mixing",
-        nextShiftDesc: "Afternoon solar heating increases vertical mixing height for safer errands.",
-        confidence: "Confidence: 95% · Open-Meteo CAMS",
-        cleanWindowRange: "1:00 PM – 4:00 PM", cleanWindowAqi: "~138",
-        cleanWindowSummary: "Solar mixing · Lower road soot",
-        bestHourIdx: 14, bestHourDesc: "Best afternoon pocket for brief outdoor errands", cleanIndices: [13, 14, 15],
-        hourly: [
-          { label: "12A", full: "12:00 AM", aqi: 196, note: "Overnight settling" },
-          { label: "1A", full: "1:00 AM", aqi: 194, note: "Calm nighttime" },
-          { label: "2A", full: "2:00 AM", aqi: 190, note: "Light freight corridor" },
-          { label: "3A", full: "3:00 AM", aqi: 188, note: "Stable boundary layer" },
-          { label: "4A", full: "4:00 AM", aqi: 186, note: "Cool pre-dawn air" },
-          { label: "5A", full: "5:00 AM", aqi: 192, note: "Morning mist forming" },
-          { label: "6A", full: "6:00 AM", aqi: 204, note: "Commute starting" },
-          { label: "7A", full: "7:00 AM", aqi: 218, note: "Morning rush buildup" },
-          { label: "8A", full: "8:00 AM", aqi: 208, note: "School corridor traffic" },
-          { label: "9A", full: "9:00 AM", aqi: 186, note: "Dispersion beginning", isNow: true },
-          { label: "10A", full: "10:00 AM", aqi: 168, note: "Winds lifting haze" },
-          { label: "11A", full: "11:00 AM", aqi: 152, note: "Improving visibility" },
-          { label: "12P", full: "12:00 PM", aqi: 142, note: "Midday warming" },
-          { label: "1P", full: "1:00 PM", aqi: 136, note: "Cleanest daytime stretch" },
-          { label: "2P", full: "2:00 PM", aqi: 132, note: "Best afternoon pocket for brief outdoor errands" },
-          { label: "3P", full: "3:00 PM", aqi: 138, note: "Cross-ventilate bedrooms" },
-          { label: "4P", full: "4:00 PM", aqi: 148, note: "Winds tapering down" },
-          { label: "5P", full: "5:00 PM", aqi: 168, note: "Evening rush starting" },
-          { label: "6P", full: "6:00 PM", aqi: 182, note: "Arterial corridor buildup" },
-          { label: "7P", full: "7:00 PM", aqi: 194, note: "Close roadside windows" },
-          { label: "8P", full: "8:00 PM", aqi: 198, note: "Peak evening traffic density" },
-          { label: "9P", full: "9:00 PM", aqi: 192, note: "Evening settling" },
-          { label: "10P", full: "10:00 PM", aqi: 186, note: "Late evening baseline" },
-          { label: "11P", full: "11:00 PM", aqi: 184, note: "Overnight steady haze" }
-        ]
       }
     },
     mumbai: {
@@ -296,53 +249,93 @@
     }
   };
 
-  // Fill baseline/severe defaults for cities that share the template structure cleanly
-  function buildTemplateScenario(city, isSevere) {
-    const baseHourly = CITIES.delhi[isSevere ? "severe" : "baseline"].hourly;
-    const scale = isSevere ? 0.78 : 0.45;
-    const aqi = Math.max(28, Math.round((isSevere ? 245 : 76) * (city.id === "gurugram" ? 1.35 : 1)));
-    const pm25 = Math.round(aqi * (isSevere ? 0.54 : 0.34));
+  // Build pending state until real-time web API telemetry arrives (never show fabricated baseline AQI numbers)
+  function buildPendingScenario(city) {
+    return {
+      isLiveWeb: false,
+      isPending: true,
+      aqi: null,
+      category: "Syncing Live Feed",
+      standard: "US AQI Standard",
+      categoryDesc: `Fetching real-time readings for ${city.shortName} from Open-Meteo...`,
+      pm25: null,
+      pm25Note: "Syncing live PM2.5",
+      pm10: null,
+      pm10Note: "Syncing live PM10",
+      no2: null,
+      no2Ug: null,
+      no2Note: "Syncing live NO₂",
+      co: null,
+      o3: null,
+      so2: null,
+      tempC: null,
+      humidity: null,
+      windKmh: null,
+      windDir: null,
+      boundaryM: null,
+      alertTitle: "Syncing Live Web Telemetry",
+      alertTag: "Open-Meteo Air Quality API",
+      alertMsg: `Fetching live ${city.shortName} AQI, particulate matter, and wind dispersion data from Open-Meteo...`,
+      briefDepressed: "—",
+      briefText: `Waiting for real-time Open-Meteo air quality measurements for ${city.shortName}...`,
+      infiltrationRisk: "Evaluating Indoor Risk...",
+      infiltrationDesc: "Updates automatically as soon as live outdoor pollutant readings arrive.",
+      nextShiftTitle: "Calculating Clean Window...",
+      nextShiftDesc: "Scanning today's hourly Open-Meteo forecast for the lowest-AQI dispersion window.",
+      confidence: "Pending Open-Meteo live sync",
+      cleanWindowRange: "Syncing...",
+      cleanWindowAqi: "—",
+      cleanWindowSummary: "Fetching Open-Meteo hourly forecast",
+      bestHourIdx: 14,
+      bestHourDesc: "Calculating hourly dispersion forecast",
+      cleanIndices: [13, 14, 15],
+      hourly: []
+    };
+  }
+
+  // Simulated severe-smog scenario used ONLY when the user turns on "Simulate Severe Winter Smog"
+  function buildTemplateScenario(city) {
+    const baseHourly = CITIES.delhi.severe.hourly;
+    const scale = 0.78;
+    const aqi = Math.max(28, Math.round(245 * (city.id === "gurugram" ? 1.35 : 1)));
+    const pm25 = Math.round(aqi * 0.54);
     const pm10 = Math.round(pm25 * 1.45);
-    const no2 = Math.round(isSevere ? 52 : 22);
+    const no2 = 52;
     return {
       aqi,
-      category: aqi > 300 ? "Severe Smog" : aqi > 200 ? "Very Unhealthy" : aqi > 150 ? "Unhealthy" : aqi > 100 ? "Sensitive" : aqi > 50 ? "Moderate" : "Good",
-      standard: "US AQI Standard",
-      categoryDesc: aqi > 200 ? "Category 4–5 · Limit outdoor exertion & seal doors" : "Category 2 · Acceptable urban air with mild traffic load",
+      category: aqi > 300 ? "Severe Smog" : aqi > 200 ? "Very Unhealthy" : "Unhealthy",
+      standard: "US AQI Standard (Simulated)",
+      categoryDesc: "Simulated winter inversion episode · Switch off simulator for live web AQI",
       pm25,
       pm25Note: `${(pm25 / 15).toFixed(1)}x WHO 24h guide`,
       pm10,
-      pm10Note: aqi > 150 ? "Elevated urban particulate" : "Mild coarse dust",
+      pm10Note: "Simulated coarse particulates",
       no2,
-      no2Note: aqi > 150 ? "Peak corridor exhaust" : "Normal arterial flow",
+      no2Note: "Simulated peak corridor exhaust",
       co: Math.round(no2 * 18),
-      o3: isSevere ? 28 : 42,
-      so2: isSevere ? 24 : 11,
-      tempC: isSevere ? 18.0 : 24.5,
-      humidity: isSevere ? 72 : 58,
-      windKmh: isSevere ? 4.2 : 11.4,
+      o3: 28,
+      so2: 24,
+      tempC: 18.0,
+      humidity: 72,
+      windKmh: 4.2,
       windDir: 270,
-      boundaryM: isSevere ? 160 : 880,
-      alertTitle: isSevere ? "Severe Smog & Traffic Notice" : "Clean Dispersion Advisory",
-      alertTag: isSevere ? "Thermal Inversion Lock" : "Active Airflow Window",
-      alertMsg: isSevere
-        ? `Trapped morning soot and corridor exhaust across ${city.shortName}. Keep roadside windows sealed and wear N95 masks on arterial commutes.`
-        : `Favorable surface winds are dispersing urban traffic emissions across ${city.shortName}. Afternoon cross-ventilation is safe.`,
-      briefDepressed: isSevere ? "66%" : "10%",
-      briefText: isSevere
-        ? `Calm surface winds are holding ${city.shortName} road and construction particulates near ground level. Ventilation efficiency is depressed by <strong>66%</strong>.`
-        : `Steady horizontal breezes are keeping ${city.shortName} particulate accumulation well dispersed across residential neighborhoods.`,
-      infiltrationRisk: isSevere ? "Indoor Infiltration Risk: High" : "Indoor Infiltration Risk: Low",
-      infiltrationDesc: isSevere ? "Keep arterial-facing windows shut during rush hours." : "Cross-ventilate rooms for 25 minutes during afternoon mixing.",
-      nextShiftTitle: isSevere ? "Next Airflow Shift: ~1:15 PM" : "Extended Clean Window Today",
-      nextShiftDesc: isSevere ? "Afternoon solar heating opens a 3-hour dispersion window." : "Clear airflow continues across residential corridors.",
-      confidence: "Confidence: 93% · Dispersion Model",
-      cleanWindowRange: isSevere ? "1:00 PM – 4:00 PM" : "10:00 AM – 5:00 PM",
+      boundaryM: 160,
+      alertTitle: "Simulated Severe Smog Notice",
+      alertTag: "Simulation Mode Active",
+      alertMsg: `Simulated winter smog event for ${city.shortName}. Disable "Simulate Severe Winter Smog" above to view live Open-Meteo web AQI.`,
+      briefDepressed: "66%",
+      briefText: `Simulation active for ${city.shortName}: modeling stagnant boundary trapping where ventilation efficiency is depressed by <strong>66%</strong>.`,
+      infiltrationRisk: "Indoor Infiltration Risk: High",
+      infiltrationDesc: "Keep arterial-facing windows shut during rush hours.",
+      nextShiftTitle: "Next Airflow Shift: ~1:15 PM",
+      nextShiftDesc: "Afternoon solar heating opens a 3-hour dispersion window.",
+      confidence: "Simulation Mode (Non-live)",
+      cleanWindowRange: "1:00 PM – 4:00 PM",
       cleanWindowAqi: `~${Math.max(30, Math.round(aqi * 0.62))}`,
-      cleanWindowSummary: isSevere ? "Afternoon thermal lift" : "Steady clean airflow",
+      cleanWindowSummary: "Simulated thermal lift",
       bestHourIdx: 14,
-      bestHourDesc: "Best daytime pocket for outdoor walks & errands",
-      cleanIndices: isSevere ? [13, 14, 15] : [10, 11, 12, 13, 14, 15, 16],
+      bestHourDesc: "Best daytime pocket in severe scenario",
+      cleanIndices: [13, 14, 15],
       hourly: baseHourly.map(function (h) {
         return Object.assign({}, h, {
           aqi: Math.max(25, Math.round(h.aqi * scale))
@@ -352,8 +345,8 @@
   }
 
   Object.keys(CITIES).forEach(function (id) {
-    if (!CITIES[id].severe) CITIES[id].severe = buildTemplateScenario(CITIES[id], true);
-    if (!CITIES[id].baseline) CITIES[id].baseline = buildTemplateScenario(CITIES[id], false);
+    if (!CITIES[id].severe) CITIES[id].severe = buildTemplateScenario(CITIES[id]);
+    CITIES[id].baseline = buildPendingScenario(CITIES[id]);
   });
 
   const ACTION_PLAN_ITEMS = [
@@ -370,7 +363,7 @@
       co2Kg: 2.6,
       pm25ReductionPct: 12,
       cleanAirHrs: 1.5,
-      defaultDone: true,
+      defaultDone: false,
       dashboardPriority: {
         title: "Delay outdoor errands until 1:30 PM",
         tag: "High Impact",
@@ -391,7 +384,7 @@
       co2Kg: 0.4,
       pm25ReductionPct: 20,
       cleanAirHrs: 1.0,
-      defaultDone: true,
+      defaultDone: false,
       dashboardPriority: {
         title: "Wet-mop instead of dry sweeping",
         tag: "Indoor Care",
@@ -469,72 +462,52 @@
 
   const IMPACT_RANGES = {
     today: {
-      pm25: "-41%", pm25Sub: "Avg. -72 µg/m³ lower indoors vs. outside", co2Num: "3.4",
-      equiv: "Keeping 1 petrol car off city roads for 18 km",
-      chartTitle: "Outdoor Smog vs. Estimated Household Exposure (Today Hourly)",
+      chartTitle: "Live Outdoor vs. Estimated Household Exposure (Today Hourly)",
       xLabels: ["6A", "9A", "12P", "3P", "6P", "9P", "11P"],
-      outdoorPts: [395, 368, 235, 195, 285, 360, 382],
-      indoorPts: [148, 128, 92, 82, 118, 126, 122],
-      annotations: [{ idx: 1, label: "Metro Switch" }, { idx: 3, label: "Clean Window" }, { idx: 5, label: "Door Seal" }],
-      ledgerLimit: 2
+      hourIndices: [6, 9, 12, 15, 18, 21, 23]
     },
     week: {
-      pm25: "-38%", pm25Sub: "Avg. -64 µg/m³ lower indoors vs. outside", co2Num: "14.6",
-      equiv: "Keeping 1 petrol car off city roads for 62 km",
-      chartTitle: "Outdoor Smog vs. Estimated Household Exposure (7 Days)",
+      chartTitle: "Outdoor Ambient vs. Estimated Household Exposure (7-Day Model)",
       xLabels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-      outdoorPts: [232, 285, 258, 298, 245, 272, 288],
-      indoorPts: [92, 102, 74, 84, 65, 76, 60],
-      annotations: [{ idx: 1, label: "Metro Switch" }, { idx: 3, label: "HEPA + Wet Mop" }, { idx: 5, label: "Induction Swap" }],
-      ledgerLimit: 6
+      hourIndices: [7, 9, 13, 15, 18, 20, 22]
     },
     month: {
-      pm25: "-35%", pm25Sub: "Avg. -58 µg/m³ lower indoors vs. outside", co2Num: "58.2",
-      equiv: "Keeping 1 petrol car off city roads for 248 km",
-      chartTitle: "Outdoor Smog vs. Estimated Household Exposure (30-Day Trend)",
+      chartTitle: "Outdoor Ambient vs. Estimated Household Exposure (30-Day Model)",
       xLabels: ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6", "Now"],
-      outdoorPts: [195, 242, 278, 310, 290, 325, 288],
-      indoorPts: [88, 96, 98, 94, 84, 88, 68],
-      annotations: [{ idx: 1, label: "Transit Habit" }, { idx: 3, label: "Room Seals" }, { idx: 5, label: "Clean Cooking" }],
-      ledgerLimit: 10
+      hourIndices: [6, 8, 11, 14, 17, 20, 9]
     }
   };
 
-  const BASE_LEDGER = [
-    { date: "Today, 08:30", action: "Metro commute instead of solo drive", category: "Swap", impact: "-3.4 kg CO₂e", range: "today" },
-    { date: "Yesterday", action: "HEPA Max + Wet-mop living room", category: "IAQ", impact: "-22% indoor PM2.5", range: "week" },
-    { date: "Thu, Nov 14", action: "Induction cooking + exhaust hood on", category: "Swap", impact: "-42% kitchen NO₂", range: "week" },
-    { date: "Wed, Nov 13", action: "Sealed balcony & window gaps", category: "Routine", impact: "-18 µg/m³ infiltration", range: "week" }
-  ];
+  const BASE_LEDGER = [];
 
   const COMMUNITY_PLEDGES = [
     {
       id: "pledge-school", title: "No-Idling School Pickup Zone", badge: "Mobility",
       badgeClass: "bg-surface-container text-on-surface-variant", category: "Mobility",
-      joinedCount: 142, unit: "local families joined", location: "Vasant Kunj & DPS Sector",
-      description: "Parents pledge to cut car ignition while waiting in the 2:00 PM school pickup queue, keeping cold-soot exhaust away from children's direct inhalation range.",
-      impactIcon: "trending_down", impactText: "Estimated -18% PM2.5 at school gates", target: "Target: 200 Families", defaultJoined: true
+      location: "School Corridors & Gates",
+      description: "Parents pledge to cut car ignition while waiting in afternoon school pickup queues, keeping cold-soot exhaust away from children's breathing height.",
+      impactIcon: "trending_down", impactText: "Estimated -18% PM2.5 at school gates", target: "Target: 200 Families", defaultJoined: false
     },
     {
-      id: "pledge-carpool", title: "South Sector Carpool Week", badge: "Low Emission",
+      id: "pledge-carpool", title: "Commuter Carpool Week", badge: "Low Emission",
       badgeClass: "bg-tertiary-fixed text-on-tertiary-fixed", category: "Mobility",
-      joinedCount: 89, unit: "commuters joined", location: "Greater Kailash & Saket",
-      description: "Linking office commutes across South Delhi corridors to eliminate single-occupancy personal vehicles during dense morning peak inversion hours.",
-      impactIcon: "directions_car", impactText: "34 vehicles removed daily", target: "Target: 150 Commuters", defaultJoined: false
+      location: "Major Office Corridors",
+      description: "Linking daily office commutes to replace single-occupancy petrol/diesel trips during peak morning inversion hours.",
+      impactIcon: "directions_car", impactText: "Fewer cold-start exhaust trips", target: "Target: 150 Commuters", defaultJoined: false
     },
     {
       id: "pledge-rwa", title: "Zero Leaf-Burning RWA Watch", badge: "Community Alert",
       badgeClass: "bg-error-container text-on-error-container", category: "Civic",
-      joinedCount: 215, unit: "residents joined", location: "Anand Vihar & Patparganj",
-      description: "Equipping neighborhood night guards with warm blankets, thermal jackets, and dedicated organic compost bins to replace hazardous street-side biomass waste fires.",
-      impactIcon: "compost", impactText: "12 composting hubs established", target: "Target: 300 Residents", defaultJoined: false
+      location: "Residential Sectors & Parks",
+      description: "Equipping neighborhood night guards with warm blankets, thermal gear, and organic compost bins instead of street-side biomass waste fires.",
+      impactIcon: "compost", impactText: "Prevents ground-level biomass soot", target: "Target: 300 Residents", defaultJoined: false
     },
     {
-      id: "pledge-induction", title: "Clean-Fuel Community Kitchen Shift", badge: "Clean Energy",
+      id: "pledge-induction", title: "Clean-Fuel Kitchen Transition", badge: "Clean Energy",
       badgeClass: "bg-secondary-container text-on-secondary-container", category: "Clean Energy",
-      joinedCount: 118, unit: "households joined", location: "Mayur Vihar & Indirapuram",
-      description: "Switching high-boil evening cooking and night guard warming stations from open biomass or unvented gas to electric kettles and induction coils.",
-      impactIcon: "bolt", impactText: "-31% block-level evening NO₂", target: "Target: 250 Households", defaultJoined: false
+      location: "Residential Kitchens",
+      description: "Shifting high-boil tasks from open biomass or unvented gas burners to vented exhaust cooking, electric kettles, or induction coils.",
+      impactIcon: "bolt", impactText: "Cuts household indoor NO₂ peaks", target: "Target: 250 Households", defaultJoined: false
     }
   ];
 
@@ -551,6 +524,8 @@
     IMPACT_RANGES,
     BASE_LEDGER,
     COMMUNITY_PLEDGES,
-    INITIAL_CHAT_PROMPTS
+    INITIAL_CHAT_PROMPTS,
+    buildPendingScenario,
+    buildTemplateScenario
   };
 })(window);

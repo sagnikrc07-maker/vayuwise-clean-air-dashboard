@@ -23,11 +23,10 @@
       ? `
         <div class="flex flex-col gap-space-md bg-surface-container-low rounded-xl p-space-md">
           <div class="flex items-center gap-space-md">
-            ${
-              user.photoURL
-                ? `<img src="${user.photoURL}" alt="${user.displayName || "User"}" class="w-12 h-12 rounded-full object-cover shadow-sm" />`
-                : `<div class="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline-sm font-bold">${window.VAYU_STATE.getUserInitials()}</div>`
-            }
+            ${user.photoURL
+        ? `<img src="${user.photoURL}" alt="${user.displayName || "User"}" class="w-12 h-12 rounded-full object-cover shadow-sm" />`
+        : `<div class="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline-sm font-bold">${window.VAYU_STATE.getUserInitials()}</div>`
+      }
             <div class="flex flex-col min-w-0">
               <span class="font-headline-sm text-headline-sm font-bold text-on-surface truncate">${user.displayName || "Signed-in User"}</span>
               <span class="font-body-sm text-body-sm text-on-surface-variant truncate">${user.email || ""}</span>
@@ -78,7 +77,7 @@
       <div class="w-full max-w-lg mx-auto py-space-lg page-enter">
         <section class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
           <div class="flex flex-col items-center text-center gap-space-sm">
-            <div class="w-14 h-14 rounded-2xl bg-[#f7f7f5] border border-outline-variant/40 flex items-center justify-center shadow-xs overflow-hidden">
+            <div class="w-14 h-14 rounded-2xl bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shadow-xs overflow-hidden">
               <img alt="VayuWise Emblem" src="assets/vayuwise-icon.png" class="w-12 h-12 object-contain" />
             </div>
             <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">VayuWise Atmospheric Intelligence</span>
@@ -93,12 +92,15 @@
           <!-- Live City Context Pill -->
           <div class="flex items-center justify-between gap-space-sm bg-surface-container-low px-space-md py-2.5 rounded-xl">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full ${t.aqi > 150 ? "bg-error" : "bg-secondary"} shrink-0"></span>
+              <span class="w-2 h-2 rounded-full ${t.aqi == null ? "bg-outline" : t.aqi > 150 ? "bg-error" : "bg-secondary"} shrink-0"></span>
               <span class="font-label-md text-label-md font-semibold text-on-surface truncate">${city.name}</span>
             </div>
-            <span class="font-label-sm text-label-sm font-bold tabular-nums px-2.5 py-0.5 rounded-full ${
-              t.aqi > 200 ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"
-            }">Live AQI ${t.aqi}</span>
+            <span class="font-label-sm text-label-sm font-bold tabular-nums px-2.5 py-0.5 rounded-full ${t.aqi == null
+        ? "bg-surface-container-high text-on-surface-variant"
+        : t.aqi > 200
+          ? "bg-error-container text-on-error-container"
+          : "bg-secondary-container text-on-secondary-container"
+      }">${t.aqi != null ? "Live AQI " + t.aqi : "Syncing Live AQI..."}</span>
           </div>
 
           ${signedInBlock}

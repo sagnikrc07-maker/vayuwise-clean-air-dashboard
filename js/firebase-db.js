@@ -259,6 +259,8 @@
     if (!initialized || !db || !fs || statusInfo.mode !== "connected") return;
     try {
       const city = window.VAYU_STATE ? window.VAYU_STATE.getCity() : window.VAYU_DATA.CITIES.delhi;
+      const live = window.VAYU_STATE ? window.VAYU_STATE.getTelemetry() : null;
+      if (!live || !live.isLiveWeb || live.aqi == null) return;
       const telemetryRef = fs.doc(db, "vayuwise_telemetry", city.id);
       await fs.setDoc(
         telemetryRef,
@@ -266,8 +268,9 @@
           cityId: city.id,
           name: city.name,
           station: city.station,
-          severeAqi: city.severe.aqi,
-          baselineAqi: city.baseline.aqi,
+          liveAqi: live.aqi,
+          pm25: live.pm25,
+          pm10: live.pm10,
           updatedAtMs: Date.now()
         },
         { merge: true }
@@ -325,6 +328,10 @@
     return currentUser;
   }
 
+  function getFirebaseApp() {
+    return app;
+  }
+
   function getStatus() {
     return Object.assign({}, statusInfo, {
       isSignedIn: Boolean(currentUser)
@@ -337,6 +344,7 @@
     signOutUser,
     onAuthChange,
     getCurrentUser,
+    getFirebaseApp,
     scheduleSync,
     pushStateImmediate,
     hydrateFromCloud,

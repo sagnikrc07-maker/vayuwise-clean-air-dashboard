@@ -1,7 +1,7 @@
 (function (window) {
   "use strict";
 
-  const STORAGE_KEY = "vayuwise_state_v2";
+  const STORAGE_KEY = "vayuwise_state_v3";
 
   const DEFAULT_PROFILE = {
     householdName: "",
@@ -13,6 +13,8 @@
     commute: ["Metro / Public Transit"],
     homeType: "Apartment",
     filtration: ["Natural Ventilation Only"],
+    ventilationHabit: "Afternoon Clean-Window Only",
+    outdoorActivity: "Evening Outdoor Walks",
     indoorSources: [],
     electricityRoutines: [],
     gasBurnerRoutines: [],
@@ -31,23 +33,21 @@
   };
 
   function getDefaultDoneIds() {
-    return window.VAYU_DATA.ACTION_PLAN_ITEMS
-      .filter(function (i) { return i.defaultDone; })
-      .map(function (i) { return i.id; });
+    return [];
   }
 
   function getDefaultJoinedPledges() {
-    return window.VAYU_DATA.COMMUNITY_PLEDGES
-      .filter(function (p) { return p.defaultJoined; })
-      .map(function (p) { return p.id; });
+    return [];
   }
 
   function loadPersisted() {
     try {
-      // Remove legacy v1 storage containing old default household fixture if present
-      if (window.localStorage.getItem("vayuwise_state_v1")) {
-        window.localStorage.removeItem("vayuwise_state_v1");
-      }
+      // Remove legacy storage versions containing pre-seeded user defaults
+      ["vayuwise_state_v1", "vayuwise_state_v2"].forEach(function (oldKey) {
+        if (window.localStorage.getItem(oldKey)) {
+          window.localStorage.removeItem(oldKey);
+        }
+      });
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return {};
       return JSON.parse(raw) || {};
@@ -75,7 +75,16 @@
     theme: getInitialTheme(),
     user: saved.user || null, // { uid, displayName, email, photoURL }
     guestMode: Boolean(saved.guestMode),
-    cityId: saved.cityId && window.VAYU_DATA.CITIES[saved.cityId] ? saved.cityId : "delhi",
+    liveLocation: saved.liveLocation || null,
+    locationMode: saved.locationMode || "auto",
+    cityId:
+      saved.cityId === "live" && saved.liveLocation
+        ? "live"
+        : saved.cityId && window.VAYU_DATA.CITIES[saved.cityId]
+          ? saved.cityId
+          : saved.liveLocation
+            ? "live"
+            : "delhi",
     simulateSevereSmog: typeof saved.simulateSevereSmog === "boolean" ? saved.simulateSevereSmog : false,
     profile: Object.assign(cloneDefaultProfile(), saved.profile || {}),
     settings: Object.assign({}, DEFAULT_SETTINGS, saved.settings || {}),
@@ -135,6 +144,8 @@
         theme: state.theme,
         user: state.user,
         guestMode: state.guestMode,
+        liveLocation: state.liveLocation,
+        locationMode: state.locationMode,
         cityId: state.cityId,
         simulateSevereSmog: state.simulateSevereSmog,
         profile: state.profile,
@@ -152,7 +163,7 @@
         chatHistory: state.chatHistory
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
-    } catch (e) {}
+    } catch (e) { }
     if (!skipCloudSync && window.VAYU_DB && window.VAYU_DB.scheduleSync) {
       window.VAYU_DB.scheduleSync();
     }
@@ -187,6 +198,9 @@
     state.user = null;
     state.guestMode = false;
     state.profile = cloneDefaultProfile();
+    state.doneActionIds = [];
+    state.joinedPledgeIds = [];
+    state.customActions = [];
     state.chatHistory = [];
     saveState(true);
   }
@@ -271,7 +285,73 @@
 
   function getCity(cityIdOverride) {
     const id = cityIdOverride || state.cityId;
-    return window.VAYU_DATA.CITIES[id] || window.VAYU_DATA.CITIES.delhi;
+    if (id === "live" && state.liveLocation) {
+      if (!state.liveLocation.baseline && window.VAYU_DATA.buildPendingScenario) {
+        state.liveLocation.baseline = window.VAYU_DATA.buildPendingScenario(state.liveLocation);
+      }
+      if (!state.liveLocation.severe && window.VAYU_DATA.buildTemplateScenario) {
+        state.liveLocation.severe = window.VAYU_DATA.buildTemplateScenario(state.liveLocation);
+      }
+      return state.liveLocation;
+    }
+    return window.VAYU_DATA.CITIES[id] || state.liveLocation || window.VAYU_DATA.CITIES.delhi;
+  }
+
+  function setLiveLocation(locObj, switchToLive) {
+    if (!locObj || typeof locObj.lat !== "number" || typeof locObj.lon !== "number") return null;
+    const enriched = Object.assign({ id: "live", isLiveLocation: true }, locObj);
+    if (window.VAYU_DATA.buildPendingScenario) {
+      enriched.baseline = window.VAYU_DATA.buildPendingScenario(enriched);
+    }
+    if (window.VAYU_DATA.buildTemplateScenario) {
+      enriched.severe = window.VAYU_DATA.buildTemplateScenario(enriched);
+    }
+    state.liveLocation = enriched;
+    if (switchToLive !== false) {
+      state.cityId = "live";
+      state.locationMode = "auto";
+    }
+    saveState();
+    return enriched;
+  }
+
+  function addCustomAction(item) {
+    if (!item || !item.title) return null;
+    const id = item.id || ("custom-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
+    const fullItem = Object.assign(
+      {
+        id,
+        timeBlock: "midday",
+        category: "indoor",
+        cost: "Free",
+        topic: "Custom Plan",
+        co2Kg: 0.6,
+        pm25ReductionPct: 14,
+        cleanAirHrs: 1.5,
+        impactIcon: "auto_awesome",
+        isCustom: true
+      },
+      item,
+      { id }
+    );
+    const exists = (state.customActions || []).some(function (a) {
+      return a.title.toLowerCase() === fullItem.title.toLowerCase();
+    });
+    if (!exists) {
+      state.customActions = [fullItem].concat(state.customActions || []);
+      saveState();
+    }
+    return fullItem;
+  }
+
+  function removeCustomAction(actionId) {
+    state.customActions = (state.customActions || []).filter(function (a) {
+      return a.id !== actionId;
+    });
+    state.doneActionIds = (state.doneActionIds || []).filter(function (id) {
+      return id !== actionId;
+    });
+    saveState();
   }
 
   function getTelemetry(cityIdOverride) {
@@ -413,8 +493,8 @@
     state.simulateSevereSmog = false;
     state.profile = cloneDefaultProfile();
     state.settings = Object.assign({}, DEFAULT_SETTINGS);
-    state.doneActionIds = getDefaultDoneIds();
-    state.joinedPledgeIds = getDefaultJoinedPledges();
+    state.doneActionIds = [];
+    state.joinedPledgeIds = [];
     state.customActions = [];
     state.impactRange = "week";
     state.actionTab = "all";
@@ -436,6 +516,9 @@
     setHouseholdMemberCount,
     applyCloudSnapshot,
     getCity,
+    setLiveLocation,
+    addCustomAction,
+    removeCustomAction,
     getTelemetry,
     getTraffic,
     toggleActionDone,

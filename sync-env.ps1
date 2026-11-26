@@ -29,6 +29,9 @@ window.VAYU_FIREBASE_CONFIG = {
   measurementId: "$($vars['FIREBASE_MEASUREMENT_ID'])"
 };
 window.VAYU_TOMTOM_KEY = "$($vars['TOMTOM_API_KEY'])";
+window.VAYU_AI_CONFIG = {
+  geminiApiKey: "$($vars['GEMINI_API_KEY'])"
+};
 "@
 
 Set-Content -Path $outPath -Value $content -Encoding UTF8

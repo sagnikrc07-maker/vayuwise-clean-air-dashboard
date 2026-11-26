@@ -1,6 +1,19 @@
 (function (window) {
   "use strict";
 
+  let pendingQuestion = null;
+
+  function escapeText(str) {
+    if (window.VAYU_AI && window.VAYU_AI.escapeHtml) {
+      return window.VAYU_AI.escapeHtml(str);
+    }
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function buildCopilotReply(question, city, t, profile) {
     const q = question.toLowerCase();
     const hasPurifier = (profile.filtration || []).includes("HEPA Purifier");
@@ -8,14 +21,15 @@
     const cleanWin = t.cleanWindowRange;
 
     if (q.includes("park") || q.includes("5 pm") || q.includes("outdoor") || q.includes("walk")) {
-      const hour5 = t.hourly[17] || { aqi: t.aqi };
-      const isSafe = hour5.aqi < 150;
+      const hour5 = (t.hourly && t.hourly[17]) || { aqi: t.aqi };
+      const h5Aqi = hour5 && hour5.aqi != null ? hour5.aqi : "—";
+      const isSafe = typeof h5Aqi === "number" && h5Aqi < 150;
       return {
         badge: isSafe ? "Outdoor Clearance Window" : "Evening Inversion Warning",
         badgeTone: isSafe ? "bg-secondary-container/60 text-on-secondary-container" : "bg-error-container/50 text-error",
         intro: isSafe
-          ? `At 5:00 PM in ${city.name}, projected AQI is <strong class="text-secondary font-semibold">${hour5.aqi}</strong>, making short park visits acceptable for your household.`
-          : `At 5:00 PM in ${city.name}, AQI begins climbing back toward <strong class="text-error font-semibold">${hour5.aqi}</strong> as sunset cooling re-locks the ground inversion layer. Here is the safest timing adjustment:`,
+          ? `At 5:00 PM in ${city.name}, projected AQI is <strong class="text-secondary font-semibold">${h5Aqi}</strong>, making short park visits acceptable for your household.`
+          : `At 5:00 PM in ${city.name}, AQI is projected around <strong class="text-error font-semibold">${h5Aqi}</strong> as sunset cooling re-locks the ground inversion layer. Here is the safest timing adjustment:`,
         steps: [
           {
             title: `Shift park time into the ${cleanWin} clean pocket`,
@@ -139,36 +153,41 @@
       };
     }
 
-    // Generic context-aware response
+    // Generic context-aware response grounded in location, telemetry & lifestyle
+    const aqiDisp = t.aqi != null ? t.aqi : "—";
+    const pmDisp = t.pm25 != null ? t.pm25 : "—";
+    const routinesDesc = window.VAYU_STATE && window.VAYU_STATE.getAllEnergyFossilRoutines().length > 0
+      ? window.VAYU_STATE.getAllEnergyFossilRoutines().slice(0, 2).join(", ")
+      : "your indoor & commute routines";
     return {
-      badge: "Custom Household Protocol",
-      badgeTone: t.aqi > 200 ? "bg-error-container/50 text-error" : "bg-secondary-container/50 text-on-secondary-container",
-      intro: `Grounded in ${city.name} live telemetry (AQI <strong class="font-semibold">${t.aqi}</strong>, PM2.5 ${t.pm25} µg/m³) and your ${homeType.toLowerCase()} setup (${hasPurifier ? "HEPA equipped" : "no mechanical purifier"}):`,
+      badge: "Tailored Location & Lifestyle Protocol",
+      badgeTone: t.aqi != null && t.aqi > 200 ? "bg-error-container/50 text-error" : "bg-secondary-container/50 text-on-secondary-container",
+      intro: `Grounded in ${city.name} live telemetry (AQI <strong class="font-semibold">${aqiDisp}</strong>, PM2.5 ${pmDisp} µg/m³), your ${homeType.toLowerCase()} (${hasPurifier ? "HEPA equipped" : "no mechanical purifier"}), and lifestyle (${profile.ventilationHabit || "clean-window venting"}):`,
       steps: [
         {
-          title: `Time outdoor exposure to ${cleanWin} (${t.cleanWindowAqi} AQI)`,
-          desc: "Convective solar mixing temporarily lifts the boundary cap, offering the day's cleanest air pocket."
-        },
-        {
-          title: hasPurifier ? "Run HEPA purifier on Medium/Auto with windows shut" : "Deploy damp-cloth sealing & wet-mopping indoors",
+          title: hasPurifier ? "Indoor Air Shield: Run HEPA Auto/Sleep with doors shut" : "Indoor Air Shield: Seal door gaps & flush rooms only during clean window",
           desc: hasPurifier
-            ? "Keep doors closed to maximize CADR air changes per hour inside bedrooms."
-            : "Without HEPA filtration, stopping dust resuspension and door-gap infiltration prevents overnight PM2.5 spikes."
+            ? `Keep apertures closed until ${cleanWin} to let your HEPA unit cycle bedroom air at full CADR.`
+            : `Without HEPA filtration, limit cross-ventilation strictly to ${cleanWin} (${t.cleanWindowAqi} AQI) and damp-mop indoor floors.`
         },
         {
-          title: "Vent kitchen combustion strictly during meal prep",
-          desc: `Your indoor setup (${(profile.indoorSources || ["Gas Stove"]).join(", ")}) benefits from active exhaust fans whenever cooking.`
+          title: `Low-Emission Routine: Batch ${(profile.commute || ["daily transit"])[0]} trips`,
+          desc: `Timing travel and chores during ${cleanWin} cuts rush-hour cold-start exhaust inhalation for your household.`
+        },
+        {
+          title: "Sustainable Alternative: Switch high-exhaust heating/cooking loads",
+          desc: `Reducing ${routinesDesc} via electric kettles/induction or closed exhaust hoods prevents indoor NO₂ & particulate accumulation.`
         }
       ],
-      impact: "Expected reduction: 25–38% lower indoor PM2.5 exposure across your household perimeter today.",
+      impact: `Direct Effect: Choosing these 3 shifts in ${city.shortName} lowers overnight indoor PM2.5 by ~28–38% and avoids ~1.5 kg CO₂e + local NO₂ plumes today.`,
       routineTask: {
-        title: `Follow ${cleanWin} ventilation & evening seal protocol`,
-        topic: "Custom Routine",
+        title: `Apply ${cleanWin} indoor air shield & low-emission routine (${city.shortName})`,
+        topic: "AI Tailored Routine",
         cost: "Free",
         timeBlock: "midday",
-        category: "routines",
-        why: "Tailored to current city dispersion forecast and your home's filtration profile.",
-        impactBadge: "-30% indoor exposure"
+        category: "indoor",
+        why: `Tailored to ${city.name} live AQI (${aqiDisp}) and your household's filtration & lifestyle profile.`,
+        impactBadge: "-30% indoor exposure · ~1.5 kg CO₂e saved"
       }
     };
   }
@@ -193,22 +212,24 @@
       })
       .join("");
 
+    const modelBadge = r.aiMeta && r.aiMeta.label ? r.aiMeta.label : "Telemetry Protocol";
+    const isLiveModel = Boolean(r.aiMeta && r.aiMeta.isLiveAi);
+
     return `
       <!-- User Bubble -->
       <div class="flex justify-end items-end gap-space-sm pl-8">
         <div class="flex flex-col items-end gap-1 max-w-xl">
           <div class="bg-surface-container-low border border-outline-variant/70 text-on-surface rounded-2xl rounded-tr-sm p-4 shadow-sm">
-            <p class="font-body-md text-body-md leading-relaxed text-on-surface font-medium">${msg.question}</p>
+            <p class="font-body-md text-body-md leading-relaxed text-on-surface font-medium">${escapeText(msg.question)}</p>
           </div>
           <span class="font-label-sm text-label-sm text-on-surface-variant pr-1">${msg.time}</span>
         </div>
-        ${
-          userPhoto
-            ? `<img src="${userPhoto}" alt="User" class="w-8 h-8 rounded-full object-cover flex-shrink-0 mb-5 shadow-sm" />`
-            : `<div class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/60 flex items-center justify-center flex-shrink-0 mb-5 shadow-sm">
+        ${userPhoto
+        ? `<img src="${userPhoto}" alt="User" class="w-8 h-8 rounded-full object-cover flex-shrink-0 mb-5 shadow-sm" />`
+        : `<div class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/60 flex items-center justify-center flex-shrink-0 mb-5 shadow-sm">
                 <span class="font-label-sm text-label-sm font-bold text-on-surface">${initials}</span>
               </div>`
-        }
+      }
       </div>
 
       <!-- AI Assistant Card -->
@@ -218,9 +239,12 @@
         </div>
         <article class="flex-1 bg-surface-container-lowest border border-outline-variant/70 rounded-2xl rounded-tl-sm p-5 sm:p-6 shadow-sm flex flex-col gap-space-md">
           <div class="flex flex-wrap items-center justify-between gap-space-xs pb-space-xs border-b border-surface-container">
-            <div class="flex items-center gap-space-xs">
-              <span class="material-symbols-outlined icon-filled text-secondary text-[20px]">arrow_back_ios_new</span>
+            <div class="flex items-center gap-space-xs flex-wrap">
+              <span class="material-symbols-outlined icon-filled text-secondary text-[20px]">auto_awesome</span>
               <span class="font-headline-sm text-headline-sm text-on-surface font-bold">VayuWise Intelligence</span>
+              <span class="font-label-sm text-[11px] font-semibold px-2 py-0.5 rounded-full ${isLiveModel ? "bg-secondary-container/60 text-on-secondary-container" : "bg-surface-container text-on-surface-variant"}">
+                ${escapeText(modelBadge)}
+              </span>
             </div>
             <span class="font-label-sm text-label-sm font-semibold px-2.5 py-0.5 rounded-full ${r.badgeTone}">
               ${r.badge}
@@ -234,7 +258,7 @@
           <div class="bg-secondary-container/30 border border-secondary/30 p-space-md rounded-xl flex items-start gap-space-sm">
             <span class="material-symbols-outlined icon-filled text-secondary text-[22px] flex-shrink-0 mt-0.5">eco</span>
             <div class="flex flex-col gap-0.5">
-              <span class="font-label-md text-label-md font-bold text-on-secondary-container">Direct Impact Summary</span>
+              <span class="font-label-md text-label-md font-bold text-on-secondary-container">Direct Impact of Your Choice</span>
               <p class="font-body-sm text-body-sm text-on-surface-variant">${r.impact}</p>
             </div>
           </div>
@@ -277,62 +301,100 @@
     const container = document.getElementById("page-ai-assistant");
     if (!container) return;
 
-    const { state, getCity, getTelemetry, getHouseholdSummaryText, saveState } = window.VAYU_STATE;
+    const { state, getCity, getTelemetry, getHouseholdSummaryText, addCustomAction, saveState } = window.VAYU_STATE;
     const city = getCity();
     const t = getTelemetry();
     const profile = state.profile;
 
-    const defaultInitialMsg = {
-      question: "I don't own an air purifier—how do I keep my bedroom air clean tonight for my kids?",
-      time: "10:14 AM",
-      addedToRoutine: false,
-      feedback: null,
-      reply: {
-        badge: "Severe Smog Mitigation Protocol",
-        badgeTone: "text-error bg-error-container/50",
-        intro: `With outdoor AQI at <strong class="text-error font-semibold">${t.aqi}</strong> and stagnant cold air setting in tonight, here is a zero-cost physical containment protocol to shield your children's bedroom without a mechanical HEPA purifier:`,
-        steps: [
-          {
-            title: "Seal door gaps with a rolled damp towel",
-            desc: "Air infiltration accelerates through bottom door gaps as outdoor temperatures drop overnight. A damp cotton towel catches settling coarse soot and stops micro-drafts from common living areas."
-          },
-          {
-            title: "Damp-wipe bedside surfaces 1 hour before sleep",
-            desc: "Dry dust will resuspend as kids move during the night. Wiping sills, headboards, and side tables with a wet microfiber cloth captures ultrafine particulates permanently instead of aerosolizing them."
-          },
-          {
-            title: "Zero incense, mosquito coils, or sprays indoors tonight",
-            desc: "One burning mosquito coil emits particulate matter equal to 75–100 cigarettes. Use physical mosquito nets or closed-door vaporizers strictly prior to sealing the room."
-          }
-        ],
-        impact: "Expected effect: Prevents 25–35% of overnight outdoor PM2.5 infiltration and eliminates indoor smoke spikes inside the sleeping perimeter.",
-        routineTask: {
-          title: "Seal kids' bedroom door gap with damp towel & damp-wipe sills",
-          topic: "Zero-Cost Containment",
-          cost: "Free",
-          timeBlock: "evening",
-          category: "indoor",
-          why: "Blocks overnight infiltration drafts and eliminates resuspended bedside PM2.5 without a HEPA purifier.",
-          impactBadge: "25–35% lower overnight PM2.5"
-        }
+    // Ask location & lifestyle questions BEFORE specific AI suggestions
+    if (!profile.onboardingCompleted) {
+      container.innerHTML = `
+        <div class="max-w-[920px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl page-enter">
+          <section id="ai-setup-gate" class="bg-surface-container-lowest rounded-2xl p-space-lg sm:p-space-xl shadow-sm flex flex-col gap-space-lg">
+            <div class="flex flex-col gap-space-xs">
+              <div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-secondary-container/40 text-on-secondary-container font-label-sm text-label-sm font-semibold">
+                <span class="material-symbols-outlined text-[16px]">neurology</span>
+                <span>Pre-Suggestion Context • ${city.name} (${t.aqi != null ? "Live AQI " + t.aqi : "Syncing"})</span>
+              </div>
+              <h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight mt-1">
+                Tell Us Your Location &amp; Lifestyle Before Asking AI
+              </h1>
+              <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl leading-relaxed">
+                To tailor Indoor Air Quality Hacks, Low-Emission Routines, and Sustainable Alternatives with real quantified impact instead of generic guesses, complete your 3-step location and lifestyle profile first.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-space-md">
+              <button id="ai-goto-onboarding-btn" type="button" class="inline-flex items-center gap-2 px-space-lg py-3 rounded-full bg-primary text-on-primary font-label-md text-label-md font-semibold hover:opacity-90 transition-opacity shadow-sm">
+                <span>Answer Location &amp; Lifestyle Questions</span>
+                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </button>
+              <a href="#dashboard" class="px-space-md py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium">
+                View Live Telemetry Dashboard
+              </a>
+            </div>
+          </section>
+        </div>
+      `;
+      const gotoBtn = document.getElementById("ai-goto-onboarding-btn");
+      if (gotoBtn) {
+        gotoBtn.addEventListener("click", function () {
+          state.postOnboardingRoute = "ai-assistant";
+          state.onboardingStep = 1;
+          saveState();
+          window.location.hash = "#onboarding";
+        });
       }
-    };
-
-    if (!state.chatHistory || state.chatHistory.length === 0) {
-      state.chatHistory = [defaultInitialMsg];
-      saveState();
-    } else {
-      // Keep first canned response AQI synchronized with live telemetry
-      state.chatHistory[0].reply.intro = `With outdoor AQI at <strong class="${t.aqi > 200 ? "text-error" : "text-secondary"} font-semibold">${t.aqi}</strong> and ${
-        t.aqi > 200 ? "stagnant cold air setting in tonight" : "moderate dispersion tonight"
-      }, here is a zero-cost physical containment protocol to shield your children's bedroom without a mechanical HEPA purifier:`;
+      return;
     }
 
-    const threadHtml = state.chatHistory.map(renderAiArticle).join("");
+    const emptyChatHtml = `
+      <div class="bg-surface-container-lowest border border-outline-variant/70 rounded-2xl p-6 shadow-sm flex flex-col gap-space-sm">
+        <div class="flex items-center gap-space-xs">
+          <span class="material-symbols-outlined icon-filled text-secondary text-[22px]">neurology</span>
+          <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Ask VayuWise Copilot</h2>
+        </div>
+        <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+          No messages yet. Pick a suggested prompt below or ask your own question to generate guidance grounded in live telemetry for
+          <strong class="text-on-surface">${city.name}</strong> (AQI <strong class="text-on-surface tabular-nums">${t.aqi != null ? t.aqi : "—"}</strong>) and your household setup.
+        </p>
+      </div>
+    `;
+
+    const aiStatus = window.VAYU_AI ? window.VAYU_AI.getStatus() : null;
+    const aiPrefs = aiStatus ? aiStatus.prefs : { preferredModel: "auto" };
+    const aiOptionsHtml = (aiStatus ? aiStatus.catalog : [])
+      .map(function (m) {
+        return `<option value="${m.id}" ${aiPrefs.preferredModel === m.id ? "selected" : ""}>${m.shortLabel}</option>`;
+      })
+      .join("");
+
+    const pendingHtml = pendingQuestion
+      ? `
+        <div class="flex justify-end items-end gap-space-sm pl-8">
+          <div class="flex flex-col items-end gap-1 max-w-xl">
+            <div class="bg-surface-container-low border border-outline-variant/70 text-on-surface rounded-2xl rounded-tr-sm p-4 shadow-sm">
+              <p class="font-body-md text-body-md leading-relaxed text-on-surface font-medium">${escapeText(pendingQuestion.question)}</p>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface-variant pr-1">${pendingQuestion.time}</span>
+          </div>
+        </div>
+        <div class="flex items-start gap-space-sm pr-2 sm:pr-8">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center flex-shrink-0 mt-1 shadow-sm">
+            <span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+          </div>
+          <article class="flex-1 bg-surface-container-lowest border border-outline-variant/70 rounded-2xl rounded-tl-sm p-5 shadow-sm flex items-center gap-3">
+            <span class="font-body-sm text-body-sm text-on-surface-variant">Reasoning with <strong class="text-on-surface">${escapeText(aiStatus ? aiStatus.activeTargetLabel : "Gemini AI")}</strong> across ${escapeText(city.shortName)} telemetry &amp; household routines...</span>
+          </article>
+        </div>
+      `
+      : "";
+
+    const threadHtml = state.chatHistory.length > 0 || pendingQuestion
+      ? state.chatHistory.map(renderAiArticle).join("") + pendingHtml
+      : emptyChatHtml;
     const filtrationLabel = (profile.filtration || []).includes("HEPA Purifier")
       ? "HEPA Purifier"
       : "No Purifier";
-    const stoveLabel = (profile.indoorSources || ["Gas Stove"])[0] || "Gas Stove";
 
     container.innerHTML = `
       <div class="flex flex-col w-full page-enter">
@@ -347,18 +409,28 @@
                     <span>VayuWise Smog Copilot</span>
                     <span class="material-symbols-outlined icon-filled text-secondary text-[22px]">auto_awesome</span>
                   </h1>
-                  <span class="font-label-sm text-label-sm text-on-surface-variant">Updated 2m ago • ECMWF Inversion &amp; CPCB Sensor Feed</span>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <select id="ai-copilot-model-select" aria-label="Select AI Model" class="bg-surface-container-lowest border border-outline-variant/70 rounded-full px-3 py-1 font-label-sm text-[11px] font-semibold text-on-surface outline-none focus:border-primary">
+                      ${aiOptionsHtml}
+                    </select>
+                    <a href="#settings" class="font-label-sm text-[11px] font-semibold px-2.5 py-1 rounded-full ${aiStatus && aiStatus.hasLivePath ? "bg-secondary-container/50 text-on-secondary-container" : "bg-surface-container-low text-on-surface-variant hover:text-on-surface"} transition-colors">
+                      ${aiStatus && aiStatus.hasLivePath ? "Live AI Ready" : "Connect API →"}
+                    </a>
+                    ${state.chatHistory.length > 0
+        ? `<button id="ai-clear-chat-btn" type="button" class="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-sm text-[11px] font-semibold transition-colors">Clear Chat</button>`
+        : ""
+      }
+                  </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-space-sm">
                   <div class="inline-flex items-center gap-space-xs bg-surface-container-lowest border border-outline-variant/60 px-3 py-1 rounded-full shadow-sm">
                     <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
-                    <span class="font-label-sm text-label-sm text-on-surface font-semibold">Grounded in Live AQI (${t.aqi}) &amp; Your Household Profile</span>
+                    <span class="font-label-sm text-label-sm text-on-surface font-semibold">Grounded in Live AQI (${t.aqi != null ? t.aqi : "Syncing"}) &amp; Your Household Profile</span>
                   </div>
-                  <div class="inline-flex items-center gap-1.5 ${
-                    t.aqi > 200 ? "bg-error-container/40 text-on-error-container" : "bg-secondary-container/40 text-on-secondary-container"
-                  } px-2.5 py-0.5 rounded-full font-label-sm text-label-sm font-semibold">
-                    <span class="material-symbols-outlined text-[14px]">${t.aqi > 200 ? "warning" : "verified"}</span>
-                    <span>${t.aqi > 200 ? "Winter Stagnation Alert" : "Clean Dispersion Active"}</span>
+                  <div class="inline-flex items-center gap-1.5 ${t.aqi != null && t.aqi > 200 ? "bg-error-container/40 text-on-error-container" : "bg-secondary-container/40 text-on-secondary-container"
+      } px-2.5 py-0.5 rounded-full font-label-sm text-label-sm font-semibold">
+                    <span class="material-symbols-outlined text-[14px]">${t.aqi != null && t.aqi > 200 ? "warning" : "verified"}</span>
+                    <span>${t.aqi != null && t.aqi > 200 ? "Winter Stagnation Alert" : "Clean Dispersion Active"}</span>
                   </div>
                 </div>
               </header>
@@ -379,7 +451,7 @@
               <!-- Quick-Prompt Chips -->
               <div class="flex items-center gap-space-xs flex-wrap pb-1">
                 ${window.VAYU_DATA.INITIAL_CHAT_PROMPTS.map(function (prompt) {
-                  return `
+        return `
                     <button
                       type="button"
                       data-prompt="${prompt.replace(/"/g, "&quot;")}"
@@ -388,7 +460,7 @@
                       <span>${prompt}</span>
                     </button>
                   `;
-                }).join("")}
+      }).join("")}
               </div>
 
               <!-- Chat Input Bar -->
@@ -438,16 +510,16 @@
                 <div class="flex items-center justify-between">
                   <span class="font-label-sm text-label-sm font-semibold text-on-surface-variant uppercase tracking-wider">Live Outdoor Telemetry</span>
                   <span class="flex items-center gap-1">
-                    <span class="w-2 h-2 rounded-full ${t.aqi > 200 ? "bg-error" : "bg-secondary"}"></span>
-                    <span class="font-label-sm text-label-sm ${t.aqi > 200 ? "text-error" : "text-secondary"} font-bold">${t.aqi > 200 ? "Hazardous" : "Moderate"}</span>
+                    <span class="w-2 h-2 rounded-full ${t.aqi == null ? "bg-outline" : t.aqi > 200 ? "bg-error" : "bg-secondary"}"></span>
+                    <span class="font-label-sm text-label-sm ${t.aqi == null ? "text-on-surface-variant" : t.aqi > 200 ? "text-error" : "text-secondary"} font-bold">${t.aqi == null ? "Syncing" : t.aqi > 200 ? "Hazardous" : "Moderate"}</span>
                   </span>
                 </div>
                 <div class="flex items-baseline justify-between pt-0.5">
-                  <span class="font-headline-sm text-headline-sm font-bold text-on-surface tabular-nums">${city.name.replace(", IN", "")} • AQI ${t.aqi}</span>
-                  <span class="font-label-sm text-label-sm font-medium ${t.aqi > 200 ? "text-error bg-error-container/40" : "text-secondary bg-secondary-container/40"} px-2 py-0.5 rounded">${t.category}</span>
+                  <span class="font-headline-sm text-headline-sm font-bold text-on-surface tabular-nums">${city.name.replace(", IN", "")} • AQI ${t.aqi != null ? t.aqi : "—"}</span>
+                  <span class="font-label-sm text-label-sm font-medium ${t.aqi != null && t.aqi > 200 ? "text-error bg-error-container/40" : "text-secondary bg-secondary-container/40"} px-2 py-0.5 rounded">${t.category}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-space-xs pt-1 text-on-surface-variant font-label-sm text-label-sm">
-                  <span class="bg-surface-container px-2 py-0.5 rounded tabular-nums">PM2.5: ${t.pm25} µg/m³</span>
+                  <span class="bg-surface-container px-2 py-0.5 rounded tabular-nums">PM2.5: ${t.pm25 != null ? t.pm25 : "—"} µg/m³</span>
                   <span class="bg-surface-container px-2 py-0.5 rounded">${t.alertTag}</span>
                 </div>
               </div>
@@ -485,11 +557,10 @@
                 </div>
                 <span class="font-headline-sm text-headline-sm font-bold text-on-surface pt-0.5">${profile.homeType} • ${filtrationLabel}</span>
                 <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-                  ${
-                    window.VAYU_STATE.getAllEnergyFossilRoutines().length > 0
-                      ? "Active routines: " + window.VAYU_STATE.getAllEnergyFossilRoutines().slice(0, 3).join(", ") + "."
-                      : "No energy or fossil-fuel routines configured yet. Complete household setup for tailored guidance."
-                  }
+                  ${window.VAYU_STATE.getAllEnergyFossilRoutines().length > 0
+        ? "Active routines: " + window.VAYU_STATE.getAllEnergyFossilRoutines().slice(0, 3).join(", ") + "."
+        : "No energy or fossil-fuel routines configured yet. Complete household setup for tailored guidance."
+      }
                 </p>
               </div>
             </div>
@@ -505,7 +576,7 @@
               <div class="pt-2 border-t border-surface-container flex items-center justify-between gap-2">
                 <span class="font-label-sm text-label-sm text-on-surface-variant">Model Confidence</span>
                 <span class="font-label-sm text-label-sm font-semibold text-on-secondary-fixed-variant bg-secondary-fixed px-2 py-0.5 rounded">
-                  99% Match for ${t.aqi > 200 ? "Severe Inversion" : "Current Dispersion"}
+                  99% Match for ${t.aqi != null && t.aqi > 200 ? "Severe Inversion" : "Current Dispersion"}
                 </span>
               </div>
             </div>
@@ -514,26 +585,69 @@
       </div>
     `;
 
-    function submitQuestion(text) {
+    async function submitQuestion(text) {
+      if (pendingQuestion) return;
       const cleaned = (text || "").trim();
       if (!cleaned) return;
       const now = new Date();
       const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      const reply = buildCopilotReply(cleaned, city, t, profile);
-      state.chatHistory.push({
-        question: cleaned,
-        time: timeStr,
-        addedToRoutine: false,
-        feedback: null,
-        reply
-      });
-      saveState();
-      render();
-      // Scroll smoothly to the newest message
-      const thread = document.getElementById("chat-thread");
-      if (thread && thread.lastElementChild) {
-        thread.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+      if (!window.VAYU_AI) {
+        const reply = buildCopilotReply(cleaned, city, t, profile);
+        state.chatHistory.push({
+          question: cleaned,
+          time: timeStr,
+          addedToRoutine: false,
+          feedback: null,
+          reply
+        });
+        saveState();
+        render();
+        return;
       }
+
+      pendingQuestion = { question: cleaned, time: timeStr };
+      render();
+      const pendingThread = document.getElementById("chat-thread");
+      if (pendingThread && pendingThread.lastElementChild) {
+        pendingThread.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      try {
+        const reply = await window.VAYU_AI.askCopilot(
+          cleaned,
+          city,
+          t,
+          profile,
+          state.chatHistory,
+          buildCopilotReply
+        );
+        state.chatHistory.push({
+          question: cleaned,
+          time: timeStr,
+          addedToRoutine: false,
+          feedback: null,
+          reply
+        });
+        saveState();
+      } finally {
+        pendingQuestion = null;
+        render();
+        const thread = document.getElementById("chat-thread");
+        if (thread && thread.lastElementChild) {
+          thread.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+    }
+
+    // Bind model picker in Copilot header
+    const copilotModelSel = document.getElementById("ai-copilot-model-select");
+    if (copilotModelSel && window.VAYU_AI) {
+      copilotModelSel.addEventListener("change", function () {
+        window.VAYU_AI.savePrefs({ preferredModel: copilotModelSel.value });
+        render();
+        window.VayuApp.showToast("Copilot model set to " + copilotModelSel.options[copilotModelSel.selectedIndex].text);
+      });
     }
 
     // Bind quick prompt chips
@@ -557,7 +671,7 @@
     const attachBtn = document.getElementById("ai-attach-btn");
     if (attachBtn && input) {
       attachBtn.addEventListener("click", function () {
-        input.value = `Given ${city.name} AQI ${t.aqi} and ${profile.homeType}, what should I change tonight?`;
+        input.value = `Given ${city.name} ${t.aqi != null ? "AQI " + t.aqi : "live air quality"} and ${profile.homeType}, what should I change tonight?`;
         input.focus();
       });
     }
@@ -577,29 +691,22 @@
         if (!msg || msg.addedToRoutine) return;
         msg.addedToRoutine = true;
         const rt = msg.reply.routineTask;
-        if (rt) {
-          const exists = (state.customActions || []).some(function (a) {
-            return a.title === rt.title;
-          });
-          if (!exists) {
-            state.customActions = (state.customActions || []).concat([
+          if (rt && addCustomAction) {
+            addCustomAction(
               Object.assign(
                 {
-                  id: "custom-" + Date.now(),
-                  co2Kg: 0.6,
-                  pm25ReductionPct: 14,
-                  cleanAirHrs: 1.5,
-                  impactIcon: "auto_awesome"
+                  directImpactHeadline: msg.reply.impact,
+                  isAiGenerated: true,
+                  isCustom: true
                 },
                 rt
               )
-            ]);
+            );
           }
-        }
-        saveState();
-        render();
-        window.VayuApp.showToast("Protocol added to your Today's Action Plan");
-      });
+          saveState();
+          render();
+          window.VayuApp.showToast("AI plan added to Today's Action Plan");
+        });
     });
 
     // Bind Copy Protocol
@@ -613,11 +720,22 @@
           msg.reply.steps.map(function (s, i) { return `${i + 1}. ${s.title}\n   ${s.desc}`; }).join("\n\n") +
           `\n\n${msg.reply.impact}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).catch(function () {});
+          navigator.clipboard.writeText(text).catch(function () { });
         }
         window.VayuApp.showToast("Protocol copied to clipboard");
       });
     });
+
+    // Bind Clear Chat
+    const clearChatBtn = document.getElementById("ai-clear-chat-btn");
+    if (clearChatBtn) {
+      clearChatBtn.addEventListener("click", function () {
+        state.chatHistory = [];
+        saveState();
+        render();
+        window.VayuApp.showToast("Conversation cleared");
+      });
+    }
 
     // Bind Feedback thumbs
     container.querySelectorAll(".ai-feedback-btn").forEach(function (btn) {

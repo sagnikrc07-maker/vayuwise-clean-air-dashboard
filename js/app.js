@@ -45,19 +45,8 @@
     }, 2600);
   }
 
-  function openMobileNav() {
-    const sidebar = document.getElementById("app-sidebar");
-    const backdrop = document.getElementById("mobile-sidebar-backdrop");
-    if (sidebar) sidebar.classList.remove("-translate-x-full");
-    if (backdrop) backdrop.classList.remove("hidden");
-  }
-
-  function closeMobileNav() {
-    const sidebar = document.getElementById("app-sidebar");
-    const backdrop = document.getElementById("mobile-sidebar-backdrop");
-    if (sidebar) sidebar.classList.add("-translate-x-full");
-    if (backdrop) backdrop.classList.add("hidden");
-  }
+  function openMobileNav() {}
+  function closeMobileNav() {}
 
   function syncThemeUI() {
     const isDark = window.VAYU_STATE.state.theme === "dark";
@@ -116,19 +105,21 @@
     const t = getTelemetry();
 
     const cityNameEl = document.getElementById("header-city-name");
-    if (cityNameEl) cityNameEl.textContent = city.name;
+    if (cityNameEl) {
+      cityNameEl.textContent = city.isLiveLocation ? `${city.shortName} (Live)` : city.name;
+    }
 
     const livePing = document.getElementById("header-live-ping");
     const liveDot = document.getElementById("header-live-dot");
-    const isSevere = t.aqi > 150;
+    const isSevere = t.aqi != null && t.aqi > 150;
     if (livePing) {
       livePing.className = `animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-        isSevere ? "bg-error" : "bg-secondary"
+        t.aqi == null ? "bg-outline" : isSevere ? "bg-error" : "bg-secondary"
       }`;
     }
     if (liveDot) {
       liveDot.className = `relative inline-flex rounded-full h-2 w-2 ${
-        isSevere ? "bg-error" : "bg-secondary"
+        t.aqi == null ? "bg-outline" : isSevere ? "bg-error" : "bg-secondary"
       }`;
     }
 
@@ -142,13 +133,13 @@
       const checked = state.simulateSevereSmog;
       toggleBtn.setAttribute("aria-checked", checked ? "true" : "false");
       if (checked) {
-        togglePill.className = "flex items-center gap-space-sm bg-error-container/40 pl-3 sm:pl-space-md pr-space-xs py-space-xs rounded-full transition-colors";
-        if (toggleLabel) toggleLabel.className = "font-label-sm text-label-sm font-semibold text-on-error-container hidden sm:inline";
+        togglePill.className = "flex items-center gap-1.5 bg-error-container/40 pl-2.5 pr-1.5 py-1 rounded-full transition-colors";
+        if (toggleLabel) toggleLabel.className = "font-label-sm text-[11px] xl:text-label-sm font-semibold text-on-error-container hidden xl:inline";
         toggleBtn.className = "w-9 h-5 bg-error rounded-full relative flex items-center p-0.5 transition-colors focus:outline-none";
         toggleKnob.className = "w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm translate-x-4 transition-transform";
       } else {
-        togglePill.className = "flex items-center gap-space-sm bg-secondary-container/40 pl-3 sm:pl-space-md pr-space-xs py-space-xs rounded-full transition-colors";
-        if (toggleLabel) toggleLabel.className = "font-label-sm text-label-sm font-semibold text-on-secondary-container hidden sm:inline";
+        togglePill.className = "flex items-center gap-1.5 bg-secondary-container/40 pl-2.5 pr-1.5 py-1 rounded-full transition-colors";
+        if (toggleLabel) toggleLabel.className = "font-label-sm text-[11px] xl:text-label-sm font-semibold text-on-secondary-container hidden xl:inline";
         toggleBtn.className = "w-9 h-5 bg-surface-container-highest rounded-full relative flex items-center p-0.5 transition-colors focus:outline-none";
         toggleKnob.className = "w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm translate-x-0 transition-transform";
       }
@@ -157,7 +148,22 @@
     // City Dropdown list
     const cityOptionsList = document.getElementById("city-options-list");
     if (cityOptionsList) {
-      cityOptionsList.innerHTML = Object.values(window.VAYU_DATA.CITIES)
+      const liveBtnHtml = `
+        <button id="header-detect-location-btn" type="button" class="w-full flex items-center justify-between px-3 py-2 text-left bg-secondary-container/30 hover:bg-secondary-container/50 border-b border-surface-container transition-colors">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-[16px] text-secondary shrink-0">my_location</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label-md text-label-md font-bold text-on-surface">${state.liveLocation ? state.liveLocation.name : "Use My Live Location"}</span>
+              <span class="font-label-sm text-[11px] text-secondary truncate">${state.liveLocation ? "Detect / refresh GPS coordinates" : "Auto-detect GPS & local Open-Meteo AQI"}</span>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold bg-secondary text-on-secondary shrink-0">GPS</span>
+        </button>
+      `;
+
+      cityOptionsList.innerHTML =
+        liveBtnHtml +
+        Object.values(window.VAYU_DATA.CITIES)
         .map(function (c) {
           const ct = window.VAYU_STATE.getTelemetry(c.id);
           const active = c.id === state.cityId;
@@ -170,12 +176,26 @@
                 <span class="font-label-sm text-[11px] text-on-surface-variant truncate">${c.station}</span>
               </div>
               <span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums shrink-0 ${
-                ct.aqi > 200 ? "bg-error-container text-on-error-container" : ct.aqi > 100 ? "bg-tertiary-fixed text-on-tertiary-fixed" : "bg-secondary-container text-on-secondary-container"
-              }">AQI ${ct.aqi}</span>
+                ct.aqi == null ? "bg-surface-container-high text-on-surface-variant" : ct.aqi > 200 ? "bg-error-container text-on-error-container" : ct.aqi > 100 ? "bg-tertiary-fixed text-on-tertiary-fixed" : "bg-secondary-container text-on-secondary-container"
+              }">${ct.aqi != null ? "AQI " + ct.aqi : "Syncing"}</span>
             </button>
           `;
         })
         .join("");
+
+      const detectBtn = document.getElementById("header-detect-location-btn");
+      if (detectBtn) {
+        detectBtn.addEventListener("click", async function () {
+          document.getElementById("city-dropdown").classList.add("hidden");
+          showToast("Detecting live location...");
+          if (window.VAYU_LIVE && window.VAYU_LIVE.detectAndSyncUserLocation) {
+            const res = await window.VAYU_LIVE.detectAndSyncUserLocation({ promptGps: true, switchActive: true });
+            syncHeader();
+            renderActiveRoute();
+            showToast(res.ok ? `Location set to ${res.city.name}` : "Could not detect live location");
+          }
+        });
+      }
 
       cityOptionsList.querySelectorAll(".city-option-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
@@ -195,10 +215,10 @@
     if (notifList) {
       const items = [
         {
-          icon: t.aqi > 200 ? "warning" : "air",
-          iconColor: t.aqi > 200 ? "text-error" : "text-secondary",
+          icon: t.aqi != null && t.aqi > 200 ? "warning" : "air",
+          iconColor: t.aqi != null && t.aqi > 200 ? "text-error" : "text-secondary",
           title: t.alertTitle,
-          desc: `${city.name}: AQI ${t.aqi} (${t.category}).`,
+          desc: t.aqi != null ? `${city.name}: AQI ${t.aqi} (${t.category}).` : `${city.name}: Syncing live Open-Meteo AQI...`,
           href: "#dashboard"
         },
         {
@@ -211,8 +231,12 @@
         {
           icon: "groups",
           iconColor: "text-on-surface",
-          title: "Community Watch Active",
-          desc: "1,420+ local families participating in Delhi NCR mitigation pledges.",
+          title: state.joinedPledgeIds.length > 0
+            ? `${state.joinedPledgeIds.length} Community Pledge${state.joinedPledgeIds.length === 1 ? "" : "s"} Joined`
+            : "Community Campaigns Open",
+          desc: state.joinedPledgeIds.length > 0
+            ? `Active household participation in ${city.shortName} clean-air pledges.`
+            : `Explore local mitigation campaigns for ${city.shortName}.`,
           href: "#community"
         }
       ];
@@ -280,15 +304,31 @@
   }
 
   function updateActiveNav(route) {
-    document.querySelectorAll(".nav-link").forEach(function (link) {
+    document.querySelectorAll(".desktop-nav-link").forEach(function (link) {
       const path = link.getAttribute("data-path");
       if (path === route) {
-        link.classList.remove("text-on-surface-variant", "font-body-sm", "text-body-sm");
-        link.classList.add("bg-surface-container-high", "text-on-surface", "font-semibold");
+        link.classList.remove("text-on-surface-variant");
+        link.classList.add("bg-surface-container-lowest", "text-on-surface", "font-semibold", "shadow-xs");
         link.setAttribute("aria-current", "page");
       } else {
-        link.classList.remove("bg-surface-container-high", "text-on-surface", "font-semibold");
-        link.classList.add("text-on-surface-variant", "font-body-sm", "text-body-sm");
+        link.classList.remove("bg-surface-container-lowest", "text-on-surface", "font-semibold", "shadow-xs");
+        link.classList.add("text-on-surface-variant");
+        link.removeAttribute("aria-current");
+      }
+    });
+
+    document.querySelectorAll(".mobile-nav-link").forEach(function (link) {
+      const path = link.getAttribute("data-path");
+      const pill = link.querySelector(".mobile-nav-pill");
+      if (path === route) {
+        link.classList.remove("text-on-surface-variant");
+        link.classList.add("text-secondary", "font-bold");
+        if (pill) pill.classList.add("bg-secondary-container/60");
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.classList.remove("text-secondary", "font-bold");
+        link.classList.add("text-on-surface-variant");
+        if (pill) pill.classList.remove("bg-secondary-container/60");
         link.removeAttribute("aria-current");
       }
     });
@@ -441,9 +481,10 @@
   }
 
   function selectCity(cityId) {
-    if (!window.VAYU_DATA.CITIES[cityId]) return;
+    if (cityId !== "live" && !window.VAYU_DATA.CITIES[cityId]) return;
     const { state, saveState, getCity } = window.VAYU_STATE;
     state.cityId = cityId;
+    state.locationMode = cityId === "live" ? "auto" : "manual";
     state.selectedNeighborhood = "All";
     state.selectedHourIdx = null;
     saveState();
@@ -452,7 +493,7 @@
     showToast("Switched telemetry station to " + getCity().name);
 
     if (window.VAYU_LIVE && window.VAYU_LIVE.fetchCityHourlyLive) {
-      window.VAYU_LIVE.fetchCityHourlyLive(cityId).then(function (ok) {
+      window.VAYU_LIVE.fetchCityHourlyLive(cityId, true).then(function (ok) {
         if (ok) {
           syncHeader();
           renderActiveRoute();
@@ -492,10 +533,21 @@
     });
 
     if (window.VAYU_LIVE) {
-      const activeCity = window.VAYU_STATE.state.cityId;
+      const { state } = window.VAYU_STATE;
+      const shouldAutoDetect = state.locationMode !== "manual" || !state.liveLocation;
+      if (shouldAutoDetect && window.VAYU_LIVE.detectAndSyncUserLocation) {
+        window.VAYU_LIVE.detectAndSyncUserLocation({
+          promptGps: true,
+          forceIpFallback: true,
+          switchActive: state.locationMode !== "manual"
+        }).then(function () {
+          syncHeader();
+          renderActiveRoute();
+        });
+      }
       Promise.all([
         window.VAYU_LIVE.fetchAllCitiesLive(false),
-        window.VAYU_LIVE.fetchCityHourlyLive(activeCity, false)
+        window.VAYU_LIVE.fetchCityHourlyLive(state.cityId, false)
       ]).then(function () {
         syncHeader();
         renderActiveRoute();

@@ -65,14 +65,14 @@
     if (!ctx) return;
 
     // Background
-    ctx.fillStyle = "#f9f9f8";
+    ctx.fillStyle = "#ebece8";
     ctx.fillRect(0, 0, w, h);
 
     // Card surface
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#f3f3f0";
     roundRect(ctx, 48, 48, w - 96, h - 96, 28);
     ctx.fill();
-    ctx.strokeStyle = "#e2e2e2";
+    ctx.strokeStyle = "#cfd2cc";
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -83,11 +83,11 @@
     ctx.fill();
 
     ctx.fillStyle = "#1a1c1c";
-    ctx.font = "bold 24px Inter, sans-serif";
+    ctx.font = "bold 24px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText("VAYUWISE • SMOG BRIEF", 134, 122);
 
     ctx.fillStyle = "#47464b";
-    ctx.font = "600 20px Inter, sans-serif";
+    ctx.font = "600 20px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(city.name + " • Today", w - 96, 122);
     ctx.textAlign = "left";
@@ -98,16 +98,16 @@
     ctx.fill();
 
     ctx.fillStyle = t.aqi > 200 ? "#93000a" : "#005236";
-    ctx.font = "bold 20px Inter, sans-serif";
+    ctx.font = "bold 20px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText(t.alertTag.toUpperCase(), 120, 218);
 
-    ctx.font = "800 72px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText("AQI " + t.aqi, 120, 300);
+    ctx.font = "800 70px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
+    ctx.fillText("AQI " + (t.aqi != null ? t.aqi : "—"), 120, 300);
 
-    ctx.font = "bold 26px Inter, sans-serif";
+    ctx.font = "bold 25px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText(t.category.toUpperCase(), 400, 294);
 
-    ctx.font = "500 20px Inter, sans-serif";
+    ctx.font = "400 19px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText(t.categoryDesc.slice(0, 62), 120, 348);
 
     // Safe Window box
@@ -116,14 +116,14 @@
     ctx.fill();
 
     ctx.fillStyle = "#005236";
-    ctx.font = "bold 18px Inter, sans-serif";
+    ctx.font = "bold 18px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText("SAFEST OUTDOOR WINDOW", 120, 456);
-    ctx.font = "800 34px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = "800 32px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText(`${t.cleanWindowRange} (AQI ${t.cleanWindowAqi})`, 120, 506);
 
     // Priority Actions
     ctx.fillStyle = "#47464b";
-    ctx.font = "bold 20px Inter, sans-serif";
+    ctx.font = "bold 20px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText("PRIORITY ACTIONS TODAY", 88, 608);
 
     const actions = [
@@ -139,22 +139,22 @@
       ctx.fill();
 
       ctx.fillStyle = "#1a1c1c";
-      ctx.font = "bold 20px Inter, sans-serif";
+      ctx.font = "bold 20px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(String(idx + 1), 110, y - 1);
       ctx.textAlign = "left";
 
-      ctx.font = "500 22px Inter, sans-serif";
+      ctx.font = "400 21px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
       ctx.fillText(txt, 150, y);
     });
 
     // Footer
     ctx.fillStyle = "#47464b";
-    ctx.font = "500 20px Inter, sans-serif";
+    ctx.font = "400 19px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.fillText("Protecting Urban Respiratory Health", 88, h - 102);
 
     ctx.fillStyle = "#000000";
-    ctx.font = "bold 22px Inter, sans-serif";
+    ctx.font = "bold 22px 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Nunito', sans-serif";
     ctx.textAlign = "right";
     ctx.fillText("vayuwise.in", w - 88, h - 102);
     ctx.textAlign = "left";
@@ -203,8 +203,7 @@
       return activePledgeFilter === "All" || p.category === activePledgeFilter;
     });
 
-    const extraJoinedCount = state.joinedPledgeIds.length - 1; // 1 default joined
-    const totalActivePledges = 1420 + extraJoinedCount;
+    const userJoinedCount = (state.joinedPledgeIds || []).length;
 
     const selectedNeighborhoodLabel =
       state.selectedNeighborhood && state.selectedNeighborhood !== "All"
@@ -252,8 +251,8 @@
               </div>
 
               <div class="flex items-center gap-space-xs bg-secondary-container/40 text-on-secondary-container px-space-md py-2 rounded-full shadow-sm">
-                <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
-                <span class="font-label-md text-label-md font-semibold tabular-nums">${totalActivePledges.toLocaleString()} Active Pledges Today</span>
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                <span class="font-label-md text-label-md font-semibold tabular-nums">${userJoinedCount} Joined Pledge${userJoinedCount === 1 ? "" : "s"}</span>
               </div>
             </div>
           </header>
@@ -470,7 +469,6 @@
               ${pledges
                 .map(function (p) {
                   const joined = isPledgeJoined(p.id);
-                  const count = p.joinedCount + (joined && !p.defaultJoined ? 1 : !joined && p.defaultJoined ? -1 : 0);
                   return `
                     <div class="bg-surface-container-lowest p-space-md md:p-space-lg rounded-xl shadow-sm hover:shadow-md transition-shadow flex flex-col gap-space-md">
                       <div class="flex items-start justify-between gap-space-md">
@@ -479,8 +477,8 @@
                             <h4 class="font-headline-sm text-headline-sm font-bold text-on-surface">${p.title}</h4>
                             <span class="font-label-sm text-label-sm ${p.badgeClass} px-2.5 py-0.5 rounded-full font-medium">${p.badge}</span>
                           </div>
-                          <p class="font-label-sm text-label-sm text-on-surface-variant tabular-nums">
-                            ${count} ${p.unit} • ${p.location}
+                          <p class="font-label-sm text-label-sm text-on-surface-variant">
+                            ${p.location} • ${joined ? "Joined by your household" : "Not joined yet"}
                           </p>
                         </div>
                         <button
@@ -528,15 +526,15 @@
                   <span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Today • 8:00 AM</span>
                 </div>
 
-                <div class="${t.aqi > 200 ? "bg-error-container/60" : "bg-secondary-container/40"} p-space-md rounded-lg flex flex-col gap-1">
-                  <span class="font-label-sm text-label-sm font-bold ${t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"} uppercase tracking-wide">
+                <div class="${t.aqi != null && t.aqi > 200 ? "bg-error-container/60" : "bg-secondary-container/40"} p-space-md rounded-lg flex flex-col gap-1">
+                  <span class="font-label-sm text-label-sm font-bold ${t.aqi != null && t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"} uppercase tracking-wide">
                     ${t.alertTag}
                   </span>
                   <div class="flex items-baseline gap-2">
-                    <span class="font-headline-lg text-headline-lg font-black ${t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"} tabular-nums">AQI ${t.aqi}</span>
-                    <span class="font-label-md text-label-md font-bold ${t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"} uppercase">${t.category}</span>
+                    <span class="font-headline-lg text-headline-lg font-black ${t.aqi != null && t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"} tabular-nums">AQI ${t.aqi != null ? t.aqi : "—"}</span>
+                    <span class="font-label-md text-label-md font-bold ${t.aqi != null && t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"} uppercase">${t.category}</span>
                   </div>
-                  <p class="font-label-sm text-label-sm ${t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"}">
+                  <p class="font-label-sm text-label-sm ${t.aqi != null && t.aqi > 200 ? "text-on-error-container" : "text-on-secondary-container"}">
                     ${t.categoryDesc} (${city.name})
                   </p>
                 </div>
@@ -681,7 +679,7 @@
     const shareBtn = document.getElementById("share-btn");
     if (shareBtn) {
       shareBtn.addEventListener("click", function () {
-        const text = `VayuWise Smog Brief (${city.name}): Live AQI ${t.aqi} (${t.category}). Safest Outdoor Window: ${t.cleanWindowRange} (${t.cleanWindowAqi}). View daily clean-air plan: https://vayuwise.in`;
+        const text = `VayuWise Smog Brief (${city.name}): Live AQI ${t.aqi != null ? t.aqi : "—"} (${t.category}). Safest Outdoor Window: ${t.cleanWindowRange} (${t.cleanWindowAqi}). View daily clean-air plan: https://vayuwise.in`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).catch(function () {});
         }
