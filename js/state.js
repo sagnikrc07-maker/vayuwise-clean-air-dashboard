@@ -157,6 +157,7 @@
     doneActionIds: Array.isArray(saved.doneActionIds) ? saved.doneActionIds : getDefaultDoneIds(),
     joinedPledgeIds: Array.isArray(saved.joinedPledgeIds) ? saved.joinedPledgeIds : getDefaultJoinedPledges(),
     customActions: Array.isArray(saved.customActions) ? saved.customActions : [],
+    customPlans: Array.isArray(saved.customPlans) ? saved.customPlans : [],
     impactRange: saved.impactRange || "week",
     actionTab: saved.actionTab || "all",
     actionCostFilter: saved.actionCostFilter || "All",
@@ -279,6 +280,7 @@
         doneActionIds: state.doneActionIds,
         joinedPledgeIds: state.joinedPledgeIds,
         customActions: state.customActions,
+        customPlans: state.customPlans,
         impactRange: state.impactRange,
         actionTab: state.actionTab,
         actionCostFilter: state.actionCostFilter,
@@ -368,6 +370,7 @@
     state.doneActionIds = [];
     state.joinedPledgeIds = [];
     state.customActions = [];
+    state.customPlans = [];
     state.chatHistory = [];
     saveState(true);
   }
@@ -427,6 +430,10 @@
     }
     if (Array.isArray(remote.customActions)) {
       state.customActions = remote.customActions;
+      changed = true;
+    }
+    if (Array.isArray(remote.customPlans)) {
+      state.customPlans = remote.customPlans;
       changed = true;
     }
     if (typeof remote.simFamilies === "number") {
@@ -583,6 +590,33 @@
     saveState();
   }
 
+  function upsertCustomPlan(plan) {
+    if (!plan || !plan.activity) return null;
+    const id = plan.id || ("plan-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
+    const fullPlan = Object.assign({ updatedAtMs: Date.now() }, plan, { id, updatedAtMs: Date.now() });
+    const list = Array.isArray(state.customPlans) ? state.customPlans.slice() : [];
+    const idx = list.findIndex(function (p) { return p.id === id; });
+    if (idx >= 0) {
+      list[idx] = fullPlan;
+    } else {
+      list.unshift(fullPlan);
+    }
+    state.customPlans = list;
+    saveState();
+    return fullPlan;
+  }
+
+  function removeCustomPlan(planId) {
+    state.customPlans = (state.customPlans || []).filter(function (p) {
+      return p.id !== planId;
+    });
+    saveState();
+  }
+
+  function getCustomPlans() {
+    return Array.isArray(state.customPlans) ? state.customPlans : [];
+  }
+
   function getTelemetry(cityIdOverride) {
     const city = getCity(cityIdOverride);
     if (state.simulateSevereSmog) {
@@ -732,6 +766,7 @@
     state.doneActionIds = [];
     state.joinedPledgeIds = [];
     state.customActions = [];
+    state.customPlans = [];
     state.impactRange = "week";
     state.actionTab = "all";
     state.actionCostFilter = "All";
@@ -762,6 +797,9 @@
     getHeaderLocationLabel,
     addCustomAction,
     removeCustomAction,
+    upsertCustomPlan,
+    removeCustomPlan,
+    getCustomPlans,
     getTelemetry,
     getTraffic,
     toggleActionDone,

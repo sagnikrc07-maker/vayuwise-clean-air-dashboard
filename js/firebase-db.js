@@ -297,6 +297,7 @@
           doneActionIds: s.doneActionIds,
           joinedPledgeIds: s.joinedPledgeIds,
           customActions: s.customActions,
+          customPlans: s.customPlans || [],
           impactRange: s.impactRange,
           simFamilies: s.simFamilies,
           simHabits: s.simHabits,

@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="assets/vayuwise-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
     rel="stylesheet" />
@@ -92,21 +92,21 @@
               "space-sm": "0.5rem"
             },
             fontFamily: {
-              "sans": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "body-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "display-hero": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "headline-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "metric-large-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "display-hero-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "metric-sub": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "body-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "label-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "label-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "headline-lg": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "body-lg": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "metric-large": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "headline-lg-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-              "headline-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"]
+              "sans": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "system-ui", "sans-serif"],
+              "body-md": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "display-hero": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "headline-sm": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "metric-large-mobile": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "display-hero-mobile": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "metric-sub": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "body-sm": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "label-sm": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "label-md": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "headline-lg": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "body-lg": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "metric-large": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "headline-lg-mobile": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"],
+              "headline-md": ["'Plus Jakarta Sans'", "Nunito", "ui-sans-serif", "sans-serif"]
             },
             fontSize: {
               "display-hero": ["4.25rem", { lineHeight: "4.5rem", letterSpacing: "-0.025em", fontWeight: "800" }],
@@ -255,7 +255,7 @@
         margin: 0;
         padding: 0;
         background-color: rgb(var(--vayu-surface));
-        font-family: "Arial Rounded MT", "Arial Rounded MT Bold", "Nunito", ui-rounded, sans-serif;
+        font-family: "Plus Jakarta Sans", "Nunito", ui-sans-serif, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
 
@@ -308,17 +308,184 @@
     @keyframes fadeSlideUp {
       from {
         opacity: 0;
-        transform: translateY(6px);
+        filter: blur(5px);
+        transform: translate3d(0, 14px, 0);
       }
 
       to {
         opacity: 1;
-        transform: translateY(0);
+        filter: blur(0);
+        transform: translate3d(0, 0, 0);
       }
     }
 
     .page-enter {
-      animation: fadeSlideUp 0.18s ease-out;
+      animation: fadeSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Editorial staggered children reveal */
+    .vayu-stagger > * {
+      animation: fadeSlideUp 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .vayu-stagger > *:nth-child(1) { animation-delay: 20ms; }
+    .vayu-stagger > *:nth-child(2) { animation-delay: 75ms; }
+    .vayu-stagger > *:nth-child(3) { animation-delay: 130ms; }
+    .vayu-stagger > *:nth-child(4) { animation-delay: 185ms; }
+    .vayu-stagger > *:nth-child(5) { animation-delay: 240ms; }
+    .vayu-stagger > *:nth-child(6) { animation-delay: 295ms; }
+
+    /* Drifting overcast sky mist backdrop */
+    .vayu-sky-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    @keyframes vayuCloudDriftA {
+      0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1); }
+      50% { transform: translate3d(5%, 3%, 0) scale(1.06); }
+    }
+
+    @keyframes vayuCloudDriftB {
+      0%, 100% { transform: translate3d(4%, 3%, 0) scale(1.03); }
+      50% { transform: translate3d(-5%, -2%, 0) scale(0.97); }
+    }
+
+    .vayu-sky-cloud-a {
+      animation: vayuCloudDriftA 38s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    .vayu-sky-cloud-b {
+      animation: vayuCloudDriftB 48s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    /* Hollow editorial watermark typography & diagonal silk sheen */
+    .vayu-editorial-ghost {
+      color: transparent;
+      -webkit-text-stroke: 1.35px rgb(var(--vayu-on-surface) / 0.085);
+      user-select: none;
+      pointer-events: none;
+      letter-spacing: -0.04em;
+    }
+
+    html.dark .vayu-editorial-ghost {
+      -webkit-text-stroke: 1.35px rgb(var(--vayu-on-surface) / 0.075);
+    }
+
+    .vayu-title-outline {
+      color: transparent;
+      -webkit-text-stroke: 1.8px rgb(var(--vayu-on-surface) / 0.85);
+    }
+
+    @keyframes vayuSilkSweep {
+      0%, 100% { transform: translate3d(-35%, -10%, 0) rotate(14deg); opacity: 0.25; }
+      50% { transform: translate3d(25%, 10%, 0) rotate(14deg); opacity: 0.52; }
+    }
+
+    .vayu-silk-sheen {
+      position: absolute;
+      inset: -40% -20%;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.24) 48%, transparent 64%);
+      animation: vayuSilkSweep 14s ease-in-out infinite;
+    }
+
+    html.dark .vayu-silk-sheen {
+      background: linear-gradient(105deg, transparent 34%, rgba(255, 255, 255, 0.055) 49%, transparent 64%);
+    }
+
+    /* Editorial curtain sweep hover card (dark obsidian fill sweep + kinetic arrow glide) */
+    .vayu-sweep-card {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.34s ease, box-shadow 0.34s ease;
+    }
+
+    .vayu-sweep-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: #1B1E1D;
+      transform: scaleY(0);
+      transform-origin: bottom;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.dark .vayu-sweep-card::before {
+      background: linear-gradient(135deg, #162B23 0%, #1C2022 100%);
+    }
+
+    .vayu-sweep-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(68, 196, 141, 0.16), transparent 70%);
+      transition: opacity 0.28s ease;
+    }
+
+    .vayu-sweep-card:hover {
+      transform: translate3d(0, -2px, 0);
+      border-color: rgba(68, 196, 141, 0.5);
+      box-shadow: 0 14px 28px -12px rgba(15, 23, 20, 0.22);
+    }
+
+    .vayu-sweep-card:hover::before {
+      transform: scaleY(1);
+    }
+
+    .vayu-sweep-card:hover::after {
+      opacity: 1;
+    }
+
+    .vayu-sweep-card:hover .vayu-invert-title {
+      color: #F7F8F6 !important;
+    }
+
+    .vayu-sweep-card:hover .vayu-invert-sub {
+      color: rgba(247, 248, 246, 0.72) !important;
+    }
+
+    .vayu-sweep-card:hover .vayu-invert-icon-wrap {
+      background-color: rgba(68, 196, 141, 0.18) !important;
+      color: #6EE7B7 !important;
+    }
+
+    .vayu-sweep-card .vayu-arrow-cue {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), color 0.32s ease;
+    }
+
+    .vayu-sweep-card:hover .vayu-arrow-cue {
+      color: #6EE7B7 !important;
+      transform: translate3d(2px, -2px, 0);
+    }
+
+    .vayu-spotlight {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .vayu-spotlight::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(68, 196, 141, 0.10), transparent 72%);
+      transition: opacity 0.3s ease;
+    }
+
+    .vayu-spotlight:hover::after {
+      opacity: 1;
     }
 
     @keyframes vayuDialogBackdropIn {
@@ -334,28 +501,42 @@
     @keyframes vayuDialogPanelIn {
       from {
         opacity: 0;
-        transform: scale(0.97) translateY(8px);
+        filter: blur(4px);
+        transform: scale(0.96) translate3d(0, 14px, 0);
       }
 
       to {
         opacity: 1;
-        transform: scale(1) translateY(0);
+        filter: blur(0);
+        transform: scale(1) translate3d(0, 0, 0);
       }
     }
 
     .vayu-dialog-backdrop-anim {
-      animation: vayuDialogBackdropIn 200ms ease-out;
+      animation: vayuDialogBackdropIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .vayu-dialog-panel-anim {
-      animation: vayuDialogPanelIn 200ms ease-out;
+      animation: vayuDialogPanelIn 320ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (prefers-reduced-motion: reduce) {
 
+      .page-enter,
+      .vayu-stagger > *,
+      .vayu-sky-cloud-a,
+      .vayu-sky-cloud-b,
+      .vayu-silk-sheen,
       .vayu-dialog-backdrop-anim,
       .vayu-dialog-panel-anim {
         animation: none !important;
+        filter: none !important;
+      }
+
+      .vayu-sweep-card,
+      .vayu-sweep-card::before,
+      .vayu-sweep-card .vayu-arrow-cue {
+        transition: none !important;
       }
     }
 
@@ -761,7 +942,13 @@
 <body class="bg-surface font-body-md text-on-surface antialiased min-h-screen vayu-booting">
 
   <!-- ==================== DASHBOARD SHELL ==================== -->
-  <div id="dashboard-shell" class="min-h-screen bg-surface text-on-surface">
+  <div id="dashboard-shell" class="relative min-h-screen bg-surface text-on-surface overflow-x-hidden">
+    <!-- Ambient Drifting Cloud & Mist Atmosphere Backdrop -->
+    <div class="vayu-sky-canvas" aria-hidden="true">
+      <div class="vayu-sky-cloud-a absolute -top-32 -left-24 w-[62vw] h-[54vh] rounded-full blur-[90px] bg-black/[0.045] dark:bg-emerald-500/[0.06]"></div>
+      <div class="vayu-sky-cloud-b absolute top-[18%] -right-28 w-[58vw] h-[60vh] rounded-full blur-[110px] bg-emerald-700/[0.04] dark:bg-sky-400/[0.04]"></div>
+      <div class="vayu-sky-cloud-a absolute -bottom-24 left-[18%] w-[64vw] h-[46vh] rounded-full blur-[100px] bg-black/[0.035] dark:bg-white/[0.03]"></div>
+    </div>
     <!-- Minimal Top Navigation Bar: Logo + Location Pill + Single Menu/Profile Trigger -->
     <header
       class="fixed top-0 left-0 right-0 h-16 bg-surface/85 backdrop-blur-xl border-b border-outline-variant/25 z-40 px-space-sm sm:px-space-lg">
@@ -771,8 +958,8 @@
           <a href="#dashboard"
             class="flex items-center gap-2 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-lg">
             <div
-              class="w-8 h-8 rounded-lg bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-              <img alt="VayuWise Emblem Logo" class="h-7 w-7 object-contain" src="assets/vayuwise-icon.png" />
+              class="w-8 h-8 rounded-lg bg-[#faf9f4] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+              <img alt="VayuWise Emblem Logo" class="h-full w-full object-cover" src="assets/vayuwise-icon.png" />
             </div>
             <span
               class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface hidden sm:inline">VayuWise</span>
@@ -815,7 +1002,7 @@
     </header>
 
     <!-- Main Route View Container -->
-    <main class="relative pt-16 pb-10 bg-surface min-h-screen w-full">
+    <main class="relative z-10 pt-16 pb-10 min-h-screen w-full">
       <div id="page-dashboard" class="route-view hidden"></div>
       <div id="page-action-plan" class="route-view hidden"></div>
       <div id="page-impact-tracker" class="route-view hidden"></div>
@@ -827,14 +1014,18 @@
   </div>
 
   <!-- ==================== STANDALONE ONBOARDING SHELL (Route: #auth & #onboarding) ==================== -->
-  <div id="onboarding-shell" class="hidden min-h-screen flex flex-col bg-surface">
+  <div id="onboarding-shell" class="relative hidden min-h-screen flex flex-col bg-surface overflow-x-hidden">
+    <div class="vayu-sky-canvas" aria-hidden="true">
+      <div class="vayu-sky-cloud-a absolute -top-28 -left-24 w-[60vw] h-[52vh] rounded-full blur-[90px] bg-black/[0.05] dark:bg-emerald-500/[0.06]"></div>
+      <div class="vayu-sky-cloud-b absolute bottom-0 -right-24 w-[55vw] h-[52vh] rounded-full blur-[100px] bg-emerald-800/[0.04] dark:bg-white/[0.03]"></div>
+    </div>
     <header id="onboarding-header"
       class="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       <div class="h-16 max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg flex items-center justify-between">
         <a href="#dashboard" class="flex items-center gap-space-sm">
           <div
-            class="w-8 h-8 rounded-lg bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden">
-            <img alt="VayuWise Emblem Logo" class="h-7 w-7 object-contain" src="assets/vayuwise-icon.png" />
+            class="w-8 h-8 rounded-lg bg-[#faf9f4] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden">
+            <img alt="VayuWise Emblem Logo" class="h-full w-full object-cover" src="assets/vayuwise-icon.png" />
           </div>
           <span class="font-headline-sm text-headline-sm tracking-tight text-on-surface font-bold">VayuWise</span>
         </a>
@@ -854,7 +1045,7 @@
         </div>
       </div>
     </header>
-    <main id="onboarding-main" class="w-full flex-1 pt-16 bg-surface flex flex-col items-center justify-center">
+    <main id="onboarding-main" class="relative z-10 w-full flex-1 pt-16 flex flex-col items-center justify-center">
       <div id="page-auth" class="route-view hidden w-full"></div>
       <div id="page-onboarding"
         class="route-view hidden w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
@@ -887,6 +1078,7 @@
   <script defer src="js/state.js"></script>
   <script defer src="js/ai-engine.js"></script>
   <script defer src="js/ui-components.js"></script>
+  <script defer src="js/custom-plan-advisor.js"></script>
   <script defer src="js/pages/auth.js"></script>
   <script defer src="js/pages/dashboard.js"></script>
   <script defer src="js/pages/actionPlan.js"></script>

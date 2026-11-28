@@ -75,7 +75,7 @@
           <button
             id="auth-google-btn"
             type="button"
-            class="w-full flex items-center justify-center gap-3 px-5 py-3 rounded-full bg-white text-[#181818] border border-outline-variant/75 font-label-md text-label-md font-semibold shadow-sm hover:bg-[#f6f6f3] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+            class="group w-full flex items-center justify-center gap-3 px-5 py-3 rounded-full bg-white text-[#181818] border border-outline-variant/75 font-label-md text-label-md font-semibold shadow-sm hover:bg-[#f6f6f3] hover:-translate-y-0.5 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             ${googleLogoSvg}
             <span>Sign in with Google</span>
@@ -84,9 +84,10 @@
           <button
             id="auth-guest-btn"
             type="button"
-            class="w-full flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-transparent border border-outline-variant/65 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/75 font-label-md text-label-md font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+            class="vayu-sweep-card w-full flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-transparent border border-outline-variant/65 text-on-surface-variant font-label-md text-label-md font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
-            <span>Continue as Guest</span>
+            <span class="vayu-invert-title">Continue as Guest</span>
+            <span class="vayu-arrow-cue material-symbols-outlined text-[16px]" aria-hidden="true">arrow_outward</span>
           </button>
 
           <div id="auth-error-box" class="hidden rounded-xl bg-error-container/50 text-on-error-container px-3.5 py-2.5 font-body-sm text-[12px] leading-relaxed text-left"></div>
@@ -94,7 +95,7 @@
       `;
 
     container.innerHTML = `
-      <div class="relative min-h-[100dvh] w-full flex items-center justify-center px-4 pt-14 pb-5 sm:py-6 overflow-hidden bg-surface">
+      <div class="relative min-h-[100dvh] w-full flex items-center justify-center px-4 pt-14 pb-5 sm:py-6 overflow-hidden">
         <!-- Subtle Blurred Atmospheric Dashboard Preview Backdrop -->
         <div class="pointer-events-none select-none fixed inset-0 flex items-center justify-center overflow-hidden opacity-45 dark:opacity-35" aria-hidden="true">
           <div class="w-full max-w-4xl px-6 scale-105 blur-[18px] flex flex-col gap-4">
@@ -138,16 +139,21 @@
         <!-- Elevated Centered Welcome Card -->
         <section
           id="auth-welcome-card"
-          class="relative z-10 w-full max-w-[420px] rounded-3xl bg-surface-container-lowest/95 backdrop-blur-xl border border-outline-variant/45 shadow-[0_20px_56px_rgba(0,0,0,0.08)] p-6 sm:p-8 flex flex-col gap-5 text-center page-enter"
+          class="relative z-10 overflow-hidden w-full max-w-[430px] rounded-[28px] bg-surface-container-lowest/92 backdrop-blur-xl border border-outline-variant/45 shadow-[0_24px_60px_rgba(0,0,0,0.09)] p-6 sm:p-8 flex flex-col gap-5 text-center page-enter"
         >
-          <!-- Brand Header -->
-          <div class="flex flex-col items-center gap-2.5">
-            <div class="flex items-center justify-center gap-2.5">
-              <div class="w-11 h-11 rounded-2xl bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shadow-xs overflow-hidden shrink-0">
-                <img alt="VayuWise Emblem" src="assets/vayuwise-icon.png" class="w-9 h-9 object-contain" />
+          <div class="vayu-silk-sheen" aria-hidden="true"></div>
+          <!-- Editorial Status Eyebrow + Brand Header -->
+          <div class="relative z-10 flex flex-col items-center gap-2.5">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low/90 border border-outline-variant/45 font-label-sm text-[11px] font-semibold tracking-wider uppercase text-on-surface-variant">
+              <span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" aria-hidden="true"></span>
+              <span>Atmospheric Intelligence</span>
+            </div>
+            <div class="flex items-center justify-center gap-2.5 pt-1">
+              <div class="w-11 h-11 rounded-2xl bg-[#faf9f4] border border-outline-variant/50 flex items-center justify-center shadow-xs overflow-hidden shrink-0">
+                <img alt="VayuWise Emblem" src="assets/vayuwise-icon.png" class="w-full h-full object-cover" />
               </div>
-              <h1 class="font-headline-lg text-[1.85rem] leading-none font-extrabold tracking-tight text-on-surface">
-                VayuWise
+              <h1 class="font-headline-lg text-[2rem] leading-none font-extrabold tracking-tight text-on-surface">
+                Vayu<span class="vayu-title-outline">Wise</span>
               </h1>
             </div>
             <p class="font-body-sm text-[13.5px] sm:text-body-sm text-on-surface-variant leading-relaxed max-w-[340px]">

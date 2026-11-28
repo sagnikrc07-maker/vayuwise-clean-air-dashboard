@@ -263,12 +263,12 @@
     const actionInner = o.actionLabel
       ? `<span class="inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary group-hover:underline mt-auto pt-2">
            <span>${o.actionLabel}</span>
-           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+           <span class="vayu-arrow-cue material-symbols-outlined text-[15px]" aria-hidden="true">arrow_outward</span>
          </span>`
       : "";
 
     const baseCls =
-      "group bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-sm text-left transition-all hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary " +
+      "vayu-sweep-card group bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-xl p-space-lg flex flex-col gap-space-sm text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary " +
       (o.extraClass || "");
 
     const inner = `
@@ -277,8 +277,8 @@
         ${badgeHtml}
       </div>
       ${o.metricHtml ? `<div class="pt-0.5">${o.metricHtml}</div>` : ""}
-      <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface leading-snug">${o.title || ""}</h2>
-      ${o.summary ? `<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed line-clamp-2">${o.summary}</p>` : ""}
+      <h2 class="vayu-invert-title font-headline-sm text-headline-sm font-bold text-on-surface leading-snug transition-colors">${o.title || ""}</h2>
+      ${o.summary ? `<p class="vayu-invert-sub font-body-sm text-body-sm text-on-surface-variant leading-relaxed line-clamp-2 transition-colors">${o.summary}</p>` : ""}
       ${actionInner}
     `;
 
@@ -307,14 +307,18 @@
       })
       .join('<span class="text-outline-variant mx-1.5" aria-hidden="true">/</span>');
 
+    const baseWatermark = (crumbs.length && crumbs[crumbs.length - 1].label) || String(o.title || "VAYUWISE").split("·")[0].trim();
+    const rawWatermark = String(baseWatermark).toUpperCase();
+
     return `
-      <header class="flex flex-col gap-space-sm pb-space-md border-b border-surface-container-high">
-        <div class="flex flex-wrap items-center justify-between gap-space-sm">
+      <header class="relative overflow-hidden flex flex-col gap-space-sm pb-space-md border-b border-surface-container-high">
+        <span class="vayu-editorial-ghost hidden sm:block absolute top-1 right-0 font-display-hero text-[3.2rem] md:text-[4.25rem] font-extrabold leading-none whitespace-nowrap" aria-hidden="true">${escapeHtml(rawWatermark)}</span>
+        <div class="relative z-10 flex flex-wrap items-center justify-between gap-space-sm">
           <div class="flex items-center gap-space-sm flex-wrap">
             <button
               type="button"
               data-sub-back="${o.parentHash || "#dashboard"}"
-              class="vayu-sub-back-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 font-label-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-low transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+              class="vayu-sub-back-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest/90 backdrop-blur-md border border-outline-variant/60 font-label-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-low hover:-translate-x-0.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
               <span>Back</span>
@@ -325,8 +329,11 @@
           </div>
           ${o.rightHtml || ""}
         </div>
-        <div class="flex flex-col gap-1 pt-1">
-          <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">${o.title || ""}</h1>
+        <div class="relative z-10 flex flex-col gap-1 pt-1">
+          <div class="flex items-baseline gap-2">
+            <span class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-extrabold text-secondary select-none" aria-hidden="true">/</span>
+            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">${o.title || ""}</h1>
+          </div>
           ${o.subtitle ? `<p class="font-body-md text-body-md text-on-surface-variant">${o.subtitle}</p>` : ""}
         </div>
       </header>

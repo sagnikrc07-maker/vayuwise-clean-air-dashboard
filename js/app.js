@@ -679,9 +679,19 @@
         saveState();
         syncHeader();
         renderActiveRoute();
+        syncCustomPlansForTelemetry();
         showToast("Returned to live web telemetry");
       });
     }
+
+    // Lightweight cursor spotlight coordinate tracker for editorial sweep/spotlight surfaces
+    document.addEventListener("pointermove", function (e) {
+      const target = e.target && e.target.closest ? e.target.closest(".vayu-sweep-card, .vayu-spotlight") : null;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty("--mx", Math.round(e.clientX - rect.left) + "px");
+      target.style.setProperty("--my", Math.round(e.clientY - rect.top) + "px");
+    }, { passive: true });
   }
 
   function revealAppCleanly() {
@@ -690,6 +700,16 @@
         document.body.classList.remove("vayu-booting");
       });
     });
+  }
+
+  function syncCustomPlansForTelemetry() {
+    if (window.VAYU_CUSTOM_PLAN && window.VAYU_CUSTOM_PLAN.reevaluateAllPlans) {
+      window.VAYU_CUSTOM_PLAN.reevaluateAllPlans(function () {
+        if (currentRoute === "dashboard" && window.VAYU_PAGES && window.VAYU_PAGES.dashboard) {
+          window.VAYU_PAGES.dashboard.render(currentSubRoute);
+        }
+      });
+    }
   }
 
   function selectCity(cityId) {
@@ -701,6 +721,7 @@
     window.VAYU_STATE.saveState();
     syncHeader();
     renderActiveRoute();
+    syncCustomPlansForTelemetry();
     showToast("Switched station to " + getCity().name);
 
     if (window.VAYU_LIVE && window.VAYU_LIVE.fetchCityHourlyLive) {
@@ -708,6 +729,7 @@
         if (ok) {
           syncHeader();
           renderActiveRoute();
+          syncCustomPlansForTelemetry();
         }
       });
     }
@@ -722,6 +744,7 @@
     ]).then(function () {
       syncHeader();
       renderActiveRoute();
+      syncCustomPlansForTelemetry();
       if (showNotification) {
         const st = window.VAYU_LIVE.getStatus();
         showToast(st.isLive ? "Live AQI, pollution & traffic telemetry refreshed" : "Using cached atmospheric baseline");
@@ -757,6 +780,7 @@
           } else {
             renderActiveRoute();
           }
+          syncCustomPlansForTelemetry();
         });
       } else {
         // Returning launch: load telemetry for cached location immediately + quietly refresh GPS if permission granted
@@ -766,11 +790,13 @@
         ]).then(function () {
           syncHeader();
           renderActiveRoute();
+          syncCustomPlansForTelemetry();
         });
         if (state.locationMode === "live" && window.VAYU_LIVE.maybeRefreshLiveInBackground) {
           window.VAYU_LIVE.maybeRefreshLiveInBackground(function () {
             syncHeader();
             renderActiveRoute();
+            syncCustomPlansForTelemetry();
           });
         }
       }

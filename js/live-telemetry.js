@@ -695,6 +695,212 @@
     return nomMeta || bdcMeta;
   }
 
+  function classifyPlaceProfile(text, osmCategory, osmType, gTypes) {
+    const raw = (text || "").toLowerCase();
+    const gList = Array.isArray(gTypes) ? gTypes.join(" ").toLowerCase() : "";
+    const osm = ((osmCategory || "") + " " + (osmType || "")).toLowerCase();
+    const isArterial =
+      /\b(bypass|highway|nh[-\s]?\d+|expressway|ring road|flyover|main road|main rd|marg|sarani|arterial|junction|crossing|motorway|trunk)\b/i.test(raw) ||
+      /\b(trunk|primary|motorway|motorway_link|primary_link)\b/i.test(osm) ||
+      gList.indexOf("route") >= 0;
+    const isGreen =
+      /\b(park|garden|lake|maidan|forest|eco|trail|promenade|grove|botanical|riverfront|sanctuary|lawn|playground|sector|block|lane)\b/i.test(raw) ||
+      /\b(park|garden|nature_reserve|footway|pedestrian|path|cycleway)\b/i.test(osm) ||
+      gList.indexOf("park") >= 0 ||
+      gList.indexOf("natural_feature") >= 0;
+    if (isGreen && !/\b(bypass|highway|expressway)\b/i.test(raw)) return "park";
+    if (isArterial) return "arterial";
+    return "local";
+  }
+
+  async function forwardGeocodePlace(queryText, cityContext) {
+    const q = (queryText || "").trim();
+    if (!q) return null;
+
+    const city = cityContext || (window.VAYU_STATE && window.VAYU_STATE.getCity ? window.VAYU_STATE.getCity() : null) || { name: "New Delhi", shortName: "Delhi", lat: 28.6139, lon: 77.2090 };
+    const refLat = typeof city.lat === "number" ? city.lat : 28.6139;
+    const refLon = typeof city.lon === "number" ? city.lon : 77.2090;
+
+    // Support direct coordinate strings cleanly
+    const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (coordMatch) {
+      const latNum = parseFloat(coordMatch[1]);
+      const lonNum = parseFloat(coordMatch[2]);
+      if (!isNaN(latNum) && !isNaN(lonNum) && Math.abs(latNum) <= 90 && Math.abs(lonNum) <= 180) {
+        return {
+          lat: latNum,
+          lon: lonNum,
+          displayName: q,
+          shortName: q,
+          roadProfile: "local",
+          source: "coordinates"
+        };
+      }
+    }
+
+    const cityHint = city.shortName || (city.name || "").split(",")[0] || "";
+    const biasedQuery = cityHint && q.toLowerCase().indexOf(cityHint.toLowerCase()) < 0
+      ? `${q}, ${cityHint}`
+      : q;
+
+    // 1. Google Maps Geocoding API (when configured)
+    const gmapsKey = getGoogleMapsKey();
+    if (gmapsKey) {
+      try {
+        const bounds = `${(refLat - 0.35).toFixed(4)},${(refLon - 0.35).toFixed(4)}|${(refLat + 0.35).toFixed(4)},${(refLon + 0.35).toFixed(4)}`;
+        const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(biasedQuery)}&bounds=${encodeURIComponent(bounds)}&key=${encodeURIComponent(gmapsKey)}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.status === "OK" && Array.isArray(data.results) && data.results.length > 0) {
+            const top = data.results[0];
+            const loc = top.geometry && top.geometry.location;
+            if (loc && typeof loc.lat === "number" && distanceKm(refLat, refLon, loc.lat, loc.lng) <= 120) {
+              return {
+                lat: loc.lat,
+                lon: loc.lng,
+                displayName: top.formatted_address || q,
+                shortName: q,
+                roadProfile: classifyPlaceProfile(q, "", "", top.types),
+                source: "google-maps"
+              };
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 2. OpenStreetMap Nominatim Geocoding (keyless default & fallback)
+    async function tryNominatim(searchStr, useViewbox) {
+      try {
+        const vb = useViewbox
+          ? `&viewbox=${(refLon - 0.45).toFixed(4)},${(refLat + 0.45).toFixed(4)},${(refLon + 0.45).toFixed(4)},${(refLat - 0.45).toFixed(4)}`
+          : "";
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(searchStr)}${vb}&limit=5&addressdetails=1`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const list = await res.json();
+        if (!Array.isArray(list) || list.length === 0) return null;
+
+        // Pick closest match within ~90km of active city
+        let best = null;
+        let bestDist = Infinity;
+        list.forEach(function (item) {
+          const la = parseFloat(item.lat);
+          const lo = parseFloat(item.lon);
+          if (isNaN(la) || isNaN(lo)) return;
+          const dist = distanceKm(refLat, refLon, la, lo);
+          if (dist <= 90 && dist < bestDist) {
+            bestDist = dist;
+            best = { item, lat: la, lon: lo, dist };
+          }
+        });
+        if (!best && list[0]) {
+          const la = parseFloat(list[0].lat);
+          const lo = parseFloat(list[0].lon);
+          if (!isNaN(la) && !isNaN(lo)) {
+            best = { item: list[0], lat: la, lon: lo, dist: distanceKm(refLat, refLon, la, lo) };
+          }
+        }
+        if (!best) return null;
+        return {
+          lat: best.lat,
+          lon: best.lon,
+          displayName: best.item.display_name || q,
+          shortName: (best.item.name && best.item.name.trim()) || q,
+          roadProfile: classifyPlaceProfile(q, best.item.category, best.item.type, null),
+          source: "nominatim",
+          distanceKm: Number(best.dist.toFixed(1))
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    const firstHit = await tryNominatim(biasedQuery, true);
+    if (firstHit && (firstHit.distanceKm == null || firstHit.distanceKm <= 90)) return firstHit;
+    if (biasedQuery !== q) {
+      const secondHit = await tryNominatim(q, true);
+      if (secondHit && (secondHit.distanceKm == null || secondHit.distanceKm <= 90)) return secondHit;
+    }
+    return firstHit || null;
+  }
+
+  async function fetchRouteAirQualitySample(points, startHour, durationMins) {
+    if (!Array.isArray(points) || points.length === 0) return null;
+    const lats = points.map(function (p) { return Number(p.lat).toFixed(4); }).join(",");
+    const lons = points.map(function (p) { return Number(p.lon).toFixed(4); }).join(",");
+    const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&current=us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide&hourly=us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone&timezone=auto&forecast_days=1`;
+    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=wind_speed_10m&hourly=wind_speed_10m&timezone=auto&forecast_days=1`;
+
+    const hr0 = Math.max(0, Math.min(23, Math.floor(Number(startHour) || 0)));
+    const spanHrs = Math.max(1, Math.min(3, Math.ceil(((Number(startHour) % 1) * 60 + (durationMins || 30)) / 60)));
+    const hrIndices = [];
+    for (let i = 0; i < spanHrs; i++) {
+      hrIndices.push((hr0 + i) % 24);
+    }
+
+    function avgHourlyField(hourlyObj, key) {
+      const arr = hourlyObj && Array.isArray(hourlyObj[key]) ? hourlyObj[key] : null;
+      if (!arr) return null;
+      const vals = hrIndices.map(function (idx) { return arr[idx]; }).filter(function (v) { return v != null && !isNaN(v); });
+      if (vals.length === 0) return null;
+      return vals.reduce(function (s, v) { return s + Number(v); }, 0) / vals.length;
+    }
+
+    try {
+      const [aqRes, wxRes] = await Promise.all([fetch(aqUrl), fetch(wxUrl)]);
+      if (!aqRes.ok) return null;
+      const aqJson = await aqRes.json();
+      const wxJson = wxRes.ok ? await wxRes.json() : [];
+      const aqList = Array.isArray(aqJson) ? aqJson : [aqJson];
+      const wxList = Array.isArray(wxJson) ? wxJson : [wxJson];
+
+      return points.map(function (pt, idx) {
+        const aqItem = aqList[idx] || aqList[0] || {};
+        const wxItem = wxList[idx] || wxList[0] || {};
+        const h = aqItem.hourly || {};
+        const c = aqItem.current || {};
+        const wh = (wxItem && wxItem.hourly) || {};
+        const wc = (wxItem && wxItem.current) || {};
+
+        const pm25Raw = avgHourlyField(h, "pm2_5");
+        const pm25 = Math.round(pm25Raw != null ? pm25Raw : (c.pm2_5 || 0));
+        const aqiRaw = avgHourlyField(h, "us_aqi");
+        const aqiBase = aqiRaw != null ? Math.round(aqiRaw) : (computeUsAqiFromPm25(pm25) || (c.us_aqi || 0));
+        const pm10 = Math.round(avgHourlyField(h, "pm10") != null ? avgHourlyField(h, "pm10") : (c.pm10 || 0));
+        const no2UgRaw = avgHourlyField(h, "nitrogen_dioxide") != null ? avgHourlyField(h, "nitrogen_dioxide") : (c.nitrogen_dioxide || 0);
+        const o3Ug = Math.round(avgHourlyField(h, "ozone") != null ? avgHourlyField(h, "ozone") : (c.ozone || 0));
+        const windVal = avgHourlyField(wh, "wind_speed_10m");
+        const windKmh = Number(windVal != null ? windVal : (wc.wind_speed_10m || 6)).toFixed(1);
+
+        // Reflect micro-environment corridor contrast (busy arterial tailpipe NO2 vs park buffer)
+        const no2Factor = pt.roadProfile === "arterial" ? 1.32 : pt.roadProfile === "park" ? 0.78 : 1.0;
+        const aqiDelta = pt.roadProfile === "arterial" ? Math.round(Math.min(28, aqiBase * 0.12 + 6)) : pt.roadProfile === "park" ? -Math.round(Math.min(18, aqiBase * 0.08)) : 0;
+        const aqi = Math.max(5, Math.min(500, aqiBase + aqiDelta));
+        const no2Ug = Math.round(no2UgRaw * no2Factor);
+
+        return {
+          label: pt.label,
+          shortName: pt.shortName || pt.label,
+          lat: pt.lat,
+          lon: pt.lon,
+          roadProfile: pt.roadProfile || "local",
+          aqi,
+          baseAqi: aqiBase,
+          pm25,
+          pm10,
+          no2Ppb: no2UgToPpb(no2Ug),
+          no2Ug,
+          o3Ug,
+          windKmh
+        };
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
   function buildDynamicCityFromCoords(lat, lon, meta, detectedVia) {
     const displayName = (meta && meta.displayName) || `Location (${Number(lat).toFixed(2)}, ${Number(lon).toFixed(2)})`;
     const shortName = (meta && meta.shortName) || displayName;
@@ -874,6 +1080,8 @@
     setTomTomKey,
     getGoogleMapsKey,
     setGoogleMapsKey,
-    reverseGeocodeCoords
+    reverseGeocodeCoords,
+    forwardGeocodePlace,
+    fetchRouteAirQualitySample
   };
 })(window);

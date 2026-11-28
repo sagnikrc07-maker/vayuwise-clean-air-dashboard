@@ -802,20 +802,69 @@
       { id: "ws-settings-btn", hash: "#settings", icon: "settings", label: "Settings & AI Engine" }
     ];
 
+    const customPlans = window.VAYU_STATE.getCustomPlans ? window.VAYU_STATE.getCustomPlans() : [];
+    const leadPlan = customPlans.length > 0 ? customPlans[0] : null;
+    let customPlanChipHtml = "";
+    if (leadPlan) {
+      const code = (leadPlan.combined && leadPlan.combined.code) || (leadPlan.timingEval && leadPlan.timingEval.tier) || "good";
+      const chipLabel = (leadPlan.combined && leadPlan.combined.chipLabel) || (leadPlan.timingEval && leadPlan.timingEval.chipLabel) || "Checked";
+      const timeLabel = (leadPlan.timingEval && leadPlan.timingEval.startDisplay) || leadPlan.startTime || "";
+      const tm = window.VAYU_CUSTOM_PLAN ? window.VAYU_CUSTOM_PLAN.getVerdictTheme(code) : { chipCls: "bg-surface-container-low text-on-surface border border-outline-variant/50", dotCls: "bg-secondary" };
+      const extraCount = customPlans.length > 1 ? ` (+${customPlans.length - 1})` : "";
+      const safeEsc = window.VAYU_UI ? window.VAYU_UI.escapeHtml : function (x) { return String(x || ""); };
+      customPlanChipHtml = `
+        <button
+          id="dash-custom-plan-chip"
+          type="button"
+          data-plan-id="${safeEsc(leadPlan.id)}"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-label-sm text-[12px] font-semibold transition-all hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary max-w-full ${tm.chipCls}"
+        >
+          <span class="w-2 h-2 rounded-full shrink-0 ${tm.dotCls}" aria-hidden="true"></span>
+          <span class="truncate">${safeEsc(leadPlan.activity)} · ${safeEsc(timeLabel)} · ${safeEsc(chipLabel)}${extraCount}</span>
+        </button>
+      `;
+    }
+
     container.innerHTML = `
-                      <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg py-space-md sm:py-space-lg flex flex-col gap-4 sm:gap-5 page-enter">
+                      <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg py-3.5 sm:py-4 flex flex-col gap-3.5 sm:gap-4 vayu-stagger page-enter">
+                        <!-- 4-Button Workspace Bar at the Top Linking Directly to Dedicated Screens -->
+                        <nav id="dash-workspace-dock" aria-label="Workspace Windows" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                          ${workspaceButtons
+        .map(function (w) {
+          return `
+            <button
+              id="${w.id}"
+              type="button"
+              data-route-hash="${w.hash}"
+              class="dash-workspace-btn vayu-sweep-card group bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-2xl px-2.5 py-2.5 text-left flex items-center justify-between gap-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+            >
+              <span class="flex items-center gap-2 min-w-0">
+                <span class="vayu-invert-icon-wrap w-7 h-7 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary shrink-0 transition-colors">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">${w.icon}</span>
+                </span>
+                <span class="vayu-invert-title font-label-md text-[12px] font-bold text-on-surface leading-tight truncate transition-colors">${w.label}</span>
+              </span>
+              <span class="vayu-arrow-cue material-symbols-outlined text-[15px] text-on-surface-variant shrink-0" aria-hidden="true">arrow_outward</span>
+            </button>
+          `;
+        })
+        .join("")}
+                        </nav>
+
                         <!-- Minimal Hero Card: Only Live AQI, Badge, Clean Scale Bar & Single-Line Core Advisory -->
                         <section
                           id="vayu-aqi-hero-card"
                           data-aqi-tier="${tierMeta.key}"
-                          class="vayu-aqi-card relative overflow-hidden rounded-3xl p-space-lg sm:p-space-xl"
+                          class="vayu-aqi-card vayu-spotlight relative overflow-hidden rounded-3xl p-space-lg sm:p-space-xl"
                         >
+                          <div class="vayu-silk-sheen" aria-hidden="true"></div>
+                          <span class="vayu-editorial-ghost hidden sm:block absolute top-8 right-6 font-display-hero text-[3.2rem] sm:text-[4.25rem] font-extrabold leading-none whitespace-nowrap" aria-hidden="true">/AIR QUALITY</span>
                           ${buildAtmosphericLayersHtml(tierMeta.key)}
 
                           <div class="relative z-10 flex flex-col gap-5 sm:gap-6">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                               <span class="font-label-sm text-[11px] sm:text-label-sm uppercase tracking-[0.12em] font-bold opacity-85" style="color:var(--aqi-muted)">
-                                CURRENT OUTDOOR AIR QUALITY
+                                / CURRENT OUTDOOR AIR QUALITY
                               </span>
                               <div class="flex items-center gap-2 font-label-sm text-[12px] font-semibold" style="color:var(--aqi-ink)">
                                 <span class="relative flex h-2 w-2 shrink-0" aria-hidden="true">
@@ -872,48 +921,37 @@
                                   </div>
                                 </section>
 
+                            <!-- Minimal Custom Plan Trigger & Active Status Chip -->
+                            <div id="dash-custom-plan-bar" class="flex flex-wrap items-center justify-between gap-2.5">
+                              <button
+                                id="dash-add-custom-plan-btn"
+                                type="button"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-md text-[13px] font-bold shadow-xs hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary shrink-0"
+                              >
+                                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                                <span>Add Custom Plan</span>
+                              </button>
+                              ${customPlanChipHtml}
+                            </div>
+
                             <!-- Compact 6-Tile Action Dock Directly Below Hero -->
-                            <nav id="dash-action-dock" aria-label="Air Quality Tools & Guides" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            <nav id="dash-action-dock" aria-label="Air Quality Tools & Guides" class="grid grid-cols-2 sm:grid-cols-3 gap-3 vayu-stagger">
                               ${dockButtons
         .map(function (b) {
           return `
                 <button
                   id="${b.id}"
                   type="button"
-                  class="group bg-surface-container-lowest border border-outline-variant/45 hover:border-secondary/45 hover:bg-surface-container-low/70 rounded-2xl p-4 text-left flex flex-col gap-1.5 transition-all shadow-[0_1px_4px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+                  class="vayu-sweep-card group bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-2xl p-4 text-left flex flex-col gap-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <span class="w-8 h-8 rounded-xl bg-surface-container-low group-hover:bg-secondary-container/50 flex items-center justify-center text-secondary transition-colors">
+                    <span class="vayu-invert-icon-wrap w-8 h-8 rounded-xl bg-surface-container-low flex items-center justify-center text-secondary transition-colors">
                       <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${b.icon}</span>
                     </span>
-                    <span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary transition-colors" aria-hidden="true">chevron_right</span>
+                    <span class="vayu-arrow-cue material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">arrow_outward</span>
                   </div>
-                  <span class="font-label-md text-[13.5px] font-bold text-on-surface leading-tight mt-0.5">${b.label}</span>
-                  <span class="font-body-sm text-[11.5px] text-on-surface-variant truncate">${b.sub}</span>
-                </button>
-              `;
-        })
-        .join("")}
-                            </nav>
-
-                            <!-- 4-Button Workspace Bar Linking Directly to Dedicated Screens -->
-                            <nav id="dash-workspace-dock" aria-label="Workspace Windows" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                              ${workspaceButtons
-        .map(function (w) {
-          return `
-                <button
-                  id="${w.id}"
-                  type="button"
-                  data-route-hash="${w.hash}"
-                  class="dash-workspace-btn group bg-surface-container-lowest border border-outline-variant/45 hover:border-secondary/45 hover:bg-surface-container-low/70 rounded-2xl px-2.5 py-2.5 text-left flex items-center justify-between gap-1.5 transition-all shadow-[0_1px_4px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="w-7 h-7 rounded-lg bg-surface-container-low group-hover:bg-secondary-container/50 flex items-center justify-center text-secondary shrink-0 transition-colors">
-                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">${w.icon}</span>
-                    </span>
-                    <span class="font-label-md text-[12px] font-bold text-on-surface leading-tight truncate">${w.label}</span>
-                  </span>
-                  <span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary shrink-0 transition-colors" aria-hidden="true">chevron_right</span>
+                  <span class="vayu-invert-title font-label-md text-[13.5px] font-bold text-on-surface leading-tight mt-0.5 transition-colors">${b.label}</span>
+                  <span class="vayu-invert-sub font-body-sm text-[11.5px] text-on-surface-variant truncate transition-colors">${b.sub}</span>
                 </button>
               `;
         })
@@ -954,6 +992,27 @@
         if (targetHash) window.location.hash = targetHash;
       });
     });
+
+    const addCpBtn = document.getElementById("dash-add-custom-plan-btn");
+    if (addCpBtn && window.VAYU_CUSTOM_PLAN) {
+      addCpBtn.addEventListener("click", function () {
+        window.VAYU_CUSTOM_PLAN.openAdvisorDialog({
+          triggerEl: addCpBtn,
+          onUpdated: function () { render(""); }
+        });
+      });
+    }
+
+    const cpChip = document.getElementById("dash-custom-plan-chip");
+    if (cpChip && window.VAYU_CUSTOM_PLAN) {
+      cpChip.addEventListener("click", function () {
+        window.VAYU_CUSTOM_PLAN.openAdvisorDialog({
+          triggerEl: cpChip,
+          planId: cpChip.getAttribute("data-plan-id"),
+          onUpdated: function () { render(""); }
+        });
+      });
+    }
 
   }
 
