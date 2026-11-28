@@ -124,12 +124,12 @@
 
   function renderAiEngineSubScreen(container) {
     const aiStatus = window.VAYU_AI ? window.VAYU_AI.getStatus() : null;
-    const aiPrefs = aiStatus ? aiStatus.prefs : { preferredModel: "auto", providerMode: "auto", geminiApiKey: "", openaiBaseUrl: "https://api.openai.com/v1", openaiModel: "gpt-4.1", openaiApiKey: "" };
-    const modelOptionsHtml = (aiStatus ? aiStatus.catalog : [])
-      .map(function (m) {
-        return `<option value="${m.id}" ${aiPrefs.preferredModel === m.id ? "selected" : ""}>${m.label}</option>`;
-      })
-      .join("");
+    const aiPrefs = aiStatus ? aiStatus.prefs : { preferredModel: "gemini-4-hydrogen", providerMode: "gemini-key", geminiApiKey: "" };
+    const keyBadge = aiStatus && aiStatus.hasCustomKey
+      ? "Browser Override Key Active"
+      : aiStatus && aiStatus.hasEnvGeminiKey
+        ? "Environment Key Active"
+        : "API Key Missing";
 
     container.innerHTML = `
       <div class="max-w-[880px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
@@ -137,65 +137,40 @@
           parentHash: "#settings",
           breadcrumbs: [
             { label: "Settings", href: "#settings" },
-            { label: "AI Model & Engine" }
+            { label: "AI Agent" }
           ],
-          title: "AI Model & Engine",
-          subtitle: "Defaults to frontier Gemini 4 Carbon with automatic fallback across Gemini 4 Neon, Hydrogen & 2.5 Flash.",
-          rightHtml: `<span class="px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold bg-secondary-container/60 text-on-secondary-container">${aiStatus && aiStatus.lastRun && aiStatus.lastRun.isLiveAi ? "Connected: " + aiStatus.lastRun.label : aiStatus && aiStatus.hasGeminiKey ? "Gemini Key Ready" : "Standby / Local Fallback"}</span>`
+          title: "AI Agent · Gemini 4 Hydrogen",
+          subtitle: "VayuWise uses Gemini 4 Hydrogen exclusively for live Copilot guidance, environmental briefs, and action planning.",
+          rightHtml: `<span class="px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold bg-secondary-container/60 text-on-secondary-container">${aiStatus && aiStatus.lastRun && aiStatus.lastRun.isLiveAi ? "Connected: Gemini 4 Hydrogen" : aiStatus && aiStatus.hasGeminiKey ? "Gemini 4 Hydrogen · Ready" : "API Key Required"}</span>`
         })}
 
         <section class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
-            <div class="flex flex-col gap-1.5 bg-surface-container-low p-space-md rounded-xl">
-              <label for="settings-ai-model" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Frontier AI Model Tier</label>
-              <select id="settings-ai-model" class="w-full bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary">${modelOptionsHtml}</select>
-              <span class="font-body-sm text-[12px] text-on-surface-variant">"Auto Best" selects the strongest enabled model.</span>
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-container-low p-space-md rounded-xl border border-secondary/25">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-bold">Exclusive Model Locked</span>
+              <span class="font-headline-sm text-headline-sm font-bold text-on-surface">Gemini 4 Hydrogen <span class="font-body-sm text-on-surface-variant font-normal">(gemini-4-hydrogen)</span></span>
+              <span class="font-body-sm text-[12px] text-on-surface-variant">All Copilot replies, air briefs &amp; tailored plans route directly to Gemini 4 Hydrogen.</span>
             </div>
-
-            <div class="flex flex-col gap-1.5 bg-surface-container-low p-space-md rounded-xl">
-              <label for="settings-ai-provider" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">AI Provider Route</label>
-              <select id="settings-ai-provider" class="w-full bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary">
-                <option value="auto" ${aiPrefs.providerMode === "auto" ? "selected" : ""}>Auto (API Key → Firebase AI → Fallback)</option>
-                <option value="gemini-key" ${aiPrefs.providerMode === "gemini-key" ? "selected" : ""}>Google AI Studio (Gemini API Key)</option>
-                <option value="firebase-ai" ${aiPrefs.providerMode === "firebase-ai" ? "selected" : ""}>Firebase AI Logic SDK (No separate key)</option>
-                <option value="openai-compat" ${aiPrefs.providerMode === "openai-compat" ? "selected" : ""}>OpenAI / OpenRouter / Custom</option>
-              </select>
-              <span class="font-body-sm text-[12px] text-on-surface-variant">Credentials remain strictly in browser storage.</span>
-            </div>
+            <span class="px-3 py-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${keyBadge}</span>
           </div>
 
-          <div id="settings-gemini-key-box" class="${aiPrefs.providerMode === "openai-compat" ? "hidden" : ""} flex flex-col gap-2 bg-surface-container-low p-space-md rounded-xl">
-            <label for="settings-gemini-key" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Optional Google AI Studio Gemini API Key</label>
+          <div id="settings-gemini-key-box" class="flex flex-col gap-2 bg-surface-container-low p-space-md rounded-xl">
+            <label for="settings-gemini-key" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Optional Browser Key Override</label>
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="settings-gemini-key" type="password" value="${(aiPrefs.geminiApiKey || "").replace(/"/g, "&quot;")}" placeholder="Paste AIza... key from aistudio.google.com" class="flex-1 bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
-              <button id="settings-clear-gemini-btn" type="button" class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-semibold">Clear</button>
-            </div>
-          </div>
-
-          <div id="settings-openai-box" class="${aiPrefs.providerMode === "openai-compat" ? "" : "hidden"} grid grid-cols-1 sm:grid-cols-3 gap-2 bg-surface-container-low p-space-md rounded-xl">
-            <div class="flex flex-col gap-1">
-              <label for="settings-openai-url" class="font-label-sm text-label-sm font-semibold text-on-surface-variant">Base URL</label>
-              <input id="settings-openai-url" type="text" value="${(aiPrefs.openaiBaseUrl || "https://api.openai.com/v1").replace(/"/g, "&quot;")}" class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label for="settings-openai-model" class="font-label-sm text-label-sm font-semibold text-on-surface-variant">Model Name</label>
-              <input id="settings-openai-model" type="text" value="${(aiPrefs.openaiModel || "gpt-4.1").replace(/"/g, "&quot;")}" class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label for="settings-openai-key" class="font-label-sm text-label-sm font-semibold text-on-surface-variant">API Key</label>
-              <input id="settings-openai-key" type="password" value="${(aiPrefs.openaiApiKey || "").replace(/"/g, "&quot;")}" placeholder="sk-..." class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
+              <input id="settings-gemini-key" type="password" value="${(aiPrefs.geminiApiKey || "").replace(/"/g, "&quot;")}" placeholder="${aiStatus && aiStatus.hasEnvGeminiKey ? "Environment key loaded automatically (leave blank or paste override)" : "Paste Gemini API key (AQ... / AIza...)"}" class="flex-1 bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
+              <button id="settings-clear-gemini-btn" type="button" class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-semibold">Reset to Env Key</button>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span id="settings-ai-feedback" class="font-body-sm text-body-sm text-on-surface-variant">
-              ${aiStatus && aiStatus.firebaseAiDisabledReason ? aiStatus.firebaseAiDisabledReason : "Save preferences or verify live AI inference."}
+              Test live Gemini 4 Hydrogen inference anytime.
             </span>
             <div class="flex items-center gap-2">
-              <button id="settings-save-ai-btn" type="button" class="px-4 py-2 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">Save Settings</button>
+              <button id="settings-save-ai-btn" type="button" class="px-4 py-2 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">Save Key</button>
               <button id="settings-test-ai-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">
                 <span class="material-symbols-outlined text-[16px]">bolt</span>
-                <span>Save &amp; Test AI</span>
+                <span>Test Gemini 4 Hydrogen</span>
               </button>
             </div>
           </div>
@@ -205,15 +180,8 @@
 
     window.VAYU_UI.bindSubScreenBackButtons(container, "#settings");
 
-    const aiModelSel = document.getElementById("settings-ai-model");
-    const aiProviderSel = document.getElementById("settings-ai-provider");
-    const geminiBox = document.getElementById("settings-gemini-key-box");
-    const openaiBox = document.getElementById("settings-openai-box");
     const geminiKeyEl = document.getElementById("settings-gemini-key");
     const clearGeminiBtn = document.getElementById("settings-clear-gemini-btn");
-    const openaiUrlEl = document.getElementById("settings-openai-url");
-    const openaiModelEl = document.getElementById("settings-openai-model");
-    const openaiKeyEl = document.getElementById("settings-openai-key");
     const saveAiBtn = document.getElementById("settings-save-ai-btn");
     const testAiBtn = document.getElementById("settings-test-ai-btn");
     const aiFeedback = document.getElementById("settings-ai-feedback");
@@ -221,52 +189,39 @@
     function persistAiForm() {
       if (!window.VAYU_AI) return;
       window.VAYU_AI.savePrefs({
-        preferredModel: aiModelSel ? aiModelSel.value : "auto",
-        providerMode: aiProviderSel ? aiProviderSel.value : "auto",
-        geminiApiKey: geminiKeyEl ? geminiKeyEl.value.trim() : "",
-        openaiBaseUrl: openaiUrlEl ? openaiUrlEl.value.trim() : "https://api.openai.com/v1",
-        openaiModel: openaiModelEl ? openaiModelEl.value.trim() : "gpt-4.1",
-        openaiApiKey: openaiKeyEl ? openaiKeyEl.value.trim() : ""
+        geminiApiKey: geminiKeyEl ? geminiKeyEl.value.trim() : ""
       });
     }
 
-    if (aiProviderSel) {
-      aiProviderSel.addEventListener("change", function () {
-        const isOpenAi = aiProviderSel.value === "openai-compat";
-        if (geminiBox) geminiBox.classList.toggle("hidden", isOpenAi);
-        if (openaiBox) openaiBox.classList.toggle("hidden", !isOpenAi);
-        persistAiForm();
-      });
-    }
-    if (aiModelSel) aiModelSel.addEventListener("change", persistAiForm);
     if (clearGeminiBtn && geminiKeyEl) {
       clearGeminiBtn.addEventListener("click", function () {
         geminiKeyEl.value = "";
         persistAiForm();
-        window.VayuApp.showToast("Cleared local Gemini API key");
+        renderAiEngineSubScreen(container);
+        window.VayuApp.showToast("Using configured Gemini 4 Hydrogen environment key");
       });
     }
     if (saveAiBtn) {
       saveAiBtn.addEventListener("click", function () {
         persistAiForm();
-        window.VayuApp.showToast("AI engine settings saved");
+        window.VayuApp.showToast("Gemini 4 Hydrogen key saved");
       });
     }
     if (testAiBtn && window.VAYU_AI) {
       testAiBtn.addEventListener("click", async function () {
         persistAiForm();
         testAiBtn.disabled = true;
-        if (aiFeedback) aiFeedback.textContent = "Testing live model connectivity...";
+        if (aiFeedback) aiFeedback.textContent = "Testing live Gemini 4 Hydrogen inference...";
         const res = await window.VAYU_AI.testConnection();
         testAiBtn.disabled = false;
         if (res.ok) {
           renderAiEngineSubScreen(container);
           const f = document.getElementById("settings-ai-feedback");
           if (f) f.textContent = `Verified live inference via ${res.label} (${res.model}).`;
-          window.VayuApp.showToast(`Connected to ${res.label}`);
+          window.VayuApp.showToast("Connected to Gemini 4 Hydrogen");
         } else {
           if (aiFeedback) aiFeedback.textContent = res.error;
-          window.VayuApp.showToast("Live AI test failed");
+          window.VayuApp.showToast("Gemini 4 Hydrogen test failed");
         }
       });
     }
@@ -286,20 +241,20 @@
     }
 
     const aiSummaryText = aiStatus && aiStatus.lastRun && aiStatus.lastRun.isLiveAi
-      ? `Connected via ${aiStatus.lastRun.label}`
+      ? `Connected via Gemini 4 Hydrogen`
       : aiStatus && aiStatus.hasGeminiKey
-        ? `${aiStatus.activeTargetLabel} · API Key ready`
-        : `${aiStatus ? aiStatus.activeTargetLabel : "Auto Best"} · Fallback / Standby`;
+        ? `Gemini 4 Hydrogen · API Key active`
+        : `Gemini 4 Hydrogen · Configure Key`;
 
     const cardsHtml = [
       window.VAYU_UI.renderSummaryCard({
         tag: "Intelligence",
-        badge: aiStatus ? aiStatus.activeTargetLabel : "Gemini 4",
+        badge: "Gemini 4 Hydrogen",
         badgeClass: "bg-secondary-container text-on-secondary-container",
-        title: "AI Model & Engine",
+        title: "AI Agent & Engine",
         summary: aiSummaryText,
         href: "#settings/ai-engine",
-        actionLabel: "Configure AI Model & Keys"
+        actionLabel: "Manage Key & Test Agent"
       }),
       window.VAYU_UI.renderSummaryCard({
         tag: "Notifications",

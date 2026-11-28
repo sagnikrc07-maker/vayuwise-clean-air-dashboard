@@ -10,3 +10,6 @@ window.VAYU_FIREBASE_CONFIG = {
   measurementId: "YOUR_MEASUREMENT_ID"
 };
 window.VAYU_MAPS_API_KEY = "";
+window.VAYU_AI_CONFIG = {
+  geminiApiKey: ""
+};

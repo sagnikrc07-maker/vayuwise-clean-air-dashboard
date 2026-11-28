@@ -2,86 +2,33 @@
   "use strict";
 
   const AI_PREFS_KEY = "vayuwise_ai_prefs_v1";
-  const FIREBASE_AI_SDK_URL = "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
-  const REQUEST_TIMEOUT_MS = 18000;
+  const EXCLUSIVE_MODEL_ID = "gemini-4-hydrogen";
+  const EXCLUSIVE_MODEL_LABEL = "Gemini 4 Hydrogen";
+  const REQUEST_TIMEOUT_MS = 20000;
+  const MAX_RETRY_ATTEMPTS = 3;
 
-  // Ordered from strongest frontier reasoning model down to reliable flash fallback
   const MODEL_CATALOG = [
     {
-      id: "auto",
-      label: "Auto Best (Gemini 4 Carbon → Neon)",
-      shortLabel: "Auto Best · Gemini 4",
-      tier: "Recommended",
-      desc: "Automatically selects the strongest frontier Gemini model enabled for your project/key."
-    },
-    {
-      id: "gemini-4-carbon",
-      label: "Gemini 4 Carbon",
-      shortLabel: "Gemini 4 Carbon",
-      tier: "Frontier Flagship",
-      desc: "Strongest reasoning model for deep air-quality analysis, multi-factor household optimization & exact impact estimates."
-    },
-    {
-      id: "gemini-4-neon",
-      label: "Gemini 4 Neon",
-      shortLabel: "Gemini 4 Neon",
-      tier: "Frontier Balanced",
-      desc: "Frontier-grade multi-step reasoning tuned for fast end-to-end environmental guidance."
-    },
-    {
-      id: "gemini-4-hydrogen",
-      label: "Gemini 4 Hydrogen",
-      shortLabel: "Gemini 4 Hydrogen",
-      tier: "Fast Agentic",
-      desc: "High-efficiency Gemini 4 model for snappy everyday planning and low-latency Q&A."
-    },
-    {
-      id: "gemini-3.1-pro-preview",
-      label: "Gemini 3.1 Pro",
-      shortLabel: "Gemini 3.1 Pro",
-      tier: "Pro Reasoning",
-      desc: "Deep 1M-context reasoning across meteorological forecasts and home emission schedules."
-    },
-    {
-      id: "gemini-2.5-flash",
-      label: "Gemini 2.5 Flash",
-      shortLabel: "Gemini 2.5 Flash",
-      tier: "Stable Fallback",
-      desc: "Broadly available multimodal model compatible with free Google AI Studio & Firebase AI tiers."
-    },
-    {
-      id: "gemini-3.5-flash-lite",
-      label: "Gemini 3.5 Flash-Lite",
-      shortLabel: "Gemini 3.5 Flash-Lite",
-      tier: "Ultra-Fast",
-      desc: "Ultra-low latency lightweight fallback model."
+      id: EXCLUSIVE_MODEL_ID,
+      label: EXCLUSIVE_MODEL_LABEL,
+      shortLabel: EXCLUSIVE_MODEL_LABEL,
+      tier: "Exclusive AI Agent",
+      desc: "Dedicated Gemini 4 Hydrogen AI agent powering VayuWise air briefs, Copilot Q&A & clean-air planning."
     }
   ];
 
-  const CASCADE_MODELS = [
-    "gemini-4-carbon",
-    "gemini-4-neon",
-    "gemini-4-hydrogen",
-    "gemini-3.1-pro-preview",
-    "gemini-2.5-flash",
-    "gemini-3.5-flash-lite"
-  ];
+  const CASCADE_MODELS = [EXCLUSIVE_MODEL_ID];
 
   const DEFAULT_PREFS = {
-    preferredModel: "auto",
-    providerMode: "auto", // auto | gemini-key | firebase-ai | openai-compat
-    geminiApiKey: "",
-    openaiBaseUrl: "https://api.openai.com/v1",
-    openaiModel: "gpt-4.1",
-    openaiApiKey: ""
+    preferredModel: EXCLUSIVE_MODEL_ID,
+    providerMode: "gemini-key",
+    geminiApiKey: ""
   };
 
-  let firebaseAiModPromise = null;
-  let firebaseAiDisabledReason = null;
   let lastRunStatus = {
     source: "fallback",
-    model: null,
-    label: "Telemetry Protocol",
+    model: EXCLUSIVE_MODEL_ID,
+    label: EXCLUSIVE_MODEL_LABEL,
     isLiveAi: false,
     error: null,
     checkedAt: null
@@ -102,29 +49,31 @@
   function loadPrefs() {
     try {
       const raw = window.localStorage.getItem(AI_PREFS_KEY);
-      if (!raw) return Object.assign({}, DEFAULT_PREFS);
-      return Object.assign({}, DEFAULT_PREFS, JSON.parse(raw) || {});
+      const parsed = raw ? JSON.parse(raw) || {} : {};
+      return {
+        preferredModel: EXCLUSIVE_MODEL_ID,
+        providerMode: "gemini-key",
+        geminiApiKey: typeof parsed.geminiApiKey === "string" ? parsed.geminiApiKey : ""
+      };
     } catch (e) {
       return Object.assign({}, DEFAULT_PREFS);
     }
   }
 
   function savePrefs(patch) {
-    const next = Object.assign(loadPrefs(), patch || {});
+    const cur = loadPrefs();
+    const next = {
+      preferredModel: EXCLUSIVE_MODEL_ID,
+      providerMode: "gemini-key",
+      geminiApiKey: patch && typeof patch.geminiApiKey === "string" ? patch.geminiApiKey.trim() : cur.geminiApiKey
+    };
     try {
       window.localStorage.setItem(AI_PREFS_KEY, JSON.stringify(next));
-    } catch (e) {}
-    if (patch && ("geminiApiKey" in patch || "providerMode" in patch || "preferredModel" in patch)) {
-      firebaseAiDisabledReason = null;
-    }
+    } catch (e) { }
     return next;
   }
 
-  function getGeminiKey() {
-    const prefs = loadPrefs();
-    if (prefs.geminiApiKey && prefs.geminiApiKey.trim()) {
-      return prefs.geminiApiKey.trim();
-    }
+  function getEnvGeminiKey() {
     const envCfg = window.VAYU_AI_CONFIG;
     if (
       envCfg &&
@@ -137,51 +86,16 @@
     return "";
   }
 
-  function getModelMeta(modelId) {
-    return (
-      MODEL_CATALOG.find(function (m) {
-        return m.id === modelId;
-      }) || {
-        id: modelId,
-        label: modelId,
-        shortLabel: modelId,
-        tier: "Custom"
-      }
-    );
-  }
-
-  function getModelOrder(preferredModel) {
-    if (!preferredModel || preferredModel === "auto") {
-      return CASCADE_MODELS.slice();
+  function getGeminiKey() {
+    const prefs = loadPrefs();
+    if (prefs.geminiApiKey && prefs.geminiApiKey.trim()) {
+      return prefs.geminiApiKey.trim();
     }
-    const rest = CASCADE_MODELS.filter(function (id) {
-      return id !== preferredModel;
-    });
-    return [preferredModel].concat(rest);
+    return getEnvGeminiKey();
   }
 
   function hasLiveCredentials() {
-    const prefs = loadPrefs();
-    if (prefs.providerMode === "openai-compat") {
-      return Boolean(prefs.openaiApiKey && prefs.openaiApiKey.trim());
-    }
-    if (getGeminiKey()) return true;
-    const fbReady = Boolean(window.VAYU_DB && window.VAYU_DB.getFirebaseApp && window.VAYU_DB.getFirebaseApp());
-    return prefs.providerMode !== "gemini-key" && fbReady && !firebaseAiDisabledReason;
-  }
-
-  function withTimeout(promise, ms, label) {
-    let timer = null;
-    return Promise.race([
-      promise,
-      new Promise(function (_, reject) {
-        timer = setTimeout(function () {
-          reject(new Error(label || "AI request timed out"));
-        }, ms);
-      })
-    ]).finally(function () {
-      if (timer) clearTimeout(timer);
-    });
+    return Boolean(getGeminiKey());
   }
 
   function extractJson(rawText) {
@@ -198,27 +112,30 @@
       if (start >= 0 && end > start) {
         return JSON.parse(cleaned.slice(start, end + 1));
       }
-      throw new Error("Model did not return valid JSON");
+      throw new Error("Gemini 4 Hydrogen did not return valid JSON");
     }
   }
 
   function buildEnvironmentalContext(city, t, profile) {
     const p = profile || {};
-    const membersSummary = (p.members || [])
-      .map(function (m, idx) {
-        const nm = (m.name && m.name.trim()) || "Member " + (idx + 1);
-        return `${nm} (${m.role || "Adult"}, commute: ${m.commute || "Unspecified"})`;
-      })
-      .join("; ");
+    const st = window.VAYU_STATE ? window.VAYU_STATE.state : null;
+    const isGuest = !(st && st.user);
+    const activeHealth = (Array.isArray(p.healthConditions) ? p.healthConditions : []).filter(function (h) {
+      return h && h !== "None of the above";
+    });
+    const commuteList = (Array.isArray(p.commuteModes) && p.commuteModes.length > 0 ? p.commuteModes : p.commute) || ["Unspecified"];
+    const outdoorList = Array.isArray(p.outdoorRoutines) && p.outdoorRoutines.length > 0
+      ? p.outdoorRoutines.join(", ")
+      : p.outdoorActivity || "General outdoor timing";
 
     const hourlyPeek = Array.isArray(t && t.hourly) && t.hourly.length > 0
       ? t.hourly
-          .filter(function (_, idx) { return idx % 3 === 0; })
-          .map(function (h) { return `${h.full || h.label}: AQI ${h.aqi}`; })
-          .join(", ")
+        .filter(function (_, idx) { return idx % 3 === 0; })
+        .map(function (h) { return `${h.full || h.label}: AQI ${h.aqi}`; })
+        .join(", ")
       : "Unavailable";
 
-    return [
+    const lines = [
       `LOCATION: ${(city && city.name) || "Unknown"} (Station: ${(city && city.station) || "Open-Meteo"})`,
       `LIVE TELEMETRY (${t && t.isLiveWeb ? "Live Open-Meteo" : "Telemetry"}):`,
       `- US AQI: ${t && t.aqi != null ? t.aqi : "Unknown"} (${(t && t.category) || "Unknown"})`,
@@ -226,30 +143,34 @@
       `- CO: ${t && t.co != null ? t.co + " µg/m³" : "—"}, O3: ${t && t.o3 != null ? t.o3 + " µg/m³" : "—"}, SO2: ${t && t.so2 != null ? t.so2 + " µg/m³" : "—"}`,
       `- Wind: ${t && t.windKmh != null ? t.windKmh + " km/h" : "—"}, Temp: ${t && t.tempC != null ? t.tempC + "°C" : "—"}, Humidity: ${t && t.humidity != null ? t.humidity + "%" : "—"}`,
       `- Cleanest Outdoor Window: ${(t && t.cleanWindowRange) || "Afternoon"} (Forecast AQI: ${(t && t.cleanWindowAqi) || "—"})`,
-      `- Hourly Trend: ${hourlyPeek}`,
-      `HOUSEHOLD PROFILE:`,
-      `- Household: ${p.householdName || "User Household"}, ${p.memberCount || 1} member(s): ${membersSummary || "1 Adult"}`,
-      `- Respiratory Sensitivity: ${p.sensitivity || "None noted"}`,
-      `- Home & Filtration: ${p.homeType || "Apartment"} | Filtration: ${(p.filtration || []).join(", ") || "None"} | Window Habit: ${p.ventilationHabit || "Afternoon Clean-Window"}`,
-      `- Outdoor Routine: ${p.outdoorActivity || "Evening walks"} | Budget Preference: ${p.budget || "Budget-Friendly"}`,
-      `- Electricity Routines: ${(p.electricityRoutines || []).join(", ") || "None listed"}`,
-      `- Gas Burner Routines: ${(p.gasBurnerRoutines || []).join(", ") || "None listed"}`,
-      `- Fossil Fuel Routines: ${(p.fossilFuelRoutines || []).join(", ") || "None listed"}`,
-      p.customRoutineNote ? `- Notes: ${p.customRoutineNote}` : ""
-    ]
-      .filter(Boolean)
-      .join("\n");
+      `- Hourly Trend: ${hourlyPeek}`
+    ];
+
+    if (isGuest) {
+      lines.push("USER MODE: Guest Session (provide general city-wide clean-air advice).");
+    } else {
+      lines.push("USER MODE: Personalized Google Profile:");
+      lines.push(`- Household Size: ${p.familySizeTier || p.memberCount || "2-3"} (Children <12: ${p.hasChildrenUnder12 ? "Yes" : "No"}, Seniors 60+: ${p.hasSeniorsOver60 ? "Yes" : "No"})`);
+      lines.push(`- Daily Electricity: ${p.dailyElectricityTier || "5-12 kWh/day"} | Appliances: ${(p.appliances || p.filtration || []).join(", ") || "Standard"}`);
+      lines.push(`- Fuel & Commute: ${p.dailyFuelTier || "Light"} (${(p.fuelTypes || []).join(", ") || "Petrol"}) | Modes: ${commuteList.join(", ")} | Timing: ${(p.commuteTiming || ["Morning"]).join(", ")}`);
+      lines.push(`- Outdoor Routines: ${outdoorList} (Preferred: ${p.preferredOutdoorWindow || "Flexible"})`);
+      lines.push(`- Respiratory Sensitivity: ${activeHealth.length > 0 ? activeHealth.join(", ") : p.sensitivity || "None"}`);
+    }
+
+    return lines.join("\n");
   }
 
-  async function callGeminiRest(apiKey, modelId, systemInstruction, userPrompt) {
+  function delayMs(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  async function callGeminiHydrogenSingle(apiKey, systemInstruction, userPrompt) {
     const controller = new AbortController();
-    const timer = setTimeout(function () {
-      controller.abort();
-    }, REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
 
     try {
       const endpoint =
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        `https://generativelanguage.googleapis.com/v1beta/models/${EXCLUSIVE_MODEL_ID}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const body = {
         systemInstruction: {
           parts: [{ text: systemInstruction }]
@@ -262,7 +183,7 @@
         ],
         generationConfig: {
           temperature: 0.45,
-          maxOutputTokens: 1400,
+          maxOutputTokens: 4096,
           responseMimeType: "application/json"
         }
       };
@@ -276,19 +197,31 @@
 
       if (!res.ok) {
         const errText = await res.text().catch(function () { return ""; });
-        const err = new Error(`Gemini REST ${res.status}: ${errText.slice(0, 220)}`);
+        let cleanMsg = errText.slice(0, 180);
+        try {
+          const parsedErr = JSON.parse(errText);
+          if (parsedErr && parsedErr.error && parsedErr.error.message) {
+            cleanMsg = parsedErr.error.message.split("\n")[0].trim();
+          }
+        } catch (e) { }
+        const err = new Error(`Gemini 4 Hydrogen HTTP ${res.status}: ${cleanMsg}`);
         err.status = res.status;
-        err.body = errText;
+        if (res.status === 429 && /PerDay|per day/i.test(errText)) {
+          err.noRetry = true;
+        }
         throw err;
       }
 
       const data = await res.json();
       const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
       const text = Array.isArray(parts)
-        ? parts.map(function (p) { return p.text || ""; }).join("\n")
+        ? parts
+          .filter(function (p) { return p && !p.thought && typeof p.text === "string"; })
+          .map(function (p) { return p.text; })
+          .join("\n")
         : "";
       if (!text.trim()) {
-        throw new Error("Empty response from Gemini API");
+        throw new Error("Empty response from Gemini 4 Hydrogen");
       }
       return extractJson(text);
     } finally {
@@ -296,181 +229,50 @@
     }
   }
 
-  async function getFirebaseAiModule() {
-    if (!firebaseAiModPromise) {
-      firebaseAiModPromise = import(FIREBASE_AI_SDK_URL);
-    }
-    return firebaseAiModPromise;
-  }
-
-  async function callFirebaseAi(modelId, systemInstruction, userPrompt) {
-    const fbApp = window.VAYU_DB && window.VAYU_DB.getFirebaseApp && window.VAYU_DB.getFirebaseApp();
-    if (!fbApp) {
-      throw new Error("Firebase app not initialized");
-    }
-    const aiMod = await getFirebaseAiModule();
-    const ai = aiMod.getAI(fbApp, { backend: new aiMod.GoogleAIBackend() });
-    const model = aiMod.getGenerativeModel(ai, {
-      model: modelId,
-      systemInstruction: systemInstruction,
-      generationConfig: {
-        temperature: 0.45,
-        maxOutputTokens: 1400,
-        responseMimeType: "application/json"
-      }
-    });
-    const res = await withTimeout(model.generateContent(userPrompt), REQUEST_TIMEOUT_MS, "Firebase AI timeout");
-    const text = res && res.response && typeof res.response.text === "function" ? res.response.text() : "";
-    if (!text.trim()) {
-      throw new Error("Empty response from Firebase AI Logic");
-    }
-    return extractJson(text);
-  }
-
-  async function callOpenAiCompat(prefs, systemInstruction, userPrompt) {
-    const apiKey = (prefs.openaiApiKey || "").trim();
-    if (!apiKey) throw new Error("Missing OpenAI-compatible API key");
-    const baseUrl = (prefs.openaiBaseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, "");
-    const modelName = (prefs.openaiModel || "gpt-4.1").trim();
-
-    const controller = new AbortController();
-    const timer = setTimeout(function () {
-      controller.abort();
-    }, REQUEST_TIMEOUT_MS);
-
-    try {
-      const res = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: modelName,
-          temperature: 0.45,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: systemInstruction },
-            { role: "user", content: userPrompt }
-          ]
-        })
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(function () { return ""; });
-        const err = new Error(`OpenAI-compat ${res.status}: ${errText.slice(0, 220)}`);
-        err.status = res.status;
-        throw err;
-      }
-      const data = await res.json();
-      const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-      if (!content) throw new Error("Empty OpenAI-compatible response");
-      return {
-        parsed: extractJson(content),
-        model: modelName,
-        label: modelName,
-        source: "openai-compat"
-      };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  function isFatalAuthOrQuotaError(err, source) {
-    const msg = ((err && (err.message || err.code || err.customErrorData || "")) || "").toLowerCase();
-    const st = err && err.status;
-    if (st === 401 || st === 403 || msg.includes("api_key_invalid") || msg.includes("invalid api key") || msg.includes("permission") || msg.includes("forbidden")) {
-      if (source === "firebase-ai") {
-        firebaseAiDisabledReason = "Firebase AI Logic API is not enabled on this Firebase project yet (enable in Firebase Console → AI Logic, or add a Gemini API key above).";
-      }
-      return true;
-    }
-    if (
-      msg.includes("firebasevertexai") ||
-      msg.includes("not enabled") ||
-      msg.includes("has not been used") ||
-      msg.includes("api-not-enabled") ||
-      msg.includes("billing")
-    ) {
-      if (source === "firebase-ai") {
-        firebaseAiDisabledReason = "Firebase AI Logic API is not enabled in Firebase Console yet.";
-      }
-      return true;
-    }
-    return false;
-  }
-
-  async function runAiJson(systemInstruction, userPrompt, opts) {
-    const prefs = loadPrefs();
-    const options = opts || {};
-    const allowFirebase = options.allowFirebase !== false;
+  async function runAiJson(systemInstruction, userPrompt) {
     const geminiKey = getGeminiKey();
-    const models = getModelOrder(prefs.preferredModel);
-
-    // 1. OpenAI-compatible mode if explicitly selected
-    if (prefs.providerMode === "openai-compat" && prefs.openaiApiKey && prefs.openaiApiKey.trim()) {
-      const out = await callOpenAiCompat(prefs, systemInstruction, userPrompt);
-      lastRunStatus = {
-        source: "openai-compat",
-        model: out.model,
-        label: out.label,
-        isLiveAi: true,
-        error: null,
-        checkedAt: Date.now()
-      };
-      return out;
+    if (!geminiKey) {
+      throw new Error("Missing Gemini API key for Gemini 4 Hydrogen.");
     }
 
     let lastErr = null;
-
-    // 2. Direct Gemini Developer API (if key configured locally or via .env sync)
-    if (geminiKey && prefs.providerMode !== "firebase-ai") {
-      for (let i = 0; i < models.length; i++) {
-        const modelId = models[i];
-        try {
-          const parsed = await callGeminiRest(geminiKey, modelId, systemInstruction, userPrompt);
-          const meta = getModelMeta(modelId);
-          lastRunStatus = {
-            source: "gemini-key",
-            model: modelId,
-            label: meta.shortLabel,
-            isLiveAi: true,
-            error: null,
-            checkedAt: Date.now()
-          };
-          return { parsed, model: modelId, label: meta.shortLabel, source: "gemini-key" };
-        } catch (err) {
-          lastErr = err;
-          if (isFatalAuthOrQuotaError(err, "gemini-key")) break;
+    for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
+      try {
+        const parsed = await callGeminiHydrogenSingle(geminiKey, systemInstruction, userPrompt);
+        lastRunStatus = {
+          source: "gemini-key",
+          model: EXCLUSIVE_MODEL_ID,
+          label: EXCLUSIVE_MODEL_LABEL,
+          isLiveAi: true,
+          error: null,
+          checkedAt: Date.now()
+        };
+        return {
+          parsed,
+          model: EXCLUSIVE_MODEL_ID,
+          label: EXCLUSIVE_MODEL_LABEL,
+          source: "gemini-key"
+        };
+      } catch (err) {
+        lastErr = err;
+        const st = err && err.status;
+        const retryable = !(err && err.noRetry) && (st === 429 || st === 500 || st === 502 || st === 503 || st === 504 || (err && err.name === "AbortError"));
+        if (!retryable || attempt === MAX_RETRY_ATTEMPTS) {
+          break;
         }
+        await delayMs((st === 429 ? 2500 : 900) * attempt);
       }
     }
 
-    // 3. Firebase AI Logic SDK (zero-key client SDK using existing Firebase config)
-    const fbApp = window.VAYU_DB && window.VAYU_DB.getFirebaseApp && window.VAYU_DB.getFirebaseApp();
-    if (allowFirebase && fbApp && prefs.providerMode !== "gemini-key" && !firebaseAiDisabledReason) {
-      for (let j = 0; j < models.length; j++) {
-        const modelId = models[j];
-        try {
-          const parsed = await callFirebaseAi(modelId, systemInstruction, userPrompt);
-          const meta = getModelMeta(modelId);
-          lastRunStatus = {
-            source: "firebase-ai",
-            model: modelId,
-            label: meta.shortLabel,
-            isLiveAi: true,
-            error: null,
-            checkedAt: Date.now()
-          };
-          return { parsed, model: modelId, label: meta.shortLabel, source: "firebase-ai" };
-        } catch (err) {
-          lastErr = err;
-          if (isFatalAuthOrQuotaError(err, "firebase-ai")) break;
-        }
-      }
-    }
-
-    throw lastErr || new Error("No live Gemini API key or active Firebase AI Logic backend configured.");
+    lastRunStatus = {
+      source: "gemini-key",
+      model: EXCLUSIVE_MODEL_ID,
+      label: EXCLUSIVE_MODEL_LABEL,
+      isLiveAi: false,
+      error: lastErr && lastErr.message ? lastErr.message : "Request failed",
+      checkedAt: Date.now()
+    };
+    throw lastErr || new Error("Gemini 4 Hydrogen request failed.");
   }
 
   function sanitizeCopilotReply(raw, city, t, fallbackReply, meta) {
@@ -524,27 +326,26 @@
   async function askCopilot(question, city, t, profile, chatHistory, fallbackFn) {
     const fallbackReply = typeof fallbackFn === "function" ? fallbackFn(question, city, t, profile) : null;
     if (!hasLiveCredentials()) {
-      const reason = firebaseAiDisabledReason || "Add a Gemini API key or enable Firebase AI Logic in Settings for generative AI replies.";
       return Object.assign({}, fallbackReply, {
         aiMeta: {
           isLiveAi: false,
           source: "fallback",
           model: "telemetry-protocol",
           label: "Telemetry Protocol",
-          fallbackReason: reason
+          fallbackReason: "Missing Gemini API key for Gemini 4 Hydrogen."
         }
       });
     }
 
     const systemInstruction = [
-      "You are VayuWise Intelligence, an elite environmental health & clean-air strategist.",
-      "Prioritize practical Indoor Air Quality Hacks FIRST, plus Low-Emission Daily Routines and Sustainable Alternatives suited to the household's location, budget, appliances, and live Open-Meteo AQI telemetry.",
+      "You are VayuWise Intelligence powered exclusively by Gemini 4 Hydrogen, an environmental health & clean-air strategist.",
+      "Prioritize practical Indoor Air Quality Hacks FIRST, plus Low-Emission Daily Routines and Sustainable Alternatives suited to the user's mode, location, and live Open-Meteo AQI telemetry.",
       "Always state the concrete quantified direct impact (indoor PM2.5 %, CO2 kg saved, NO2 reduction).",
       "NEVER give emergency medical prescriptions; remind users concisely when outdoor air is hazardous.",
       "Return STRICT JSON matching this exact schema (no markdown fences):",
       "{",
       '  "badge": "Short 2-4 word protocol label",',
-      '  "intro": "2 concise sentences directly addressing the question using the user live AQI, members, and setup.",',
+      '  "intro": "2 concise sentences directly addressing the question using the user live AQI and profile context.",',
       '  "steps": [',
       '    {"title": "Actionable step 1", "desc": "Concrete why + timing/how"},',
       '    {"title": "Actionable step 2", "desc": "Concrete why + timing/how"},',
@@ -594,7 +395,7 @@
           source: "fallback",
           model: "telemetry-protocol",
           label: "Telemetry Protocol",
-          fallbackReason: err && err.message ? err.message : "Live AI unavailable"
+          fallbackReason: err && err.message ? err.message : "Gemini 4 Hydrogen unavailable"
         }
       });
     }
@@ -614,7 +415,7 @@
     }
 
     const systemInstruction = [
-      "You are VayuWise Environmental Planner.",
+      "You are VayuWise Environmental Planner powered exclusively by Gemini 4 Hydrogen.",
       "Generate EXACTLY 3 personalized daily clean-air action cards tailored to the live city AQI telemetry, weather, home setup, and energy/commute routines.",
       "Item 1 MUST have category 'indoor' (Indoor Air Quality Hack — highest leverage).",
       "Item 2 MUST have category 'routines' (Low-Emission Daily Routine).",
@@ -648,7 +449,7 @@
     try {
       const res = await runAiJson(systemInstruction, userPrompt);
       const list = res.parsed && Array.isArray(res.parsed.plans) ? res.parsed.plans : [];
-      if (list.length === 0) throw new Error("Empty plans list from model");
+      if (list.length === 0) throw new Error("Empty plans list from Gemini 4 Hydrogen");
 
       const stamp = Date.now().toString(36).slice(-5);
       const allowedCats = ["indoor", "routines", "alternatives"];
@@ -674,7 +475,7 @@
           cleanAirHrs: Number.isFinite(Number(item.cleanAirHrs)) ? Math.max(0.5, Math.min(12, Number(item.cleanAirHrs))) : 1.5,
           isCustom: true,
           isAiGenerated: true,
-          aiModelLabel: res.label
+          aiModelLabel: EXCLUSIVE_MODEL_LABEL
         };
       });
 
@@ -694,7 +495,7 @@
           isLiveAi: false,
           model: "telemetry-protocol",
           label: "Telemetry Protocol",
-          fallbackReason: err && err.message ? err.message : "Live AI unavailable"
+          fallbackReason: err && err.message ? err.message : "Gemini 4 Hydrogen unavailable"
         }
       };
     }
@@ -707,8 +508,8 @@
       t && t.aqi,
       t && t.pm25,
       t && t.cleanWindowRange,
-      (p.filtration || []).join(","),
-      p.sensitivity || "",
+      (p.healthConditions || []).join(","),
+      (p.commuteModes || []).join(","),
       new Date().getHours()
     ].join("|");
   }
@@ -725,13 +526,13 @@
     if (briefInFlight[key]) return briefInFlight[key];
 
     const systemInstruction = [
-      "You summarize live air quality telemetry in crisp plain English for a dashboard widget.",
+      "You summarize live air quality telemetry in crisp plain English for a dashboard dialog using Gemini 4 Hydrogen.",
       "Keep every string factual to the exact telemetry values provided.",
       "Return STRICT JSON matching this schema (no markdown fences):",
       "{",
-      '  "briefText": "2 short sentences explaining the live AQI, main pollutant driver, wind/dispersion effect, and practical household takeaway.",',
+      '  "briefText": "2 short sentences explaining the live AQI, main pollutant driver, wind/dispersion effect, and practical takeaway.",',
       '  "infiltrationRisk": "Indoor Infiltration Risk: Low | Moderate | High | Severe",',
-      '  "infiltrationDesc": "1 concise sentence indoor air protection action matching their setup.",',
+      '  "infiltrationDesc": "1 concise sentence indoor air protection action.",',
       '  "nextShiftTitle": "Cleanest Window: <window time range>",',
       '  "nextShiftDesc": "1 concise sentence on when outdoor dispersion improves and what to schedule then."',
       "}"
@@ -749,8 +550,8 @@
           infiltrationDesc: escapeHtml(d.infiltrationDesc || t.infiltrationDesc),
           nextShiftTitle: escapeHtml(d.nextShiftTitle || t.nextShiftTitle),
           nextShiftDesc: escapeHtml(d.nextShiftDesc || t.nextShiftDesc),
-          model: res.model,
-          label: res.label,
+          model: EXCLUSIVE_MODEL_ID,
+          label: EXCLUSIVE_MODEL_LABEL,
           source: res.source
         };
         briefCache[key] = result;
@@ -767,11 +568,10 @@
   }
 
   async function testConnection() {
-    firebaseAiDisabledReason = null;
-    const sys = 'Return STRICT JSON: {"status":"ok","note":"Connected to VayuWise"}';
-    const usr = 'Reply strictly with {"status":"ok","note":"Ready"}';
+    const sys = 'Return STRICT JSON: {"status":"ok","agent":"gemini-4-hydrogen"}';
+    const usr = 'Reply strictly with {"status":"ok","agent":"gemini-4-hydrogen"}';
     try {
-      const res = await runAiJson(sys, usr, { allowFirebase: true });
+      const res = await runAiJson(sys, usr);
       return {
         ok: true,
         model: res.model,
@@ -781,34 +581,34 @@
     } catch (err) {
       return {
         ok: false,
-        error: err && err.message ? err.message : "Unable to connect to live AI provider."
+        error: err && err.message ? err.message : "Unable to reach Gemini 4 Hydrogen."
       };
     }
   }
 
   function getStatus() {
     const prefs = loadPrefs();
-    const geminiKey = getGeminiKey();
-    const fbApp = window.VAYU_DB && window.VAYU_DB.getFirebaseApp && window.VAYU_DB.getFirebaseApp();
+    const envKey = getEnvGeminiKey();
+    const customKey = (prefs.geminiApiKey || "").trim();
+    const activeKey = customKey || envKey;
     return {
       prefs,
       catalog: MODEL_CATALOG,
-      hasGeminiKey: Boolean(geminiKey),
-      hasOpenAiKey: Boolean(prefs.openaiApiKey && prefs.openaiApiKey.trim()),
-      hasFirebaseApp: Boolean(fbApp),
+      hasGeminiKey: Boolean(activeKey),
+      hasEnvGeminiKey: Boolean(envKey),
+      hasCustomKey: Boolean(customKey),
       hasLivePath: hasLiveCredentials(),
-      firebaseAiDisabledReason,
       lastRun: Object.assign({}, lastRunStatus),
-      activeTargetLabel:
-        prefs.providerMode === "openai-compat" && prefs.openaiModel
-          ? prefs.openaiModel
-          : getModelMeta(prefs.preferredModel).shortLabel
+      activeTargetLabel: EXCLUSIVE_MODEL_LABEL,
+      modelId: EXCLUSIVE_MODEL_ID
     };
   }
 
   window.VAYU_AI = {
     MODEL_CATALOG,
     CASCADE_MODELS,
+    EXCLUSIVE_MODEL_ID,
+    EXCLUSIVE_MODEL_LABEL,
     loadPrefs,
     savePrefs,
     getStatus,

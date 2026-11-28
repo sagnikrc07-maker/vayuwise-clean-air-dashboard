@@ -240,41 +240,48 @@
   function openModelSwitcherDialog(triggerEl, onUpdated) {
     if (!window.VAYU_UI || !window.VAYU_AI) return;
     const status = window.VAYU_AI.getStatus();
-    const curModel = status.prefs.preferredModel;
-
-    const optionsHtml = status.catalog
-      .map(function (m) {
-        const selected = m.id === curModel;
-        return `
-          <button type="button" data-model-pick="${m.id}" class="dlg-model-pick w-full text-left p-3 rounded-xl transition-colors flex items-center justify-between gap-2 ${
-            selected ? "bg-secondary-container/45 border border-secondary/35 font-semibold" : "bg-surface-container-low/70 hover:bg-surface-container-low"
-          }">
-            <div class="flex flex-col min-w-0">
-              <span class="font-label-md text-label-md text-on-surface">${m.label}</span>
-              <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${m.desc}</span>
-            </div>
-            <span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] shrink-0 ${selected ? "bg-secondary text-on-secondary font-bold" : "bg-surface-container-lowest text-on-surface-variant"}">${m.tier}</span>
-          </button>
-        `;
-      })
-      .join("");
+    const isConnected = Boolean(status.hasGeminiKey);
 
     window.VAYU_UI.openDialog({
-      title: "Select AI Model Tier",
-      subtitle: status.hasLivePath ? "Live AI provider ready" : "Telemetry fallback active (configure key in Settings for live LLM)",
+      title: "AI Agent · Gemini 4 Hydrogen",
+      subtitle: "Exclusive VayuWise AI agent (gemini-4-hydrogen)",
+      size: "sm",
       returnFocusTo: triggerEl,
-      bodyHtml: `<div class="flex flex-col gap-2">${optionsHtml}</div>`,
-      footerHtml: `<a href="#settings/ai-engine" id="dlg-goto-ai-settings" class="px-4 py-2 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90">Configure API Keys &amp; Provider →</a>`,
+      bodyHtml: `
+        <div class="flex flex-col gap-3">
+          <div class="p-3.5 rounded-xl bg-secondary-container/40 border border-secondary/25 flex items-center justify-between gap-2">
+            <div class="flex flex-col">
+              <span class="font-label-md font-bold text-on-surface">Gemini 4 Hydrogen</span>
+              <span class="font-body-sm text-[12px] text-on-surface-variant">High-efficiency Gemini 4 reasoning engine</span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${isConnected ? "Active" : "No Key"}</span>
+          </div>
+          <p id="dlg-ai-test-msg" class="font-body-sm text-[12px] text-on-surface-variant leading-relaxed">
+            ${status.hasEnvGeminiKey ? "Configured environment key is active for live Q&A and air quality advisories." : isConnected ? "Browser override Gemini key active." : "Add a Gemini API key in Settings to enable live Gemini 4 Hydrogen responses."}
+          </p>
+        </div>
+      `,
+      footerHtml: `
+        <button id="dlg-test-h2-btn" type="button" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">Test Agent</button>
+        <a href="#settings/ai-engine" id="dlg-goto-ai-settings" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Settings</a>
+      `,
       onMount: function (ctx) {
-        ctx.bodyEl.querySelectorAll(".dlg-model-pick").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            const chosen = btn.getAttribute("data-model-pick");
-            window.VAYU_AI.savePrefs({ preferredModel: chosen });
-            ctx.close();
-            if (onUpdated) onUpdated();
-            window.VayuApp.showToast("AI model preference updated");
+        const tBtn = document.getElementById("dlg-test-h2-btn");
+        const msgEl = document.getElementById("dlg-ai-test-msg");
+        if (tBtn) {
+          tBtn.addEventListener("click", async function () {
+            tBtn.disabled = true;
+            if (msgEl) msgEl.textContent = "Testing live Gemini 4 Hydrogen connection...";
+            const res = await window.VAYU_AI.testConnection();
+            tBtn.disabled = false;
+            if (msgEl) {
+              msgEl.textContent = res.ok
+                ? `Verified live inference with ${res.label} (${res.model}).`
+                : res.error;
+            }
+            if (res.ok && onUpdated) onUpdated();
           });
-        });
+        }
         const cfgLink = document.getElementById("dlg-goto-ai-settings");
         if (cfgLink) cfgLink.addEventListener("click", ctx.close);
       }
@@ -373,48 +380,8 @@
     const city = getCity();
     const t = getTelemetry();
     const profile = state.profile;
-
-    if (!profile.onboardingCompleted) {
-      container.innerHTML = `
-        <div class="max-w-[780px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl page-enter">
-          <section id="ai-setup-gate" class="bg-surface-container-lowest rounded-2xl p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
-            <div class="flex flex-col gap-space-xs">
-              <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
-                ${city.name} · ${t.aqi != null ? "Live AQI " + t.aqi : "Syncing"}
-              </span>
-              <h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">
-                Tell Us Your Location &amp; Lifestyle Before Asking AI
-              </h1>
-              <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
-                Complete your 3-step location and household setup so Copilot responses reflect your local air quality and appliances.
-              </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-space-md">
-              <button id="ai-goto-onboarding-btn" type="button" class="inline-flex items-center gap-2 px-space-lg py-3 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90">
-                <span>Answer Location &amp; Lifestyle Questions</span>
-                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
-              </button>
-              <a href="#dashboard" class="px-space-md py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium">
-                View Live Dashboard
-              </a>
-            </div>
-          </section>
-        </div>
-      `;
-      const gotoBtn = document.getElementById("ai-goto-onboarding-btn");
-      if (gotoBtn) {
-        gotoBtn.addEventListener("click", function () {
-          state.postOnboardingRoute = "ai-assistant";
-          state.onboardingStep = 1;
-          saveState();
-          window.location.hash = "#onboarding";
-        });
-      }
-      return;
-    }
-
     const aiStatus = window.VAYU_AI ? window.VAYU_AI.getStatus() : null;
-    const activeModelShort = aiStatus ? aiStatus.activeTargetLabel : "Telemetry";
+    const activeModelShort = aiStatus ? aiStatus.activeTargetLabel : "Gemini 4 Hydrogen";
 
     const emptyChatHtml = `
       <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 flex flex-col gap-2">

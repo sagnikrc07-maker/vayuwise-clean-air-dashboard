@@ -157,16 +157,16 @@
     `;
   }
 
-    function applyHeroAqiVisuals(aqiOverride) {
-      previewAqi = aqiOverride == null ? null : Number(aqiOverride);
-      const { state, getCity, getTelemetry, isPersonalizedMode } = window.VAYU_STATE;
-      const city = getCity();
-      const t = getTelemetry();
-      const effAqi = previewAqi !== null ? previewAqi : t.aqi;
-      const effTelemetry = Object.assign({}, t, { aqi: effAqi });
-      const meta = getAqiTierMeta(effAqi);
-      const hasVal = effAqi != null;
-      const pct = hasVal ? getGaugePointerPercent(effAqi).toFixed(1) : "3.5";
+  function applyHeroAqiVisuals(aqiOverride) {
+    previewAqi = aqiOverride == null ? null : Number(aqiOverride);
+    const { state, getCity, getTelemetry, isPersonalizedMode } = window.VAYU_STATE;
+    const city = getCity();
+    const t = getTelemetry();
+    const effAqi = previewAqi !== null ? previewAqi : t.aqi;
+    const effTelemetry = Object.assign({}, t, { aqi: effAqi });
+    const meta = getAqiTierMeta(effAqi);
+    const hasVal = effAqi != null;
+    const pct = hasVal ? getGaugePointerPercent(effAqi).toFixed(1) : "3.5";
 
     const card = document.getElementById("vayu-aqi-hero-card");
     if (card) card.setAttribute("data-aqi-tier", meta.key);
@@ -174,42 +174,42 @@
     const valEl = document.getElementById("vayu-aqi-value");
     if (valEl) valEl.textContent = hasVal ? String(effAqi) : "—";
 
-      const badgeEl = document.getElementById("vayu-aqi-badge");
-      if (badgeEl) badgeEl.textContent = meta.badgeLabel;
+    const badgeEl = document.getElementById("vayu-aqi-badge");
+    if (badgeEl) badgeEl.textContent = meta.badgeLabel;
 
-      const capEl = document.getElementById("vayu-aqi-caption");
-      if (capEl && window.VAYU_RECO) {
-        capEl.textContent = window.VAYU_RECO.getHeroCoreAdvisory(city, effTelemetry, state.profile, isPersonalizedMode());
-      }
-
-      const statusEl = document.getElementById("vayu-aqi-live-status");
-      if (statusEl) {
-        statusEl.textContent = previewAqi !== null ? `Preview · AQI ${effAqi}` : state.locationStatus === "locating" ? "Locating..." : "Open-Meteo Live";
-      }
-
-      const ptrWrap = document.getElementById("vayu-aqi-pointer-wrap");
-      const ptrPill = document.getElementById("vayu-aqi-pointer-pill");
-      if (ptrWrap) {
-        ptrWrap.style.left = `${pct}%`;
-        ptrWrap.classList.toggle("hidden", !hasVal);
-      }
-      if (ptrPill && hasVal) ptrPill.textContent = String(effAqi);
-
-      document.querySelectorAll("#vayu-aqi-bg-layers .vayu-aqi-layer").forEach(function (layer) {
-        layer.classList.toggle("is-active", layer.getAttribute("data-layer") === meta.key);
-      });
+    const capEl = document.getElementById("vayu-aqi-caption");
+    if (capEl && window.VAYU_RECO) {
+      capEl.textContent = window.VAYU_RECO.getHeroCoreAdvisory(city, effTelemetry, state.profile, isPersonalizedMode());
     }
 
-    function openRoutinesDialog(city, t, state, isPersonalized, triggerEl) {
-      if (!window.VAYU_UI || !window.VAYU_RECO) return;
-      const { isActionDone, toggleActionDone } = window.VAYU_STATE;
-      const routines = window.VAYU_RECO.getSuggestiveRoutines(city, t, state.profile, isPersonalized);
+    const statusEl = document.getElementById("vayu-aqi-live-status");
+    if (statusEl) {
+      statusEl.textContent = previewAqi !== null ? `Preview · AQI ${effAqi}` : state.locationStatus === "locating" ? "Locating..." : "Open-Meteo Live";
+    }
 
-      function buildRows() {
-        return routines
-          .map(function (r) {
-            const checked = isActionDone(r.id);
-            return `
+    const ptrWrap = document.getElementById("vayu-aqi-pointer-wrap");
+    const ptrPill = document.getElementById("vayu-aqi-pointer-pill");
+    if (ptrWrap) {
+      ptrWrap.style.left = `${pct}%`;
+      ptrWrap.classList.toggle("hidden", !hasVal);
+    }
+    if (ptrPill && hasVal) ptrPill.textContent = String(effAqi);
+
+    document.querySelectorAll("#vayu-aqi-bg-layers .vayu-aqi-layer").forEach(function (layer) {
+      layer.classList.toggle("is-active", layer.getAttribute("data-layer") === meta.key);
+    });
+  }
+
+  function openRoutinesDialog(city, t, state, isPersonalized, triggerEl) {
+    if (!window.VAYU_UI || !window.VAYU_RECO) return;
+    const { isActionDone, toggleActionDone } = window.VAYU_STATE;
+    const routines = window.VAYU_RECO.getSuggestiveRoutines(city, t, state.profile, isPersonalized);
+
+    function buildRows() {
+      return routines
+        .map(function (r) {
+          const checked = isActionDone(r.id);
+          return `
             <label class="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low/75 hover:bg-surface-container-low cursor-pointer transition-colors border border-outline-variant/30">
               <input type="checkbox" data-dlg-routine="${r.id}" ${checked ? "checked" : ""} class="dlg-routine-cb mt-0.5 w-5 h-5 accent-secondary rounded cursor-pointer shrink-0" />
               <div class="flex flex-col gap-1 flex-1 min-w-0">
@@ -222,50 +222,49 @@
               </div>
             </label>
           `;
-          })
-          .join("");
-      }
-
-      window.VAYU_UI.openDialog({
-        title: "Suggestive Routines",
-        subtitle: isPersonalized
-          ? `Tailored to your commute, outdoor habits & health profile in ${city.shortName}`
-          : `General clean-air habits for ${city.shortName}`,
-        size: "lg",
-        returnFocusTo: triggerEl,
-        bodyHtml: `<div class="flex flex-col gap-2.5">${buildRows()}</div>`,
-        footerHtml: `<a href="#action-plan" id="dlg-open-full-plan" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Full Action Plan →</a>`,
-        onMount: function (ctx) {
-              function bindChecks() {
-                ctx.bodyEl.querySelectorAll(".dlg-routine-cb").forEach(function (cb) {
-                  cb.addEventListener("change", function () {
-                    const id = cb.getAttribute("data-dlg-routine");
-                    toggleActionDone(id);
-                    ctx.setBody(`<div class="flex flex-col gap-2.5">${buildRows()}</div>`);
-                    bindChecks();
-                    render("");
-                    window.VayuApp.showToast(isActionDone(id) ? "Routine checked off" : "Routine unchecked");
-                  });
-                });
-              }
-              bindChecks();
-              const fullLink = document.getElementById("dlg-open-full-plan");
-              if (fullLink) fullLink.addEventListener("click", ctx.close);
-            }
-    });
+        })
+        .join("");
     }
 
-      function openArticlesDialog(city, t, state, isPersonalized, triggerEl) {
-        if (!window.VAYU_UI || !window.VAYU_RECO) return;
-        const articles = window.VAYU_RECO.getCuratedArticles(city, t, state.profile, isPersonalized);
+    window.VAYU_UI.openDialog({
+      title: "Suggestive Routines",
+      subtitle: isPersonalized
+        ? `Tailored to your commute, outdoor habits & health profile in ${city.shortName}`
+        : `General clean-air habits for ${city.shortName}`,
+      size: "lg",
+      returnFocusTo: triggerEl,
+      bodyHtml: `<div class="flex flex-col gap-2.5">${buildRows()}</div>`,
+      footerHtml: `<a href="#action-plan" id="dlg-open-full-plan" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Full Action Plan →</a>`,
+      onMount: function (ctx) {
+        function bindChecks() {
+          ctx.bodyEl.querySelectorAll(".dlg-routine-cb").forEach(function (cb) {
+            cb.addEventListener("change", function () {
+              const id = cb.getAttribute("data-dlg-routine");
+              toggleActionDone(id);
+              ctx.setBody(`<div class="flex flex-col gap-2.5">${buildRows()}</div>`);
+              bindChecks();
+              render("");
+              window.VayuApp.showToast(isActionDone(id) ? "Routine checked off" : "Routine unchecked");
+            });
+          });
+        }
+        bindChecks();
+        const fullLink = document.getElementById("dlg-open-full-plan");
+        if (fullLink) fullLink.addEventListener("click", ctx.close);
+      }
+    });
+  }
+
+  function openArticlesDialog(city, t, state, isPersonalized, triggerEl) {
+    if (!window.VAYU_UI || !window.VAYU_RECO) return;
+    const articles = window.VAYU_RECO.getCuratedArticles(city, t, state.profile, isPersonalized);
 
     function renderListHtml() {
       return `
             < div class= "flex flex-col gap-2.5" >
-              ${
-                articles
-            .map(function (art, idx) {
-                  return `
+              ${articles
+          .map(function (art, idx) {
+            return `
                 <button type="button" data-article-idx="${idx}" class="dlg-article-item w-full text-left p-4 rounded-xl bg-surface-container-low/75 hover:bg-surface-container-low border border-outline-variant/35 transition-all flex flex-col gap-1.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-secondary">${art.tag}</span>
@@ -279,8 +278,8 @@
                   </span>
                 </button>
               `;
-                })
-            .join("")
+          })
+          .join("")
         }
         </div >
           `;
@@ -310,50 +309,52 @@
           <div class="flex flex-col gap-3.5">${sectionsHtml}</div>
         </div >
       `;
-      }
-
-      const baseSubtitle = isPersonalized
-        ? "Guides curated around your household & sensitivity profile"
-        : "Essential air-quality science and smog protection guides";
-
-      window.VAYU_UI.openDialog({
-        title: "Articles & Guides",
-        subtitle: baseSubtitle,
-        size: "lg",
-        returnFocusTo: triggerEl,
-        bodyHtml: renderListHtml(),
-        onMount: function (ctx) {
-          function bindList() {
-            ctx.bodyEl.querySelectorAll(".dlg-article-item").forEach(function (card) {
-              card.addEventListener("click", function () {
-                const idx = parseInt(card.getAttribute("data-article-idx"), 10);
-                const art = articles[idx];
-                if (!art) return;
-                ctx.setTitle(art.title, `${art.tag} · ${art.readTime}`);
-                ctx.setBody(renderArticleHtml(art));
-                const backBtn = document.getElementById("dlg-art-back-btn");
-                if (backBtn) {
-                  backBtn.addEventListener("click", function () {
-                    ctx.setTitle("Articles & Guides", baseSubtitle);
-                    ctx.setBody(renderListHtml());
-                    bindList();
-                  });
-                }
-              });
-            });
-          }
-          bindList();
-        }
-      });
     }
 
-      function openPollutantsDialog(city, t, state, triggerEl) {
-        if (!window.VAYU_UI) return;
-        const aiBrief = t.aqi != null && window.VAYU_AI ? window.VAYU_AI.getCachedDashboardBrief(city, t, state.profile) : null;
-        const briefText = aiBrief ? aiBrief.briefText : t.briefText;
-        const unit = state.settings.concentrationUnit || "µg/m³";
+    const baseSubtitle = isPersonalized
+      ? "Guides curated around your household & sensitivity profile"
+      : "Essential air-quality science and smog protection guides";
 
-        const bodyHtml = `
+    window.VAYU_UI.openDialog({
+      title: "Articles & Guides",
+      subtitle: baseSubtitle,
+      size: "lg",
+      returnFocusTo: triggerEl,
+      bodyHtml: renderListHtml(),
+      onMount: function (ctx) {
+        function bindList() {
+          ctx.bodyEl.querySelectorAll(".dlg-article-item").forEach(function (card) {
+            card.addEventListener("click", function () {
+              const idx = parseInt(card.getAttribute("data-article-idx"), 10);
+              const art = articles[idx];
+              if (!art) return;
+              ctx.setTitle(art.title, `${art.tag} · ${art.readTime}`);
+              ctx.setBody(renderArticleHtml(art));
+              const backBtn = document.getElementById("dlg-art-back-btn");
+              if (backBtn) {
+                backBtn.addEventListener("click", function () {
+                  ctx.setTitle("Articles & Guides", baseSubtitle);
+                  ctx.setBody(renderListHtml());
+                  bindList();
+                });
+              }
+            });
+          });
+        }
+        bindList();
+      }
+    });
+  }
+
+  function openPollutantsDialog(city, t, state, triggerEl) {
+    if (!window.VAYU_UI) return;
+    const hasLiveAi = !!(t.aqi != null && window.VAYU_AI && window.VAYU_AI.hasLiveCredentials());
+    const aiBrief = t.aqi != null && window.VAYU_AI ? window.VAYU_AI.getCachedDashboardBrief(city, t, state.profile) : null;
+    const briefText = aiBrief ? aiBrief.briefText : t.briefText;
+    const briefLabel = aiBrief ? aiBrief.label : (hasLiveAi ? "Gemini 4 Hydrogen · Generating…" : "Inversion Model");
+    const unit = state.settings.concentrationUnit || "µg/m³";
+
+    const bodyHtml = `
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <div class="rounded-xl bg-surface-container-low p-3.5 flex flex-col gap-1">
           <div class="flex items-center justify-between text-on-surface-variant">
@@ -407,62 +408,74 @@
       <div class="rounded-xl bg-secondary-container/35 border border-secondary/20 p-4 flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2">
           <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-secondary">AI Plain-English Brief</span>
-          <span class="font-label-sm text-[11px] text-on-surface-variant">${aiBrief ? aiBrief.label : "Inversion Model"}</span>
+          <span id="dlg-pol-ai-label" class="font-label-sm text-[11px] text-on-surface-variant">${briefLabel}</span>
         </div>
-        <p class="font-body-sm text-body-sm text-on-surface leading-relaxed">${briefText}</p>
+        <p id="dlg-pol-ai-text" class="font-body-sm text-body-sm text-on-surface leading-relaxed">${briefText}</p>
         <span class="font-body-sm text-[12px] text-on-surface-variant">${t.infiltrationRisk}: ${t.infiltrationDesc}</span>
       </div>
     `;
 
-        window.VAYU_UI.openDialog({
-          title: `Pollutant Details · ${city.shortName}`,
-          subtitle: `${city.name} · ${t.confidence}`,
-          size: "lg",
-          returnFocusTo: triggerEl,
-          bodyHtml,
-          footerHtml: `
+    window.VAYU_UI.openDialog({
+      title: `Pollutant Details · ${city.shortName}`,
+      subtitle: `${city.name} · ${t.confidence}`,
+      size: "lg",
+      returnFocusTo: triggerEl,
+      bodyHtml,
+      footerHtml: `
         <button id="dlg-pol-refresh-btn" type="button" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm font-semibold">Refresh Feed</button>
         <a href="#ai-assistant" id="dlg-pol-ai-link" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm font-semibold hover:opacity-90">Ask Smog Copilot →</a>
       `,
-          onMount: function (ctx) {
-                const refBtn = document.getElementById("dlg-pol-refresh-btn");
-                if (refBtn) {
-                  refBtn.addEventListener("click", function () {
-                    refBtn.disabled = true;
-                    window.VayuApp.refreshLiveTelemetry(true).then(function () {
-                      ctx.close();
-                      openPollutantsDialog(window.VAYU_STATE.getCity(), window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.state, triggerEl);
-                    });
-                  });
-            }
+      onMount: function (ctx) {
+        const refBtn = document.getElementById("dlg-pol-refresh-btn");
+        if (refBtn) {
+          refBtn.addEventListener("click", function () {
+            refBtn.disabled = true;
+            window.VayuApp.refreshLiveTelemetry(true).then(function () {
+              ctx.close();
+              openPollutantsDialog(window.VAYU_STATE.getCity(), window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.state, triggerEl);
+            });
+          });
+        }
         const aiLink = document.getElementById("dlg-pol-ai-link");
-            if (aiLink) aiLink.addEventListener("click", ctx.close);
-          }
-        });
+        if (aiLink) aiLink.addEventListener("click", ctx.close);
+        if (!aiBrief && hasLiveAi) {
+          window.VAYU_AI.generateDashboardBrief(city, t, state.profile, false).then(function (res) {
+            const lblEl = document.getElementById("dlg-pol-ai-label");
+            const txtEl = document.getElementById("dlg-pol-ai-text");
+            if (res && res.briefText) {
+              if (lblEl && res.label) lblEl.textContent = res.label;
+              if (txtEl) txtEl.textContent = res.briefText;
+            } else if (lblEl) {
+              lblEl.textContent = "Inversion Model";
+            }
+          });
+        }
       }
+    });
+  }
 
-        function buildForecastBodyHtml(t, state) {
-          const hasHourly = Array.isArray(t.hourly) && t.hourly.length > 0;
-          const activeHourIdx = hasHourly
-            ? (state.selectedHourIdx !== null && t.hourly[state.selectedHourIdx]
-              ? state.selectedHourIdx
-              : Math.min(t.bestHourIdx || 0, t.hourly.length - 1))
-            : 0;
-          const activeHour = hasHourly ? t.hourly[activeHourIdx] : null;
-          const firstClean = hasHourly ? (t.cleanIndices[0] || 0) : 13;
-          const cleanCount = hasHourly ? (t.cleanIndices.length || 3) : 3;
-          const bandLeftPct = ((firstClean / 24) * 100).toFixed(2);
-          const bandWidthPct = ((cleanCount / 24) * 100).toFixed(2);
+  function buildForecastBodyHtml(t, state) {
+    const hasHourly = Array.isArray(t.hourly) && t.hourly.length > 0;
+    const activeHourIdx = hasHourly
+      ? (state.selectedHourIdx !== null && t.hourly[state.selectedHourIdx]
+        ? state.selectedHourIdx
+        : Math.min(t.bestHourIdx || 0, t.hourly.length - 1))
+      : 0;
+    const activeHour = hasHourly ? t.hourly[activeHourIdx] : null;
+    const firstClean = hasHourly ? (t.cleanIndices[0] || 0) : 13;
+    const cleanCount = hasHourly ? (t.cleanIndices.length || 3) : 3;
+    const bandLeftPct = ((firstClean / 24) * 100).toFixed(2);
+    const bandWidthPct = ((cleanCount / 24) * 100).toFixed(2);
 
-          const barsHtml = hasHourly
-            ? t.hourly
-          .map(function (h, idx) {
-                  const heightPct = Math.min(92, Math.max(16, Math.round((h.aqi / 480) * 100)));
-                  const isClean = t.cleanIndices.indexOf(idx) >= 0;
-                  const barColor = isClean || h.aqi <= 100 ? "bg-secondary" : h.aqi <= 250 ? "bg-on-surface-variant/55" : "bg-error";
-                  const isSelected = idx === activeHourIdx;
-                  const ringClass = h.isNow ? "ring-2 ring-on-surface" : isSelected ? "ring-2 ring-secondary" : "";
-                  return `
+    const barsHtml = hasHourly
+      ? t.hourly
+        .map(function (h, idx) {
+          const heightPct = Math.min(92, Math.max(16, Math.round((h.aqi / 480) * 100)));
+          const isClean = t.cleanIndices.indexOf(idx) >= 0;
+          const barColor = isClean || h.aqi <= 100 ? "bg-secondary" : h.aqi <= 250 ? "bg-on-surface-variant/55" : "bg-error";
+          const isSelected = idx === activeHourIdx;
+          const ringClass = h.isNow ? "ring-2 ring-on-surface" : isSelected ? "ring-2 ring-secondary" : "";
+          return `
               <button
                 type="button"
                 data-hour-idx="${idx}"
@@ -474,8 +487,8 @@
                 <span class="font-label-sm text-[10px] ${isClean ? "text-secondary font-bold" : "text-on-surface-variant"} mt-1.5">${h.label}</span>
               </button>
             `;
-                })
-                .join("")
+        })
+        .join("")
       : `<div class="w-full h-full flex items-center justify-center font-body-sm text-body-sm text-on-surface-variant">Fetching 24-hour Open-Meteo hourly forecast...</div>`;
 
     return `
@@ -503,7 +516,7 @@
   function openForecastDialog(city, t, state, triggerEl) {
     if (!window.VAYU_UI) return;
     window.VAYU_UI.openDialog({
-      title: `24 - Hour Dispersion Forecast · ${ city.shortName } `,
+      title: `24 - Hour Dispersion Forecast · ${city.shortName} `,
       subtitle: "Click any hour bar to inspect boundary-layer mixing.",
       size: "lg",
       returnFocusTo: triggerEl,
@@ -523,11 +536,11 @@
     });
   }
 
-          function openTrafficCitiesDialog(city, t, traffic, liveStatus, state, triggerEl) {
-            if (!window.VAYU_UI) return;
-            let activeTab = "traffic";
+  function openTrafficCitiesDialog(city, t, traffic, liveStatus, state, triggerEl) {
+    if (!window.VAYU_UI) return;
+    let activeTab = "traffic";
 
-                  function buildContent() {
+    function buildContent() {
       const tabs = `
                   <div class="flex gap-2">
                     <button type="button" data-tc-tab="traffic" class="dlg-tc-tab px-3.5 py-1.5 rounded-full font-label-sm text-[12px] ${activeTab === " traffic" ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-low text-on-surface-variant"}">${city.shortName} Traffic Pulse</button>
@@ -535,11 +548,11 @@
               </div>
               `;
 
-              if (activeTab === "traffic") {
+      if (activeTab === "traffic") {
         const corridors = (traffic ? traffic.corridors : [])
-              .map(function (cor) {
+          .map(function (cor) {
             const barCls = cor.congestionPct >= 70 ? "bg-error" : "bg-secondary";
-              return `
+            return `
               <div class="flex flex-col gap-1.5 bg-surface-container-low p-3 rounded-xl">
                 <div class="flex items-center justify-between font-label-sm text-[12px]">
                   <span class="font-semibold text-on-surface">${cor.name}</span>
@@ -551,8 +564,8 @@
               </div>
               `;
           })
-              .join("");
-              return `
+          .join("");
+        return `
               <div class="flex flex-col gap-4">
                 ${tabs}
                 <div class="flex items-baseline justify-between gap-2 bg-surface-container-low/65 rounded-xl p-3.5">
@@ -567,13 +580,13 @@
               `;
       }
 
-                const rows = (state.liveLocation ? [state.liveLocation] : [])
-                .concat(Object.values(window.VAYU_DATA.CITIES))
-                .map(function (c) {
+      const rows = (state.liveLocation ? [state.liveLocation] : [])
+        .concat(Object.values(window.VAYU_DATA.CITIES))
+        .map(function (c) {
           const ct = window.VAYU_STATE.getTelemetry(c.id);
-                const tr = window.VAYU_STATE.getTraffic(c.id);
-                const isActive = c.id === city.id;
-                return `
+          const tr = window.VAYU_STATE.getTraffic(c.id);
+          const isActive = c.id === city.id;
+          return `
                 <tr data-city-pick-row="${c.id}" class="dlg-city-row cursor-pointer transition-colors ${isActive ? " bg-secondary-container /35 font-semibold" : "hover:bg-surface-container-low"}">
                 <td class="py-2.5 pr-2 text-on-surface">${c.shortName}${c.isLiveLocation ? ' <span class="text-[11px] font-bold text-secondary">(Live)</span>' : ""}</td>
                 <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums ${getSeverityBadgeClass(ct.aqi)}">${ct.aqi != null ? ct.aqi : "—"}</span></td>
@@ -582,9 +595,9 @@
               </tr>
               `;
         })
-              .join("");
+        .join("");
 
-              return `
+      return `
               <div class="flex flex-col gap-3">
                 ${tabs}
                 <div class="overflow-x-auto">
@@ -602,46 +615,46 @@
                 </div>
         </div>
       `;
-          }
+    }
 
-          window.VAYU_UI.openDialog({
-            title: "Traffic & Cities Grid",
-            subtitle: "Local arterial traffic pulse & live Indian station index (tap any city to switch).",
-            size: "lg",
-            returnFocusTo: triggerEl,
-            bodyHtml: buildContent(),
-            onMount: function (ctx) {
-              function bindTc() {
-                ctx.bodyEl.querySelectorAll(".dlg-tc-tab").forEach(function (tabBtn) {
-                  tabBtn.addEventListener("click", function () {
-                    activeTab = tabBtn.getAttribute("data-tc-tab");
-                    ctx.setBody(buildContent());
-                    bindTc();
-                  });
-                });
-                ctx.bodyEl.querySelectorAll(".dlg-city-row").forEach(function (row) {
-                  row.addEventListener("click", function () {
-                    const cid = row.getAttribute("data-city-pick-row");
-                    if (cid) {
-                      ctx.close();
-                      window.VayuApp.selectCity(cid);
-                    }
-                  });
-                });
-              }
+    window.VAYU_UI.openDialog({
+      title: "Traffic & Cities Grid",
+      subtitle: "Local arterial traffic pulse & live Indian station index (tap any city to switch).",
+      size: "lg",
+      returnFocusTo: triggerEl,
+      bodyHtml: buildContent(),
+      onMount: function (ctx) {
+        function bindTc() {
+          ctx.bodyEl.querySelectorAll(".dlg-tc-tab").forEach(function (tabBtn) {
+            tabBtn.addEventListener("click", function () {
+              activeTab = tabBtn.getAttribute("data-tc-tab");
+              ctx.setBody(buildContent());
               bindTc();
-            }
+            });
+          });
+          ctx.bodyEl.querySelectorAll(".dlg-city-row").forEach(function (row) {
+            row.addEventListener("click", function () {
+              const cid = row.getAttribute("data-city-pick-row");
+              if (cid) {
+                ctx.close();
+                window.VayuApp.selectCity(cid);
+              }
+            });
           });
         }
+        bindTc();
+      }
+    });
+  }
 
-          function openPersonalizePromptDialog(triggerEl) {
-            if (!window.VAYU_UI) return;
-            window.VAYU_UI.openDialog({
-              title: "Personalize VayuWise",
-              subtitle: "Sign in with Google to tailor advisories, daily routines & articles.",
-              size: "sm",
-              returnFocusTo: triggerEl,
-              bodyHtml: `
+  function openPersonalizePromptDialog(triggerEl) {
+    if (!window.VAYU_UI) return;
+    window.VAYU_UI.openDialog({
+      title: "Personalize VayuWise",
+      subtitle: "Sign in with Google to tailor advisories, daily routines & articles.",
+      size: "sm",
+      returnFocusTo: triggerEl,
+      bodyHtml: `
         <div class="flex flex-col gap-3 text-body-sm text-on-surface-variant leading-relaxed">
           <p>Right now you are browsing general city-wide air quality advisories as a Guest.</p>
           <ul class="flex flex-col gap-1.5 text-on-surface font-label-sm text-[12px]">
@@ -652,85 +665,85 @@
           <div id="dlg-pers-error" class="hidden rounded-xl bg-error-container/50 text-on-error-container p-2.5 text-[12px]"></div>
         </div>
       `,
-              footerHtml: `<button id="dlg-pers-google-btn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-full bg-white text-[#181818] border border-outline-variant/75 font-label-md font-semibold shadow-xs hover:bg-[#f6f6f3]">Sign in with Google</button>`,
-              onMount: function (ctx) {
-                const gBtn = document.getElementById("dlg-pers-google-btn");
-                const errBox = document.getElementById("dlg-pers-error");
-                if (gBtn) {
-                  gBtn.addEventListener("click", async function () {
-                    if (!window.VAYU_DB || !window.VAYU_DB.signInWithGoogle) return;
-                    gBtn.disabled = true;
-                    const res = await window.VAYU_DB.signInWithGoogle();
-                    gBtn.disabled = false;
-                    if (!res.ok) {
-                      if (errBox) {
-                        errBox.textContent = res.error;
-                        errBox.classList.remove("hidden");
-                      }
-                      return;
-                    }
-                    ctx.close();
-                    if (res.redirecting) return;
-                    window.VAYU_STATE.setOnboarded(true);
-                    window.VayuApp.syncHeader();
-                    if (res.isNewUser || !window.VAYU_STATE.state.profile.onboardingCompleted) {
-                      window.VAYU_STATE.state.onboardingStep = 1;
-                      window.location.hash = "#onboarding";
-                    } else {
-                      render("");
-                    }
-                  });
-                }
+      footerHtml: `<button id="dlg-pers-google-btn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-full bg-white text-[#181818] border border-outline-variant/75 font-label-md font-semibold shadow-xs hover:bg-[#f6f6f3]">Sign in with Google</button>`,
+      onMount: function (ctx) {
+        const gBtn = document.getElementById("dlg-pers-google-btn");
+        const errBox = document.getElementById("dlg-pers-error");
+        if (gBtn) {
+          gBtn.addEventListener("click", async function () {
+            if (!window.VAYU_DB || !window.VAYU_DB.signInWithGoogle) return;
+            gBtn.disabled = true;
+            const res = await window.VAYU_DB.signInWithGoogle();
+            gBtn.disabled = false;
+            if (!res.ok) {
+              if (errBox) {
+                errBox.textContent = res.error;
+                errBox.classList.remove("hidden");
               }
-            });
-          }
+              return;
+            }
+            ctx.close();
+            if (res.redirecting) return;
+            window.VAYU_STATE.setOnboarded(true);
+            window.VayuApp.syncHeader();
+            if (res.isNewUser || !window.VAYU_STATE.state.profile.onboardingCompleted) {
+              window.VAYU_STATE.state.onboardingStep = 1;
+              window.location.hash = "#onboarding";
+            } else {
+              render("");
+            }
+          });
+        }
+      }
+    });
+  }
 
-          function renderForecastSubScreen(container, city, t, state) {
-            container.innerHTML = `
+  function renderForecastSubScreen(container, city, t, state) {
+    container.innerHTML = `
       <div class="max-w-[960px] mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         ${window.VAYU_UI.renderSubScreenHeader({
-          parentHash: "#dashboard",
-          breadcrumbs: [{ label: "Dashboard", href: "#dashboard" }, { label: "24-Hour Forecast" }],
-          title: `24 - Hour Smog & Clean - Window Forecast`,
-          subtitle: `${ city.name } · Hourly boundary - layer dispersion curve.`
-        })}
+      parentHash: "#dashboard",
+      breadcrumbs: [{ label: "Dashboard", href: "#dashboard" }, { label: "24-Hour Forecast" }],
+      title: `24 - Hour Smog & Clean - Window Forecast`,
+      subtitle: `${city.name} · Hourly boundary - layer dispersion curve.`
+    })}
         <section class="bg-surface-container-lowest p-space-lg rounded-2xl">${buildForecastBodyHtml(t, state)}</section>
       </div>
     `;
-            window.VAYU_UI.bindSubScreenBackButtons(container, "#dashboard");
-                container.querySelectorAll(".dash-hour-bar").forEach(function (bar) {
-                  bar.addEventListener("click", function () {
-                    state.selectedHourIdx = parseInt(bar.getAttribute("data-hour-idx"), 10);
-                    renderForecastSubScreen(container, city, t, state);
-                  });
-                });
-              }
+    window.VAYU_UI.bindSubScreenBackButtons(container, "#dashboard");
+    container.querySelectorAll(".dash-hour-bar").forEach(function (bar) {
+      bar.addEventListener("click", function () {
+        state.selectedHourIdx = parseInt(bar.getAttribute("data-hour-idx"), 10);
+        renderForecastSubScreen(container, city, t, state);
+      });
+    });
+  }
 
   function render(subRoute) {
-                  const container = document.getElementById("page-dashboard");
-                  if (!container) return;
+    const container = document.getElementById("page-dashboard");
+    if (!container) return;
 
-                  const { state, getCity, getTelemetry, getTraffic, isActionDone, isPersonalizedMode } = window.VAYU_STATE;
-                  const city = getCity();
-                  const t = getTelemetry();
-                  const traffic = getTraffic(city.id);
-                  const liveStatus = window.VAYU_LIVE ? window.VAYU_LIVE.getStatus() : { isLive: false };
-                  const isPersonalized = isPersonalizedMode();
+    const { state, getCity, getTelemetry, getTraffic, isActionDone, isPersonalizedMode } = window.VAYU_STATE;
+    const city = getCity();
+    const t = getTelemetry();
+    const traffic = getTraffic(city.id);
+    const liveStatus = window.VAYU_LIVE ? window.VAYU_LIVE.getStatus() : { isLive: false };
+    const isPersonalized = isPersonalizedMode();
 
-                  if (subRoute === "forecast") {
-                    renderForecastSubScreen(container, city, t, state);
-                    return;
-                  }
+    if (subRoute === "forecast") {
+      renderForecastSubScreen(container, city, t, state);
+      return;
+    }
 
-                  const effAqi = previewAqi !== null ? previewAqi : t.aqi;
-                  const effTelemetry = Object.assign({}, t, { aqi: effAqi });
-                  const tierMeta = getAqiTierMeta(effAqi);
-                  const hasAqi = effAqi != null;
-                  const pointerPct = hasAqi ? getGaugePointerPercent(effAqi).toFixed(1) : "3.5";
+    const effAqi = previewAqi !== null ? previewAqi : t.aqi;
+    const effTelemetry = Object.assign({}, t, { aqi: effAqi });
+    const tierMeta = getAqiTierMeta(effAqi);
+    const hasAqi = effAqi != null;
+    const pointerPct = hasAqi ? getGaugePointerPercent(effAqi).toFixed(1) : "3.5";
 
-                  const coreAdvisory = window.VAYU_RECO
-                    ? window.VAYU_RECO.getHeroCoreAdvisory(city, effTelemetry, state.profile, isPersonalized)
-                    : t.categoryDesc;
+    const coreAdvisory = window.VAYU_RECO
+      ? window.VAYU_RECO.getHeroCoreAdvisory(city, effTelemetry, state.profile, isPersonalized)
+      : t.categoryDesc;
 
     const routines = window.VAYU_RECO
       ? window.VAYU_RECO.getSuggestiveRoutines(city, effTelemetry, state.profile, isPersonalized)
@@ -746,44 +759,51 @@
         id: "dock-routines-btn",
         icon: "checklist",
         label: "Suggestive Routines",
-        sub: routines.length ? `${ doneRoutinesCount }/${routines.length} Completed` : "Daily Checklist"
-                },
-                {
-                  id: "dock-articles-btn",
-                  icon: "menu_book",
-                  label: "Articles & Guides",
-                  sub: `${articles.length || 4} ${isPersonalized ? "Tailored Reads" : "Clean-Air Guides"}`
-                },
-                {
-                  id: "dock-pollutants-btn",
-                  icon: "airwave",
-                  label: "Pollutant Details",
-                  sub: `PM2.5 ${t.pm25 != null ? t.pm25 + " µg/m³" : "—"} · AI Brief`
-                },
-                {
-                  id: "dock-forecast-btn",
-                  icon: "schedule",
-                  label: "24h Forecast",
-                  sub: t.cleanWindowRange && !t.cleanWindowRange.includes("Syncing") ? t.cleanWindowRange : "Safest Window"
-                },
-                {
-                  id: "dock-traffic-btn",
-                  icon: "traffic",
-                  label: "Traffic & Cities",
-                  sub: traffic ? `${city.shortName} ${traffic.congestionPct}% Traffic` : "Corridors & Grid"
-                },
-                {
-                  id: "dock-profile-btn",
-                  icon: isPersonalized ? "tune" : "auto_awesome",
-                  label: isPersonalized ? "My Footprint & Profile" : "Personalize",
-                  sub: isPersonalized
-                    ? `${state.profile.familySizeTier || "2-3"} · ${state.profile.dailyElectricityTier || "5-12 kWh"}`
-                    : "Tailor via Google"
-                }
+        sub: routines.length ? `${doneRoutinesCount}/${routines.length} Completed` : "Daily Checklist"
+      },
+      {
+        id: "dock-articles-btn",
+        icon: "menu_book",
+        label: "Articles & Guides",
+        sub: `${articles.length || 4} ${isPersonalized ? "Tailored Reads" : "Clean-Air Guides"}`
+      },
+      {
+        id: "dock-pollutants-btn",
+        icon: "airwave",
+        label: "Pollutant Details",
+        sub: `PM2.5 ${t.pm25 != null ? t.pm25 + " µg/m³" : "—"} · AI Brief`
+      },
+      {
+        id: "dock-forecast-btn",
+        icon: "schedule",
+        label: "24h Forecast",
+        sub: t.cleanWindowRange && !t.cleanWindowRange.includes("Syncing") ? t.cleanWindowRange : "Safest Window"
+      },
+      {
+        id: "dock-traffic-btn",
+        icon: "traffic",
+        label: "Traffic & Cities",
+        sub: traffic ? `${city.shortName} ${traffic.congestionPct}% Traffic` : "Corridors & Grid"
+      },
+      {
+        id: "dock-profile-btn",
+        icon: isPersonalized ? "tune" : "auto_awesome",
+        label: isPersonalized ? "My Footprint & Profile" : "Personalize",
+        sub: isPersonalized
+          ? `${state.profile.familySizeTier || "2-3"} · ${state.profile.dailyElectricityTier || "5-12 kWh"}`
+          : "Tailor via Google"
+      }
     ];
 
-                      container.innerHTML = `
-                      <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg py-space-lg sm:py-space-xl flex flex-col gap-space-lg page-enter">
+    const workspaceButtons = [
+      { id: "ws-copilot-btn", hash: "#ai-assistant", icon: "neurology", label: "Smog Copilot" },
+      { id: "ws-impact-btn", hash: "#impact-tracker", icon: "vital_signs", label: "Impact Tracker" },
+      { id: "ws-community-btn", hash: "#community", icon: "groups", label: "Community Clean-Air" },
+      { id: "ws-settings-btn", hash: "#settings", icon: "settings", label: "Settings & AI Engine" }
+    ];
+
+    container.innerHTML = `
+                      <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg py-space-md sm:py-space-lg flex flex-col gap-4 sm:gap-5 page-enter">
                         <!-- Minimal Hero Card: Only Live AQI, Badge, Clean Scale Bar & Single-Line Core Advisory -->
                         <section
                           id="vayu-aqi-hero-card"
@@ -855,8 +875,8 @@
                             <!-- Compact 6-Tile Action Dock Directly Below Hero -->
                             <nav id="dash-action-dock" aria-label="Air Quality Tools & Guides" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                               ${dockButtons
-                                .map(function (b) {
-                                  return `
+        .map(function (b) {
+          return `
                 <button
                   id="${b.id}"
                   type="button"
@@ -872,53 +892,76 @@
                   <span class="font-body-sm text-[11.5px] text-on-surface-variant truncate">${b.sub}</span>
                 </button>
               `;
-                                })
-                                .join("")}
+        })
+        .join("")}
+                            </nav>
+
+                            <!-- 4-Button Workspace Bar Linking Directly to Dedicated Screens -->
+                            <nav id="dash-workspace-dock" aria-label="Workspace Windows" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                              ${workspaceButtons
+        .map(function (w) {
+          return `
+                <button
+                  id="${w.id}"
+                  type="button"
+                  data-route-hash="${w.hash}"
+                  class="dash-workspace-btn group bg-surface-container-lowest border border-outline-variant/45 hover:border-secondary/45 hover:bg-surface-container-low/70 rounded-2xl px-2.5 py-2.5 text-left flex items-center justify-between gap-1.5 transition-all shadow-[0_1px_4px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+                >
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="w-7 h-7 rounded-lg bg-surface-container-low group-hover:bg-secondary-container/50 flex items-center justify-center text-secondary shrink-0 transition-colors">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">${w.icon}</span>
+                    </span>
+                    <span class="font-label-md text-[12px] font-bold text-on-surface leading-tight truncate">${w.label}</span>
+                  </span>
+                  <span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary shrink-0 transition-colors" aria-hidden="true">chevron_right</span>
+                </button>
+              `;
+        })
+        .join("")}
                             </nav>
                           </div>
                           `;
 
-                          const rBtn = document.getElementById("dock-routines-btn");
-                          if (rBtn) rBtn.addEventListener("click", function () {openRoutinesDialog(city, effTelemetry, state, isPersonalized, rBtn); });
+    const rBtn = document.getElementById("dock-routines-btn");
+    if (rBtn) rBtn.addEventListener("click", function () { openRoutinesDialog(city, effTelemetry, state, isPersonalized, rBtn); });
 
-                              const aBtn = document.getElementById("dock-articles-btn");
-                              if (aBtn) aBtn.addEventListener("click", function () {openArticlesDialog(city, effTelemetry, state, isPersonalized, aBtn); });
+    const aBtn = document.getElementById("dock-articles-btn");
+    if (aBtn) aBtn.addEventListener("click", function () { openArticlesDialog(city, effTelemetry, state, isPersonalized, aBtn); });
 
-                            const pBtn = document.getElementById("dock-pollutants-btn");
-                            if (pBtn) pBtn.addEventListener("click", function () {openPollutantsDialog(city, effTelemetry, state, pBtn); });
+    const pBtn = document.getElementById("dock-pollutants-btn");
+    if (pBtn) pBtn.addEventListener("click", function () { openPollutantsDialog(city, effTelemetry, state, pBtn); });
 
-                            const fBtn = document.getElementById("dock-forecast-btn");
-                            if (fBtn) fBtn.addEventListener("click", function () {openForecastDialog(city, effTelemetry, state, fBtn); });
+    const fBtn = document.getElementById("dock-forecast-btn");
+    if (fBtn) fBtn.addEventListener("click", function () { openForecastDialog(city, effTelemetry, state, fBtn); });
 
-                          const tBtn = document.getElementById("dock-traffic-btn");
-                          if (tBtn) tBtn.addEventListener("click", function () {openTrafficCitiesDialog(city, effTelemetry, traffic, liveStatus, state, tBtn); });
+    const tBtn = document.getElementById("dock-traffic-btn");
+    if (tBtn) tBtn.addEventListener("click", function () { openTrafficCitiesDialog(city, effTelemetry, traffic, liveStatus, state, tBtn); });
 
-                              const profBtn = document.getElementById("dock-profile-btn");
-                              if (profBtn) {
-                                profBtn.addEventListener("click", function () {
-                                  if (isPersonalized && window.VAYU_PROFILE_MODAL) {
-                                    window.VAYU_PROFILE_MODAL.openMyProfileDialog(profBtn, function () { render(""); });
-                                  } else {
-                                    openPersonalizePromptDialog(profBtn);
-                                  }
-                                });
-                              }
+    const profBtn = document.getElementById("dock-profile-btn");
+    if (profBtn) {
+      profBtn.addEventListener("click", function () {
+        if (isPersonalized && window.VAYU_PROFILE_MODAL) {
+          window.VAYU_PROFILE_MODAL.openMyProfileDialog(profBtn, function () { render(""); });
+        } else {
+          openPersonalizePromptDialog(profBtn);
+        }
+      });
+    }
 
-                              if (
-                                t.aqi != null &&
-                                window.VAYU_AI &&
-                                window.VAYU_AI.hasLiveCredentials() &&
-                                !window.VAYU_AI.getCachedDashboardBrief(city, t, state.profile)
-                              ) {
-                                window.VAYU_AI.generateDashboardBrief(city, t, state.profile, false);
-                              }
-                            }
+    container.querySelectorAll(".dash-workspace-btn").forEach(function (wBtn) {
+      wBtn.addEventListener("click", function () {
+        const targetHash = wBtn.getAttribute("data-route-hash");
+        if (targetHash) window.location.hash = targetHash;
+      });
+    });
+
+  }
 
   window.VAYU_PAGES = window.VAYU_PAGES || {};
-                          window.VAYU_PAGES.dashboard = {
-                            render,
-                            applyHeroAqiVisuals,
-                            getPreviewAqi: function () { return previewAqi; },
-                          PRESETS
+  window.VAYU_PAGES.dashboard = {
+    render,
+    applyHeroAqiVisuals,
+    getPreviewAqi: function () { return previewAqi; },
+    PRESETS
   };
 })(window);
