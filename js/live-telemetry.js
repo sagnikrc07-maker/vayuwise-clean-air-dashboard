@@ -3,6 +3,7 @@
 
   const CACHE_KEY = "vayuwise_live_cache_v2";
   const TOMTOM_KEY_STORAGE = "vayuwise_tomtom_key";
+  const GMAPS_KEY_STORAGE = "vayuwise_gmaps_key";
   const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
   // Compute US EPA PM2.5 AQI only when an API omits precomputed us_aqi
@@ -59,6 +60,32 @@
         window.localStorage.setItem(TOMTOM_KEY_STORAGE, clean);
       } else {
         window.localStorage.removeItem(TOMTOM_KEY_STORAGE);
+      }
+    } catch (e) { }
+  }
+
+  function getGoogleMapsKey() {
+    try {
+      const local = window.localStorage.getItem(GMAPS_KEY_STORAGE);
+      if (local && local.trim()) return local.trim();
+    } catch (e) { }
+    if (
+      window.VAYU_MAPS_API_KEY &&
+      window.VAYU_MAPS_API_KEY.trim() &&
+      window.VAYU_MAPS_API_KEY !== "YOUR_GOOGLE_MAPS_API_KEY"
+    ) {
+      return window.VAYU_MAPS_API_KEY.trim();
+    }
+    return null;
+  }
+
+  function setGoogleMapsKey(key) {
+    try {
+      const clean = (key || "").trim();
+      if (clean) {
+        window.localStorage.setItem(GMAPS_KEY_STORAGE, clean);
+      } else {
+        window.localStorage.removeItem(GMAPS_KEY_STORAGE);
       }
     } catch (e) { }
   }
@@ -528,44 +555,164 @@
     return liveTraffic[cityId] || null;
   }
 
-  async function reverseGeocodeCoords(lat, lon) {
+  function differsText(a, b) {
+    return Boolean(a && b && a.trim().toLowerCase() !== b.trim().toLowerCase());
+  }
+
+  // Shared formatting schema across Google Maps Geocoding API and fallback reverse-geocoders:
+  // Prefers "Sublocality, Locality" (e.g. "Salt Lake, Kolkata") or "Locality, State" (e.g. "North Dumdum, West Bengal")
+  function formatLocationLabel(parts) {
+    const subloc = (parts.subloc || "").trim();
+    const loc = (parts.loc || "").trim();
+    const admin1 = (parts.admin1 || "").trim();
+    const country = (parts.country || "").trim();
+
+    let displayName = "";
+    let shortName = "";
+    if (subloc && loc && differsText(subloc, loc)) {
+      displayName = `${subloc}, ${loc}`;
+      shortName = subloc;
+    } else if (loc && admin1 && differsText(loc, admin1)) {
+      displayName = `${loc}, ${admin1}`;
+      shortName = loc;
+    } else if (subloc && admin1 && differsText(subloc, admin1)) {
+      displayName = `${subloc}, ${admin1}`;
+      shortName = subloc;
+    } else {
+      displayName = loc || subloc || admin1 || country || "Live Location";
+      shortName = displayName;
+    }
+
+    return {
+      source: parts.source || "reverse-geocode",
+      city: loc || subloc || admin1 || "Live Location",
+      locality: subloc || loc || displayName,
+      shortName,
+      region: admin1 || country || "Local Area",
+      country,
+      displayName
+    };
+  }
+
+  function extractGoogleMapsComponents(results) {
+    const picked = {};
+    const priorityTypes = [
+      "sublocality_level_1",
+      "neighborhood",
+      "sublocality_level_2",
+      "sublocality",
+      "locality",
+      "postal_town",
+      "administrative_area_level_2",
+      "administrative_area_level_1",
+      "country"
+    ];
+    for (let rIdx = 0; rIdx < Math.min(4, results.length); rIdx++) {
+      const comps = (results[rIdx] && results[rIdx].address_components) || [];
+      for (let tIdx = 0; tIdx < priorityTypes.length; tIdx++) {
+        const typeKey = priorityTypes[tIdx];
+        if (picked[typeKey]) continue;
+        const found = comps.find(function (c) {
+          return Array.isArray(c.types) && c.types.indexOf(typeKey) >= 0;
+        });
+        if (found && found.long_name) {
+          picked[typeKey] = found.long_name;
+        }
+      }
+    }
+    return formatLocationLabel({
+      source: "google-maps",
+      subloc: picked.sublocality_level_1 || picked.neighborhood || picked.sublocality_level_2 || picked.sublocality,
+      loc: picked.locality || picked.postal_town || picked.administrative_area_level_2,
+      admin1: picked.administrative_area_level_1,
+      country: picked.country
+    });
+  }
+
+  async function reverseGeocodeGoogleMaps(lat, lon, apiKey) {
+    if (!apiKey) return null;
     try {
-      const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=en`;
+      const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(lat)},${encodeURIComponent(lon)}&key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url);
       if (!res.ok) return null;
-      const g = await res.json();
-      const locality = g.locality || g.city || g.principalSubdivision || "";
-      const city = g.city || g.locality || g.principalSubdivision || "Your Location";
-      const country = g.countryCode || g.countryName || "";
-      const region = g.principalSubdivision || "";
-      return {
-        city,
-        locality,
-        region,
-        country,
-        displayName: country ? `${city}, ${country}` : city
-      };
+      const data = await res.json();
+      if (!data || data.status !== "OK" || !Array.isArray(data.results) || data.results.length === 0) {
+        return null;
+      }
+      return extractGoogleMapsComponents(data.results);
     } catch (e) {
       return null;
     }
   }
 
+  async function reverseGeocodeBigDataCloud(lat, lon) {
+    try {
+      const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=en`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const g = await res.json();
+      if (!g) return null;
+      return formatLocationLabel({
+        source: "bigdatacloud",
+        subloc: g.locality || "",
+        loc: g.city || "",
+        admin1: g.principalSubdivision || "",
+        country: g.countryName || g.countryCode || ""
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function reverseGeocodeNominatim(lat, lon) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=14&accept-language=en`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const d = await res.json();
+      const addr = (d && d.address) || {};
+      return formatLocationLabel({
+        source: "nominatim",
+        subloc: addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || "",
+        loc: addr.city || addr.town || addr.village || addr.municipality || "",
+        admin1: addr.state || "",
+        country: addr.country || ""
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function reverseGeocodeCoords(lat, lon) {
+    const gmapsKey = getGoogleMapsKey();
+    if (gmapsKey) {
+      const gmapsMeta = await reverseGeocodeGoogleMaps(lat, lon, gmapsKey);
+      if (gmapsMeta && gmapsMeta.displayName) return gmapsMeta;
+    }
+    const bdcMeta = await reverseGeocodeBigDataCloud(lat, lon);
+    if (bdcMeta && bdcMeta.displayName && bdcMeta.displayName !== "Live Location") return bdcMeta;
+    const nomMeta = await reverseGeocodeNominatim(lat, lon);
+    return nomMeta || bdcMeta;
+  }
+
   function buildDynamicCityFromCoords(lat, lon, meta, detectedVia) {
-    const shortName = (meta && (meta.city || meta.locality)) || "Live Location";
+    const displayName = (meta && meta.displayName) || `Location (${Number(lat).toFixed(2)}, ${Number(lon).toFixed(2)})`;
+    const shortName = (meta && meta.shortName) || displayName;
     const locality = (meta && meta.locality) || shortName;
     const region = (meta && meta.region) || (meta && meta.country) || "Local Area";
-    const displayName = (meta && meta.displayName) || `${shortName} (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
     return {
       id: "live",
       isLiveLocation: true,
-      detectedVia: detectedVia || "ip",
+      detectedVia: detectedVia || "gps",
+      geocodeSource: (meta && meta.source) || "reverse-geocode",
+      googleMapsLabel: displayName,
       name: displayName,
       shortName,
       region,
       lat: Number(lat),
       lon: Number(lon),
       trafficPoint: `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`,
-      station: `${locality !== shortName ? locality + ", " : ""}${shortName} (${detectedVia === "gps" ? "Live GPS" : "Live Web Location"})`,
+      station: `${displayName} · Live Browser GPS`,
       cluster: `${shortName} Local Zone`,
       neighborhoodFilterLabel: `${shortName} Neighborhoods`,
       neighborhoods: [`All ${shortName}`, `${locality} Sector`, "Main Arterial Zone", "Residential Blocks"],
@@ -578,117 +725,155 @@
     };
   }
 
-  function tryBrowserGeolocation() {
+  function tryBrowserGeolocation(timeoutMs) {
+    const ms = timeoutMs || 8000;
     return new Promise(function (resolve) {
       if (!navigator.geolocation) {
-        resolve(null);
+        resolve({ ok: false, reason: "unavailable" });
         return;
       }
       let settled = false;
       const timer = setTimeout(function () {
         if (!settled) {
           settled = true;
-          resolve(null);
+          resolve({ ok: false, reason: "timeout" });
         }
-      }, 4500);
+      }, ms + 250);
       navigator.geolocation.getCurrentPosition(
         function (pos) {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
           resolve({
+            ok: true,
             lat: pos.coords.latitude,
             lon: pos.coords.longitude,
             via: "gps"
           });
         },
-        function () {
+        function (err) {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          resolve(null);
+          const code = err && err.code;
+          const reason = code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable";
+          resolve({ ok: false, reason });
         },
-        { enableHighAccuracy: false, timeout: 4000, maximumAge: 300000 }
+        { enableHighAccuracy: false, timeout: ms, maximumAge: 300000 }
       );
     });
   }
 
-  async function tryIpGeolocation() {
-    try {
-      const res = await fetch("https://get.geojs.io/v1/ip/geo.json");
-      if (!res.ok) return null;
-      const d = await res.json();
-      const lat = parseFloat(d.latitude);
-      const lon = parseFloat(d.longitude);
-      if (isNaN(lat) || isNaN(lon)) return null;
-      const city = d.city || d.region || "Live Location";
-      const country = d.country_code || d.country || "";
-      return {
-        lat,
-        lon,
-        via: "ip",
-        meta: {
-          city,
-          locality: city,
-          region: d.region || country,
-          country,
-          displayName: country ? `${city}, ${country}` : city
-        }
-      };
-    } catch (e) {
-      return null;
-    }
+  function distanceKm(lat1, lon1, lat2, lon2) {
+    const toRad = function (d) { return (d * Math.PI) / 180; };
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
   async function detectAndSyncUserLocation(options) {
     const opts = options || {};
     const switchActive = opts.switchActive !== false;
-    let coords = opts.promptGps !== false ? await tryBrowserGeolocation() : null;
-    let meta = null;
+    const timeoutMs = opts.timeoutMs || 8000;
+    const geo = await tryBrowserGeolocation(timeoutMs);
 
-    if (coords) {
-      meta = await reverseGeocodeCoords(coords.lat, coords.lon);
-    } else if (opts.forceIpFallback !== false) {
-      const ipGeo = await tryIpGeolocation();
-      if (ipGeo) {
-        coords = { lat: ipGeo.lat, lon: ipGeo.lon, via: "ip" };
-        meta = ipGeo.meta;
+    if (!geo.ok) {
+      // Case B: Silently and gracefully fall back to New Delhi (28.6139, 77.2090) without error modals
+      if (opts.applyDefaultOnFail !== false && window.VAYU_STATE && window.VAYU_STATE.setDefaultLocationFallback) {
+        window.VAYU_STATE.setDefaultLocationFallback();
       }
+      status.locationNote = "New Delhi (Default)";
+      if (opts.fetchTelemetry !== false) {
+        await Promise.all([
+          fetchAllCitiesLive(false),
+          fetchCityHourlyLive("delhi", true)
+        ]);
+      }
+      return {
+        ok: false,
+        mode: "default",
+        reason: geo.reason,
+        city: window.VAYU_DATA.CITIES.delhi
+      };
     }
 
-    if (!coords) {
-      return { ok: false, error: "Could not detect live location automatically." };
-    }
-
-    const cityObj = buildDynamicCityFromCoords(coords.lat, coords.lon, meta, coords.via);
+    // Case A: User allowed location sharing -> reverse-geocode (Google Maps primary / secondary fallback)
+    const meta = await reverseGeocodeCoords(geo.lat, geo.lon);
+    const cityObj = buildDynamicCityFromCoords(geo.lat, geo.lon, meta, "gps");
     if (window.VAYU_STATE && window.VAYU_STATE.setLiveLocation) {
       window.VAYU_STATE.setLiveLocation(cityObj, switchActive);
     }
-    status.locationNote = `${coords.via === "gps" ? "GPS" : "Live IP"} · ${cityObj.name}`;
+    status.locationNote = `Live · ${cityObj.name}`;
 
-    await Promise.all([
-      fetchAllCitiesLive(true),
-      fetchCityHourlyLive("live", true)
-    ]);
+    if (opts.fetchTelemetry !== false) {
+      await Promise.all([
+        fetchAllCitiesLive(true),
+        fetchCityHourlyLive("live", true)
+      ]);
+    }
 
-    return { ok: true, city: cityObj, via: coords.via };
+    return { ok: true, mode: "live", city: cityObj, via: "gps" };
+  }
+
+  async function maybeRefreshLiveInBackground(onUpdate) {
+    if (!window.VAYU_STATE) return;
+    const st = window.VAYU_STATE.state;
+    if (st.locationMode !== "live") return;
+
+    let permState = "unknown";
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const perm = await navigator.permissions.query({ name: "geolocation" });
+        permState = perm.state;
+      }
+    } catch (e) {}
+
+    if (permState === "denied") {
+      window.VAYU_STATE.setDefaultLocationFallback();
+      await fetchCityHourlyLive("delhi", true);
+      if (typeof onUpdate === "function") onUpdate();
+      return;
+    }
+
+    if (permState === "granted") {
+      const geo = await tryBrowserGeolocation(8000);
+      if (!geo.ok) return;
+      const cur = st.liveLocation;
+      const movedKm = cur && typeof cur.lat === "number" ? distanceKm(cur.lat, cur.lon, geo.lat, geo.lon) : 999;
+      if (movedKm > 1.5 || !cur || !cur.googleMapsLabel) {
+        const meta = await reverseGeocodeCoords(geo.lat, geo.lon);
+        const cityObj = buildDynamicCityFromCoords(geo.lat, geo.lon, meta, "gps");
+        window.VAYU_STATE.setLiveLocation(cityObj, true);
+        await Promise.all([fetchAllCitiesLive(true), fetchCityHourlyLive("live", true)]);
+        if (typeof onUpdate === "function") onUpdate();
+      }
+    }
   }
 
   function getStatus() {
     return Object.assign({}, status, {
       hasTomTomKey: Boolean(getTomTomKey()),
+      hasGoogleMapsKey: Boolean(getGoogleMapsKey()),
       citiesCount: Object.keys(window.VAYU_DATA.CITIES).length
     });
   }
 
   window.VAYU_LIVE = {
     detectAndSyncUserLocation,
+    maybeRefreshLiveInBackground,
     fetchAllCitiesLive,
     fetchCityHourlyLive,
     getCityLiveTelemetry,
     getCityTraffic,
     getStatus,
     getTomTomKey,
-    setTomTomKey
+    setTomTomKey,
+    getGoogleMapsKey,
+    setGoogleMapsKey,
+    reverseGeocodeCoords
   };
 })(window);

@@ -5,10 +5,17 @@
     const container = document.getElementById("page-auth");
     if (!container) return;
 
-    const { state, getCity, getTelemetry, saveState } = window.VAYU_STATE;
-    const city = getCity();
+    const {
+      state,
+      getTelemetry,
+      getHeaderLocationLabel,
+      setOnboarded,
+      saveState
+    } = window.VAYU_STATE;
     const t = getTelemetry();
+    const locMeta = getHeaderLocationLabel();
     const user = state.user;
+    const isDark = state.theme === "dark";
 
     const googleLogoSvg = `
       <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -19,109 +26,157 @@
       </svg>
     `;
 
-    const signedInBlock = user
+    const locBadgeColor = locMeta.isLocating
+      ? "bg-secondary/70 animate-pulse"
+      : locMeta.mode === "live"
+        ? "bg-secondary"
+        : "bg-outline";
+
+    const aqiBadgeHtml = !locMeta.isLocating && t.aqi != null
+      ? `<span class="font-label-sm text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full ${t.aqi > 200 ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"}">AQI ${t.aqi}</span>`
+      : "";
+
+    const locPillInnerHtml = `
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-full ${locBadgeColor} shrink-0" aria-hidden="true"></span>
+        <span id="auth-location-label" class="font-label-sm text-[12px] font-semibold text-on-surface truncate ${locMeta.isLocating ? "animate-pulse" : ""}">
+          ${locMeta.text}
+        </span>
+      </div>
+      ${aqiBadgeHtml}
+    `;
+
+    const actionBlockHtml = user
       ? `
-        <div class="flex flex-col gap-space-md bg-surface-container-low rounded-xl p-space-md">
-          <div class="flex items-center gap-space-md">
+        <div class="flex flex-col gap-3 bg-surface-container-low/80 rounded-2xl p-4">
+          <div class="flex items-center gap-3">
             ${user.photoURL
-        ? `<img src="${user.photoURL}" alt="${user.displayName || "User"}" class="w-12 h-12 rounded-full object-cover shadow-sm" />`
-        : `<div class="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline-sm font-bold">${window.VAYU_STATE.getUserInitials()}</div>`
-      }
-            <div class="flex flex-col min-w-0">
-              <span class="font-headline-sm text-headline-sm font-bold text-on-surface truncate">${user.displayName || "Signed-in User"}</span>
-              <span class="font-body-sm text-body-sm text-on-surface-variant truncate">${user.email || ""}</span>
+              ? `<img src="${user.photoURL}" alt="${user.displayName || "User"}" class="w-11 h-11 rounded-full object-cover shadow-xs" />`
+              : `<div class="w-11 h-11 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-headline-sm font-bold">${window.VAYU_STATE.getUserInitials()}</div>`
+            }
+            <div class="flex flex-col min-w-0 text-left">
+              <span class="font-label-md font-bold text-on-surface truncate">${user.displayName || "Signed-in User"}</span>
+              <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${user.email || ""}</span>
             </div>
           </div>
-          <div class="flex flex-col sm:flex-row gap-space-sm pt-1">
-            <a href="${state.profile.onboardingCompleted ? "#dashboard" : "#onboarding"}" class="flex-1 flex items-center justify-center gap-2 px-space-lg py-2.5 rounded-full bg-primary text-on-primary font-label-md font-semibold hover:opacity-90 transition-opacity">
-              <span>${state.profile.onboardingCompleted ? "Open Clean-Air Dashboard" : "Complete Household Setup"}</span>
-              <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          <div class="flex flex-col gap-2 pt-1">
+            <a id="auth-open-dash-btn" href="#dashboard" class="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-secondary text-on-secondary font-label-md font-semibold hover:opacity-90 transition-opacity">
+              <span>Open Dashboard</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
             </a>
-            <button id="auth-signout-btn" type="button" class="px-space-md py-2.5 rounded-full bg-surface-container-lowest text-on-surface font-label-md font-semibold hover:bg-surface-container transition-colors">
+            <button id="auth-signout-btn" type="button" class="w-full py-2.5 rounded-full border border-outline-variant/65 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-label-md text-label-md font-semibold transition-colors">
               Sign Out
             </button>
           </div>
         </div>
       `
       : `
-        <div class="flex flex-col gap-space-md">
+        <div class="flex flex-col gap-2.5">
           <button
             id="auth-google-btn"
             type="button"
-            class="w-full flex items-center justify-center gap-3 px-space-lg py-3.5 rounded-full bg-surface-container-lowest border border-outline-variant/80 text-on-surface font-label-md text-label-md font-semibold shadow-sm hover:bg-surface-container-low transition-colors"
+            class="w-full flex items-center justify-center gap-3 px-5 py-3 rounded-full bg-white text-[#181818] border border-outline-variant/75 font-label-md text-label-md font-semibold shadow-sm hover:bg-[#f6f6f3] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             ${googleLogoSvg}
-            <span>Continue with Google</span>
+            <span>Sign in with Google</span>
           </button>
-
-          <div id="auth-error-box" class="hidden rounded-xl bg-error-container/50 text-on-error-container p-space-md font-body-sm text-body-sm leading-relaxed"></div>
-
-          <div class="flex items-center gap-space-sm">
-            <div class="flex-1 h-px bg-surface-container-highest"></div>
-            <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">or</span>
-            <div class="flex-1 h-px bg-surface-container-highest"></div>
-          </div>
 
           <button
             id="auth-guest-btn"
             type="button"
-            class="w-full flex items-center justify-center gap-2 px-space-lg py-3 rounded-full bg-primary-container text-on-primary font-label-md text-label-md font-semibold hover:opacity-90 transition-opacity"
+            class="w-full flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-transparent border border-outline-variant/65 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/75 font-label-md text-label-md font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span>Continue as Guest</span>
-            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
           </button>
+
+          <div id="auth-error-box" class="hidden rounded-xl bg-error-container/50 text-on-error-container px-3.5 py-2.5 font-body-sm text-[12px] leading-relaxed text-left"></div>
         </div>
       `;
 
     container.innerHTML = `
-      <div class="w-full max-w-lg mx-auto py-space-lg page-enter">
-        <section class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
-          <div class="flex flex-col items-center text-center gap-space-sm">
-            <div class="w-14 h-14 rounded-2xl bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shadow-xs overflow-hidden">
-              <img alt="VayuWise Emblem" src="assets/vayuwise-icon.png" class="w-12 h-12 object-contain" />
+      <div class="relative min-h-[100dvh] w-full flex items-center justify-center px-4 pt-14 pb-5 sm:py-6 overflow-hidden bg-surface">
+        <!-- Subtle Blurred Atmospheric Dashboard Preview Backdrop -->
+        <div class="pointer-events-none select-none fixed inset-0 flex items-center justify-center overflow-hidden opacity-45 dark:opacity-35" aria-hidden="true">
+          <div class="w-full max-w-4xl px-6 scale-105 blur-[18px] flex flex-col gap-4">
+            <div class="rounded-3xl p-8 bg-gradient-to-br from-emerald-500/18 via-teal-500/10 to-surface-container-lowest border border-secondary/20 flex flex-col gap-5">
+              <div class="flex items-center justify-between">
+                <div class="h-3 w-40 rounded-full bg-secondary/25"></div>
+                <div class="h-3 w-24 rounded-full bg-secondary/30"></div>
+              </div>
+              <div class="flex items-baseline gap-4">
+                <div class="h-14 w-28 rounded-2xl bg-on-surface/15"></div>
+                <div class="h-6 w-24 rounded-full bg-secondary/35"></div>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-700 opacity-65"></div>
+              <div class="grid grid-cols-3 gap-3">
+                <div class="h-20 rounded-xl bg-surface-container-lowest/75"></div>
+                <div class="h-20 rounded-xl bg-surface-container-lowest/75"></div>
+                <div class="h-20 rounded-xl bg-surface-container-lowest/75"></div>
+              </div>
             </div>
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">VayuWise Atmospheric Intelligence</span>
-            <h1 class="font-headline-md text-headline-md font-bold text-on-surface tracking-tight">
-              ${user ? "Welcome back to VayuWise" : "Sign in to personalize your clean-air plan"}
-            </h1>
-            <p class="font-body-sm text-body-sm text-on-surface-variant max-w-md">
-              Create your household profile with member names, daily commute modes, and energy or fossil-fuel routines for tailored smog protection.
+            <div class="grid grid-cols-3 gap-4">
+              <div class="h-28 rounded-2xl bg-surface-container-lowest/80"></div>
+              <div class="h-28 rounded-2xl bg-surface-container-lowest/80"></div>
+              <div class="h-28 rounded-2xl bg-surface-container-lowest/80"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtle Corner Theme Toggle -->
+        <button
+          id="auth-theme-toggle-btn"
+          type="button"
+          aria-label="Toggle dark mode"
+          aria-pressed="${isDark ? "true" : "false"}"
+          title="${isDark ? "Switch to Light Theme" : "Switch to Dark Theme"}"
+          class="fixed top-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest/90 backdrop-blur-md border border-outline-variant/50 text-on-surface-variant hover:text-on-surface shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+        >
+          <span id="auth-theme-toggle-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">${isDark ? "light_mode" : "dark_mode"}</span>
+          <span id="auth-theme-toggle-text" class="font-label-sm text-label-sm font-semibold">${isDark ? "Light" : "Dark"}</span>
+        </button>
+
+        <!-- Elevated Centered Welcome Card -->
+        <section
+          id="auth-welcome-card"
+          class="relative z-10 w-full max-w-[420px] rounded-3xl bg-surface-container-lowest/95 backdrop-blur-xl border border-outline-variant/45 shadow-[0_20px_56px_rgba(0,0,0,0.08)] p-6 sm:p-8 flex flex-col gap-5 text-center page-enter"
+        >
+          <!-- Brand Header -->
+          <div class="flex flex-col items-center gap-2.5">
+            <div class="flex items-center justify-center gap-2.5">
+              <div class="w-11 h-11 rounded-2xl bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shadow-xs overflow-hidden shrink-0">
+                <img alt="VayuWise Emblem" src="assets/vayuwise-icon.png" class="w-9 h-9 object-contain" />
+              </div>
+              <h1 class="font-headline-lg text-[1.85rem] leading-none font-extrabold tracking-tight text-on-surface">
+                VayuWise
+              </h1>
+            </div>
+            <p class="font-body-sm text-[13.5px] sm:text-body-sm text-on-surface-variant leading-relaxed max-w-[340px]">
+              Real-time smog intelligence, localized AQI advisories, and clean-air windows for your neighborhood.
             </p>
           </div>
 
-          <!-- Live City Context Pill -->
-          <div class="flex items-center justify-between gap-space-sm bg-surface-container-low px-space-md py-2.5 rounded-xl">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full ${t.aqi == null ? "bg-outline" : t.aqi > 150 ? "bg-error" : "bg-secondary"} shrink-0"></span>
-              <span class="font-label-md text-label-md font-semibold text-on-surface truncate">${city.name}</span>
-            </div>
-            <span class="font-label-sm text-label-sm font-bold tabular-nums px-2.5 py-0.5 rounded-full ${t.aqi == null
-        ? "bg-surface-container-high text-on-surface-variant"
-        : t.aqi > 200
-          ? "bg-error-container text-on-error-container"
-          : "bg-secondary-container text-on-secondary-container"
-      }">${t.aqi != null ? "Live AQI " + t.aqi : "Syncing Live AQI..."}</span>
+          <!-- Non-Blocking Live Location Status Pill -->
+          <div id="auth-location-pill" class="flex items-center justify-between gap-2 bg-surface-container-low/85 border border-outline-variant/35 px-3.5 py-2 rounded-full">
+            ${locPillInnerHtml}
           </div>
 
-          ${signedInBlock}
+          <!-- Primary & Secondary Stacked Actions -->
+          ${actionBlockHtml}
 
-          <div class="grid grid-cols-3 gap-space-sm pt-space-xs border-t border-surface-container text-center">
-            <div class="flex flex-col items-center gap-1">
-              <span class="material-symbols-outlined text-[18px] text-secondary">group</span>
-              <span class="font-label-sm text-[11px] text-on-surface-variant">Household Members</span>
-            </div>
-            <div class="flex flex-col items-center gap-1">
-              <span class="material-symbols-outlined text-[18px] text-secondary">commute</span>
-              <span class="font-label-sm text-[11px] text-on-surface-variant">Daily Commutes</span>
-            </div>
-            <div class="flex flex-col items-center gap-1">
-              <span class="material-symbols-outlined text-[18px] text-secondary">local_fire_department</span>
-              <span class="font-label-sm text-[11px] text-on-surface-variant">Fuel &amp; Energy Routines</span>
-            </div>
-          </div>
+          <!-- Subtle Micro-Copy Footer -->
+          <p class="font-body-sm text-[11.5px] text-on-surface-variant/85 leading-snug">
+            Location is used solely to fetch live hyper-local air quality data (defaults to New Delhi if skipped).
+          </p>
         </section>
       </div>
     `;
+
+    const themeBtn = document.getElementById("auth-theme-toggle-btn");
+    if (themeBtn) {
+      themeBtn.addEventListener("click", function () {
+        window.VayuApp.toggleTheme();
+      });
+    }
 
     const googleBtn = document.getElementById("auth-google-btn");
     const errBox = document.getElementById("auth-error-box");
@@ -146,14 +201,16 @@
         }
         if (res.redirecting) return;
 
+        setOnboarded(true);
+        saveState();
         window.VayuApp.syncHeader();
-        if (res.isNewUser) {
+        if (res.isNewUser || !state.profile.onboardingCompleted) {
           state.onboardingStep = 1;
           window.location.hash = "#onboarding";
-          window.VayuApp.showToast("Signed in with Google! Set up your household profile.");
+          window.VayuApp.showToast("Signed in! Personalize VayuWise in 4 quick steps");
         } else {
           window.location.hash = "#dashboard";
-          window.VayuApp.showToast("Signed in as " + (res.user.displayName || res.user.email));
+          window.VayuApp.showToast("Welcome back, " + (res.user.displayName || res.user.email || "Google User"));
         }
       });
     }
@@ -161,15 +218,12 @@
     const guestBtn = document.getElementById("auth-guest-btn");
     if (guestBtn) {
       guestBtn.addEventListener("click", function () {
+        state.user = null;
         state.guestMode = true;
+        setOnboarded(true);
         saveState();
         window.VayuApp.syncHeader();
-        if (!state.profile.onboardingCompleted) {
-          state.onboardingStep = 1;
-          window.location.hash = "#onboarding";
-        } else {
-          window.location.hash = "#dashboard";
-        }
+        window.location.hash = "#dashboard";
       });
     }
 
@@ -186,6 +240,30 @@
     }
   }
 
+  function syncLocationPill() {
+    const pill = document.getElementById("auth-location-pill");
+    if (!pill || !window.VAYU_STATE) return;
+    const t = window.VAYU_STATE.getTelemetry();
+    const locMeta = window.VAYU_STATE.getHeaderLocationLabel();
+    const dotCls = locMeta.isLocating
+      ? "bg-secondary/70 animate-pulse"
+      : locMeta.mode === "live"
+        ? "bg-secondary"
+        : "bg-outline";
+    const aqiHtml = !locMeta.isLocating && t.aqi != null
+      ? `<span class="font-label-sm text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full ${t.aqi > 200 ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"}">AQI ${t.aqi}</span>`
+      : "";
+    pill.innerHTML = `
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-full ${dotCls} shrink-0" aria-hidden="true"></span>
+        <span id="auth-location-label" class="font-label-sm text-[12px] font-semibold text-on-surface truncate ${locMeta.isLocating ? "animate-pulse" : ""}">
+          ${locMeta.text}
+        </span>
+      </div>
+      ${aqiHtml}
+    `;
+  }
+
   window.VAYU_PAGES = window.VAYU_PAGES || {};
-  window.VAYU_PAGES.auth = { render };
+  window.VAYU_PAGES.auth = { render, syncLocationPill };
 })(window);

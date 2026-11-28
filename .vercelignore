@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.git
+.github
+mockups
+sync-env.ps1
+*.log
+js/firebase-config.local.js

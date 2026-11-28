@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,120 +10,124 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+    rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script id="tailwind-config">
     function vayuColor(varName) {
       return "rgb(var(" + varName + ") / <alpha-value>)";
     }
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            "inverse-surface": vayuColor("--vayu-inverse-surface"),
-            "surface-container-low": vayuColor("--vayu-surface-container-low"),
-            "surface-container-lowest": vayuColor("--vayu-surface-container-lowest"),
-            "on-secondary-fixed-variant": vayuColor("--vayu-on-secondary-fixed-variant"),
-            "tertiary-container": vayuColor("--vayu-tertiary-container"),
-            "surface-container-highest": vayuColor("--vayu-surface-container-highest"),
-            "outline-variant": vayuColor("--vayu-outline-variant"),
-            "on-primary-container": vayuColor("--vayu-on-primary-container"),
-            "primary-fixed": vayuColor("--vayu-primary-fixed"),
-            "primary-fixed-dim": vayuColor("--vayu-primary-fixed-dim"),
-            "on-tertiary": vayuColor("--vayu-on-tertiary"),
-            "on-error": vayuColor("--vayu-on-error"),
-            "background": vayuColor("--vayu-background"),
-            "outline": vayuColor("--vayu-outline"),
-            "secondary-fixed": vayuColor("--vayu-secondary-fixed"),
-            "error-container": vayuColor("--vayu-error-container"),
-            "inverse-primary": vayuColor("--vayu-inverse-primary"),
-            "tertiary-fixed": vayuColor("--vayu-tertiary-fixed"),
-            "on-secondary-fixed": vayuColor("--vayu-on-secondary-fixed"),
-            "on-error-container": vayuColor("--vayu-on-error-container"),
-            "surface-container": vayuColor("--vayu-surface-container"),
-            "on-tertiary-container": vayuColor("--vayu-on-tertiary-container"),
-            "on-tertiary-fixed": vayuColor("--vayu-on-tertiary-fixed"),
-            "tertiary": vayuColor("--vayu-tertiary"),
-            "on-surface": vayuColor("--vayu-on-surface"),
-            "on-primary-fixed": vayuColor("--vayu-on-primary-fixed"),
-            "on-background": vayuColor("--vayu-on-background"),
-            "secondary-container": vayuColor("--vayu-secondary-container"),
-            "on-primary-fixed-variant": vayuColor("--vayu-on-primary-fixed-variant"),
-            "secondary-fixed-dim": vayuColor("--vayu-secondary-fixed-dim"),
-            "surface-dim": vayuColor("--vayu-surface-dim"),
-            "surface-bright": vayuColor("--vayu-surface-bright"),
-            "on-primary": vayuColor("--vayu-on-primary"),
-            "surface-variant": vayuColor("--vayu-surface-variant"),
-            "inverse-on-surface": vayuColor("--vayu-inverse-on-surface"),
-            "error": vayuColor("--vayu-error"),
-            "tertiary-fixed-dim": vayuColor("--vayu-tertiary-fixed-dim"),
-            "surface": vayuColor("--vayu-surface"),
-            "surface-container-high": vayuColor("--vayu-surface-container-high"),
-            "surface-tint": vayuColor("--vayu-surface-tint"),
-            "primary": vayuColor("--vayu-primary"),
-            "primary-container": vayuColor("--vayu-primary-container"),
-            "on-tertiary-fixed-variant": vayuColor("--vayu-on-tertiary-fixed-variant"),
-            "on-surface-variant": vayuColor("--vayu-on-surface-variant"),
-            "on-secondary": vayuColor("--vayu-on-secondary"),
-            "secondary": vayuColor("--vayu-secondary"),
-            "on-secondary-container": vayuColor("--vayu-on-secondary-container")
-          },
-          borderRadius: {
-            DEFAULT: "0.25rem",
-            lg: "0.5rem",
-            xl: "0.75rem",
-            full: "9999px"
-          },
-          spacing: {
-            "gutter": "1.5rem",
-            "margin": "1.5rem",
-            "space-md": "1rem",
-            "space-lg": "1.5rem",
-            "gutter-sm": "1rem",
-            "space-xl": "2.5rem",
-            "margin-sm": "1rem",
-            "space-xs": "0.25rem",
-            "margin-lg": "3rem",
-            "gutter-lg": "2rem",
-            "space-sm": "0.5rem"
-          },
-          fontFamily: {
-            "sans": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "body-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "display-hero": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "headline-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "metric-large-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "display-hero-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "metric-sub": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "body-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "label-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "label-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "headline-lg": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "body-lg": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "metric-large": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "headline-lg-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
-            "headline-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"]
-          },
-          fontSize: {
-            "display-hero": ["4.25rem", { lineHeight: "4.5rem", letterSpacing: "-0.025em", fontWeight: "800" }],
-            "display-hero-mobile": ["2.75rem", { lineHeight: "3rem", letterSpacing: "-0.02em", fontWeight: "800" }],
-            "metric-large": ["3.5rem", { lineHeight: "3.65rem", letterSpacing: "-0.025em", fontWeight: "800" }],
-            "metric-large-mobile": ["2.35rem", { lineHeight: "2.5rem", letterSpacing: "-0.02em", fontWeight: "800" }],
-            "metric-sub": ["1.2rem", { lineHeight: "1.45rem", letterSpacing: "-0.01em", fontWeight: "700" }],
-            "headline-lg": ["2.05rem", { lineHeight: "2.5rem", letterSpacing: "-0.015em", fontWeight: "700" }],
-            "headline-lg-mobile": ["1.55rem", { lineHeight: "1.95rem", letterSpacing: "-0.01em", fontWeight: "700" }],
-            "headline-md": ["1.375rem", { lineHeight: "1.75rem", letterSpacing: "-0.01em", fontWeight: "700" }],
-            "headline-sm": ["1.05rem", { lineHeight: "1.4rem", letterSpacing: "-0.005em", fontWeight: "700" }],
-            "body-lg": ["1.05rem", { lineHeight: "1.65rem", letterSpacing: "0.005em", fontWeight: "400" }],
-            "body-md": ["0.9375rem", { lineHeight: "1.45rem", letterSpacing: "0.005em", fontWeight: "400" }],
-            "body-sm": ["0.835rem", { lineHeight: "1.28rem", letterSpacing: "0.008em", fontWeight: "400" }],
-            "label-md": ["0.84rem", { lineHeight: "1.1rem", letterSpacing: "0.01em", fontWeight: "600" }],
-            "label-sm": ["0.72rem", { lineHeight: "0.95rem", letterSpacing: "0.03em", fontWeight: "600" }]
+    if (typeof tailwind !== "undefined") {
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "inverse-surface": vayuColor("--vayu-inverse-surface"),
+              "surface-container-low": vayuColor("--vayu-surface-container-low"),
+              "surface-container-lowest": vayuColor("--vayu-surface-container-lowest"),
+              "on-secondary-fixed-variant": vayuColor("--vayu-on-secondary-fixed-variant"),
+              "tertiary-container": vayuColor("--vayu-tertiary-container"),
+              "surface-container-highest": vayuColor("--vayu-surface-container-highest"),
+              "outline-variant": vayuColor("--vayu-outline-variant"),
+              "on-primary-container": vayuColor("--vayu-on-primary-container"),
+              "primary-fixed": vayuColor("--vayu-primary-fixed"),
+              "primary-fixed-dim": vayuColor("--vayu-primary-fixed-dim"),
+              "on-tertiary": vayuColor("--vayu-on-tertiary"),
+              "on-error": vayuColor("--vayu-on-error"),
+              "background": vayuColor("--vayu-background"),
+              "outline": vayuColor("--vayu-outline"),
+              "secondary-fixed": vayuColor("--vayu-secondary-fixed"),
+              "error-container": vayuColor("--vayu-error-container"),
+              "inverse-primary": vayuColor("--vayu-inverse-primary"),
+              "tertiary-fixed": vayuColor("--vayu-tertiary-fixed"),
+              "on-secondary-fixed": vayuColor("--vayu-on-secondary-fixed"),
+              "on-error-container": vayuColor("--vayu-on-error-container"),
+              "surface-container": vayuColor("--vayu-surface-container"),
+              "on-tertiary-container": vayuColor("--vayu-on-tertiary-container"),
+              "on-tertiary-fixed": vayuColor("--vayu-on-tertiary-fixed"),
+              "tertiary": vayuColor("--vayu-tertiary"),
+              "on-surface": vayuColor("--vayu-on-surface"),
+              "on-primary-fixed": vayuColor("--vayu-on-primary-fixed"),
+              "on-background": vayuColor("--vayu-on-background"),
+              "secondary-container": vayuColor("--vayu-secondary-container"),
+              "on-primary-fixed-variant": vayuColor("--vayu-on-primary-fixed-variant"),
+              "secondary-fixed-dim": vayuColor("--vayu-secondary-fixed-dim"),
+              "surface-dim": vayuColor("--vayu-surface-dim"),
+              "surface-bright": vayuColor("--vayu-surface-bright"),
+              "on-primary": vayuColor("--vayu-on-primary"),
+              "surface-variant": vayuColor("--vayu-surface-variant"),
+              "inverse-on-surface": vayuColor("--vayu-inverse-on-surface"),
+              "error": vayuColor("--vayu-error"),
+              "tertiary-fixed-dim": vayuColor("--vayu-tertiary-fixed-dim"),
+              "surface": vayuColor("--vayu-surface"),
+              "surface-container-high": vayuColor("--vayu-surface-container-high"),
+              "surface-tint": vayuColor("--vayu-surface-tint"),
+              "primary": vayuColor("--vayu-primary"),
+              "primary-container": vayuColor("--vayu-primary-container"),
+              "on-tertiary-fixed-variant": vayuColor("--vayu-on-tertiary-fixed-variant"),
+              "on-surface-variant": vayuColor("--vayu-on-surface-variant"),
+              "on-secondary": vayuColor("--vayu-on-secondary"),
+              "secondary": vayuColor("--vayu-secondary"),
+              "on-secondary-container": vayuColor("--vayu-on-secondary-container")
+            },
+            borderRadius: {
+              DEFAULT: "0.25rem",
+              lg: "0.5rem",
+              xl: "0.75rem",
+              full: "9999px"
+            },
+            spacing: {
+              "gutter": "1.5rem",
+              "margin": "1.5rem",
+              "space-md": "1rem",
+              "space-lg": "1.5rem",
+              "gutter-sm": "1rem",
+              "space-xl": "2.5rem",
+              "margin-sm": "1rem",
+              "space-xs": "0.25rem",
+              "margin-lg": "3rem",
+              "gutter-lg": "2rem",
+              "space-sm": "0.5rem"
+            },
+            fontFamily: {
+              "sans": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "body-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "display-hero": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "headline-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "metric-large-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "display-hero-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "metric-sub": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "body-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "label-sm": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "label-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "headline-lg": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "body-lg": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "metric-large": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "headline-lg-mobile": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"],
+              "headline-md": ["'Arial Rounded MT'", "'Arial Rounded MT Bold'", "Nunito", "ui-rounded", "sans-serif"]
+            },
+            fontSize: {
+              "display-hero": ["4.25rem", { lineHeight: "4.5rem", letterSpacing: "-0.025em", fontWeight: "800" }],
+              "display-hero-mobile": ["2.75rem", { lineHeight: "3rem", letterSpacing: "-0.02em", fontWeight: "800" }],
+              "metric-large": ["3.5rem", { lineHeight: "3.65rem", letterSpacing: "-0.025em", fontWeight: "800" }],
+              "metric-large-mobile": ["2.35rem", { lineHeight: "2.5rem", letterSpacing: "-0.02em", fontWeight: "800" }],
+              "metric-sub": ["1.2rem", { lineHeight: "1.45rem", letterSpacing: "-0.01em", fontWeight: "700" }],
+              "headline-lg": ["2.05rem", { lineHeight: "2.5rem", letterSpacing: "-0.015em", fontWeight: "700" }],
+              "headline-lg-mobile": ["1.55rem", { lineHeight: "1.95rem", letterSpacing: "-0.01em", fontWeight: "700" }],
+              "headline-md": ["1.375rem", { lineHeight: "1.75rem", letterSpacing: "-0.01em", fontWeight: "700" }],
+              "headline-sm": ["1.05rem", { lineHeight: "1.4rem", letterSpacing: "-0.005em", fontWeight: "700" }],
+              "body-lg": ["1.05rem", { lineHeight: "1.65rem", letterSpacing: "0.005em", fontWeight: "400" }],
+              "body-md": ["0.9375rem", { lineHeight: "1.45rem", letterSpacing: "0.005em", fontWeight: "400" }],
+              "body-sm": ["0.835rem", { lineHeight: "1.28rem", letterSpacing: "0.008em", fontWeight: "400" }],
+              "label-md": ["0.84rem", { lineHeight: "1.1rem", letterSpacing: "0.01em", fontWeight: "600" }],
+              "label-sm": ["0.72rem", { lineHeight: "0.95rem", letterSpacing: "0.03em", fontWeight: "600" }]
+            }
           }
         }
-      }
-    };
+      };
+    }
   </script>
   <style id="anti-flash">
     :root {
@@ -244,68 +249,497 @@
     }
 
     @layer base {
-      html, body {
+
+      html,
+      body {
         margin: 0;
         padding: 0;
         background-color: rgb(var(--vayu-surface));
         font-family: "Arial Rounded MT", "Arial Rounded MT Bold", "Nunito", ui-rounded, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
+
       body {
         overscroll-behavior: none;
       }
-      main > :first-child {
+
+      main> :first-child {
         margin-top: 0 !important;
       }
-      main > :last-child {
+
+      main> :last-child {
         margin-bottom: 0 !important;
       }
     }
+
     body.vayu-booting #dashboard-shell,
     body.vayu-booting #onboarding-shell,
     body.vayu-booting #vayu-toast {
       opacity: 0;
     }
+
     #dashboard-shell,
     #onboarding-shell {
       transition: opacity 0.12s ease-out;
     }
+
     .scrollbar-none::-webkit-scrollbar,
     ::-webkit-scrollbar {
       display: none;
     }
+
     .scrollbar-none {
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
+
     .material-symbols-outlined {
       font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
     }
+
     .icon-filled {
       font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
     }
+
     @keyframes fadeSlideUp {
       from {
         opacity: 0;
         transform: translateY(6px);
       }
+
       to {
         opacity: 1;
         transform: translateY(0);
       }
     }
+
     .page-enter {
       animation: fadeSlideUp 0.18s ease-out;
+    }
+
+    @keyframes vayuDialogBackdropIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    @keyframes vayuDialogPanelIn {
+      from {
+        opacity: 0;
+        transform: scale(0.97) translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .vayu-dialog-backdrop-anim {
+      animation: vayuDialogBackdropIn 200ms ease-out;
+    }
+
+    .vayu-dialog-panel-anim {
+      animation: vayuDialogPanelIn 200ms ease-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      .vayu-dialog-backdrop-anim,
+      .vayu-dialog-panel-anim {
+        animation: none !important;
+      }
+    }
+
+    /* ==================== DYNAMIC COLOR-CODED AQI HERO CARD & ATMOSPHERIC ANIMATIONS ==================== */
+    .vayu-aqi-card {
+      --aqi-bg: #ECFDF5;
+      --aqi-accent: #10B981;
+      --aqi-badge-bg: #047857;
+      --aqi-badge-fg: #FFFFFF;
+      --aqi-border: rgba(16, 185, 129, 0.28);
+      --aqi-glass-bg: rgba(255, 255, 255, 0.68);
+      --aqi-glass-border: rgba(24, 27, 26, 0.08);
+      --aqi-ink: #181A1B;
+      --aqi-muted: #45494C;
+      background-color: var(--aqi-bg);
+      border: 1px solid var(--aqi-border);
+      color: var(--aqi-ink);
+      box-shadow: 0 10px 30px -12px rgba(24, 27, 26, 0.08), 0 2px 8px rgba(24, 27, 26, 0.04);
+      transition: background-color 600ms ease, border-color 600ms ease, box-shadow 600ms ease;
+    }
+
+    .vayu-aqi-card[data-aqi-tier="good"] {
+      --aqi-bg: #ECFDF5;
+      --aqi-accent: #10B981;
+      --aqi-badge-bg: #047857;
+      --aqi-badge-fg: #FFFFFF;
+      --aqi-border: rgba(16, 185, 129, 0.30);
+    }
+
+    .vayu-aqi-card[data-aqi-tier="moderate"] {
+      --aqi-bg: #FEFCE8;
+      --aqi-accent: #EAB308;
+      --aqi-badge-bg: #FEF08A;
+      --aqi-badge-fg: #713F12;
+      --aqi-border: rgba(234, 179, 8, 0.34);
+    }
+
+    .vayu-aqi-card[data-aqi-tier="sensitive"] {
+      --aqi-bg: #FFF7ED;
+      --aqi-accent: #F97316;
+      --aqi-badge-bg: #C2410C;
+      --aqi-badge-fg: #FFFFFF;
+      --aqi-border: rgba(249, 115, 22, 0.30);
+    }
+
+    .vayu-aqi-card[data-aqi-tier="unhealthy"] {
+      --aqi-bg: #FDF2EA;
+      --aqi-accent: #C2590A;
+      --aqi-badge-bg: #C2590A;
+      --aqi-badge-fg: #FFFFFF;
+      --aqi-border: rgba(194, 89, 10, 0.30);
+    }
+
+    .vayu-aqi-card[data-aqi-tier="very-unhealthy"] {
+      --aqi-bg: #FEF2F2;
+      --aqi-accent: #B91C1C;
+      --aqi-badge-bg: #B91C1C;
+      --aqi-badge-fg: #FFFFFF;
+      --aqi-border: rgba(185, 28, 28, 0.30);
+    }
+
+    .vayu-aqi-card[data-aqi-tier="hazardous"] {
+      --aqi-bg: #F5E6E8;
+      --aqi-accent: #7F1D1D;
+      --aqi-badge-bg: #7F1D1D;
+      --aqi-badge-fg: #FFFFFF;
+      --aqi-border: rgba(127, 29, 29, 0.36);
+    }
+
+    .vayu-aqi-card[data-aqi-tier="pending"] {
+      --aqi-bg: rgb(var(--vayu-surface-container-lowest));
+      --aqi-accent: rgb(var(--vayu-secondary));
+      --aqi-badge-bg: rgb(var(--vayu-surface-container-high));
+      --aqi-badge-fg: rgb(var(--vayu-on-surface));
+      --aqi-border: rgba(140, 145, 140, 0.30);
+    }
+
+    html.dark .vayu-aqi-card {
+      --aqi-glass-bg: rgba(24, 27, 29, 0.72);
+      --aqi-glass-border: rgba(255, 255, 255, 0.10);
+      --aqi-ink: #F3F4F6;
+      --aqi-muted: #B6BCC3;
+      box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45);
+    }
+
+    html.dark .vayu-aqi-card[data-aqi-tier="good"] {
+      --aqi-bg: #0D231C;
+      --aqi-border: rgba(16, 185, 129, 0.34);
+    }
+
+    html.dark .vayu-aqi-card[data-aqi-tier="moderate"] {
+      --aqi-bg: #221E0D;
+      --aqi-border: rgba(234, 179, 8, 0.34);
+    }
+
+    html.dark .vayu-aqi-card[data-aqi-tier="sensitive"] {
+      --aqi-bg: #27170C;
+      --aqi-border: rgba(249, 115, 22, 0.34);
+    }
+
+    html.dark .vayu-aqi-card[data-aqi-tier="unhealthy"] {
+      --aqi-bg: #26140C;
+      --aqi-border: rgba(194, 89, 10, 0.36);
+    }
+
+    html.dark .vayu-aqi-card[data-aqi-tier="very-unhealthy"] {
+      --aqi-bg: #260F10;
+      --aqi-border: rgba(220, 38, 38, 0.38);
+    }
+
+    html.dark .vayu-aqi-card[data-aqi-tier="hazardous"] {
+      --aqi-bg: #1E0B0D;
+      --aqi-border: rgba(185, 28, 28, 0.44);
+    }
+
+    .vayu-aqi-glass {
+      background-color: var(--aqi-glass-bg);
+      border: 1px solid var(--aqi-glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: background-color 600ms ease, border-color 600ms ease;
+    }
+
+    .vayu-aqi-badge-dyn {
+      background-color: var(--aqi-badge-bg);
+      color: var(--aqi-badge-fg);
+      transition: background-color 600ms ease, color 600ms ease;
+    }
+
+    .vayu-aqi-accent-dot {
+      background-color: var(--aqi-accent);
+      transition: background-color 600ms ease;
+    }
+
+    .vayu-aqi-pointer-wrap {
+      transition: left 600ms ease;
+    }
+
+    .vayu-aqi-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 600ms ease;
+      overflow: hidden;
+    }
+
+    .vayu-aqi-layer.is-active {
+      opacity: 1;
+    }
+
+    @keyframes vayuBreezeGlide {
+      0% {
+        transform: translate3d(-8%, 0, 0);
+      }
+
+      50% {
+        transform: translate3d(6%, -4px, 0);
+      }
+
+      100% {
+        transform: translate3d(-8%, 0, 0);
+      }
+    }
+
+    @keyframes vayuBreezeGlideAlt {
+      0% {
+        transform: translate3d(7%, 2px, 0);
+      }
+
+      50% {
+        transform: translate3d(-7%, -3px, 0);
+      }
+
+      100% {
+        transform: translate3d(7%, 2px, 0);
+      }
+    }
+
+    @keyframes vayuBubbleRise {
+      0% {
+        transform: translate3d(0, 26px, 0) scale(0.85);
+        opacity: 0;
+      }
+
+      20% {
+        opacity: 0.55;
+      }
+
+      80% {
+        opacity: 0.45;
+      }
+
+      100% {
+        transform: translate3d(14px, -44px, 0) scale(1.08);
+        opacity: 0;
+      }
+    }
+
+    @keyframes vayuRadialBreathe {
+
+      0%,
+      100% {
+        transform: translate3d(0, 0, 0) scale(0.94);
+        opacity: 0.45;
+      }
+
+      50% {
+        transform: translate3d(12px, -8px, 0) scale(1.08);
+        opacity: 0.78;
+      }
+    }
+
+    @keyframes vayuSideDust {
+      0% {
+        transform: translate3d(-24px, 4px, 0);
+        opacity: 0.15;
+      }
+
+      50% {
+        transform: translate3d(28px, -6px, 0);
+        opacity: 0.62;
+      }
+
+      100% {
+        transform: translate3d(-24px, 4px, 0);
+        opacity: 0.15;
+      }
+    }
+
+    @keyframes vayuSmogRoll {
+      0% {
+        transform: translate3d(-6%, 0, 0) scaleY(1);
+        opacity: 0.55;
+      }
+
+      50% {
+        transform: translate3d(6%, -6px, 0) scaleY(1.06);
+        opacity: 0.85;
+      }
+
+      100% {
+        transform: translate3d(-6%, 0, 0) scaleY(1);
+        opacity: 0.55;
+      }
+    }
+
+    @keyframes vayuCloudHeavy {
+      0% {
+        transform: translate3d(-18px, 6px, 0) scale(1);
+        opacity: 0.55;
+      }
+
+      50% {
+        transform: translate3d(22px, -10px, 0) scale(1.08);
+        opacity: 0.82;
+      }
+
+      100% {
+        transform: translate3d(-18px, 6px, 0) scale(1);
+        opacity: 0.55;
+      }
+    }
+
+    @keyframes vayuHazardVignette {
+
+      0%,
+      100% {
+        opacity: 0.65;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.95;
+        transform: scale(1.03);
+      }
+    }
+
+    @keyframes vayuAshSettle {
+      0% {
+        transform: translate3d(-10px, -22px, 0) rotate(0deg);
+        opacity: 0;
+      }
+
+      20% {
+        opacity: 0.65;
+      }
+
+      80% {
+        opacity: 0.52;
+      }
+
+      100% {
+        transform: translate3d(16px, 34px, 0) rotate(25deg);
+        opacity: 0;
+      }
+    }
+
+    .anim-breeze-1 {
+      animation: vayuBreezeGlide 14s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    .anim-breeze-2 {
+      animation: vayuBreezeGlideAlt 18s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    .anim-bubble {
+      animation: vayuBubbleRise var(--dur, 9s) ease-in-out var(--delay, 0s) infinite;
+      will-change: transform, opacity;
+    }
+
+    .anim-breathe {
+      animation: vayuRadialBreathe 9s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    .anim-side-dust {
+      animation: vayuSideDust var(--dur, 11s) ease-in-out var(--delay, 0s) infinite;
+      will-change: transform, opacity;
+    }
+
+    .anim-smog-roll {
+      animation: vayuSmogRoll var(--dur, 14s) ease-in-out var(--delay, 0s) infinite;
+      will-change: transform, opacity;
+    }
+
+    .anim-cloud-heavy {
+      animation: vayuCloudHeavy var(--dur, 16s) ease-in-out var(--delay, 0s) infinite;
+      will-change: transform, opacity;
+    }
+
+    .anim-hazard-vignette {
+      animation: vayuHazardVignette 7s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    .anim-ash-settle {
+      animation: vayuAshSettle var(--dur, 10s) ease-in-out var(--delay, 0s) infinite;
+      will-change: transform, opacity;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      .vayu-aqi-card,
+      .vayu-aqi-glass,
+      .vayu-aqi-badge-dyn,
+      .vayu-aqi-accent-dot,
+      .vayu-aqi-pointer-wrap,
+      .vayu-aqi-layer {
+        transition-duration: 0.01ms !important;
+      }
+
+      .anim-breeze-1,
+      .anim-breeze-2,
+      .anim-bubble,
+      .anim-breathe,
+      .anim-side-dust,
+      .anim-smog-roll,
+      .anim-cloud-heavy,
+      .anim-hazard-vignette,
+      .anim-ash-settle {
+        animation: none !important;
+      }
     }
   </style>
   <script>
     // Pre-paint route shell & theme initialization so reload never flashes
     (function () {
       var hash = (window.location.hash || "").replace(/^#\/?/, "").trim();
-      window.__vayuInitialShell = (hash === "onboarding" || hash === "auth") ? "onboarding" : "dashboard";
+      var baseHash = (hash.split("/")[0] || "");
+      var onboarded = false;
+      try {
+        onboarded = window.localStorage.getItem("vayuwise_onboarded") === "true";
+        if (!onboarded) {
+          var rawState = window.localStorage.getItem("vayuwise_state_v3");
+          if (rawState) {
+            var ps = JSON.parse(rawState);
+            if (ps && (ps.user || ps.guestMode || ps.onboarded)) onboarded = true;
+          }
+        }
+      } catch (e) { }
+      window.__vayuInitialShell = (baseHash === "onboarding" || baseHash === "auth" || (!baseHash && !onboarded)) ? "onboarding" : "dashboard";
       try {
         var savedTheme = window.localStorage.getItem("vayuwise_theme");
         if (!savedTheme) {
@@ -319,165 +753,69 @@
         if (isDark) {
           document.documentElement.classList.add("dark");
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
   </script>
 </head>
+
 <body class="bg-surface font-body-md text-on-surface antialiased min-h-screen vayu-booting">
 
-  <!-- ==================== DASHBOARD SHELL (Routes: dashboard, action-plan, impact-tracker, ai-assistant, community, household-profile, settings) ==================== -->
+  <!-- ==================== DASHBOARD SHELL ==================== -->
   <div id="dashboard-shell" class="min-h-screen bg-surface text-on-surface">
-    <!-- Fixed Top Navigation Bar (Desktop/Landscape centered nav menu + mobile header) -->
-    <header class="fixed top-0 left-0 right-0 h-16 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-outline-variant/25 z-40 px-space-sm sm:px-space-md lg:px-space-lg flex items-center justify-between gap-2 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:gap-space-sm">
-      <!-- Left: Brand Logo + City Selector -->
-      <div class="flex items-center gap-1.5 sm:gap-space-sm min-w-0 shrink xl:justify-self-start">
-        <a href="#dashboard" class="flex items-center gap-2 shrink-0 group">
-          <div class="w-8 h-8 rounded-lg bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-            <img
-              alt="VayuWise Emblem Logo"
-              class="h-7 w-7 object-contain"
-              src="assets/vayuwise-icon.png"
-            />
-          </div>
-          <span class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface hidden sm:inline lg:hidden xl:inline">VayuWise</span>
-        </a>
+    <!-- Minimal Top Navigation Bar: Logo + Location Pill + Single Menu/Profile Trigger -->
+    <header
+      class="fixed top-0 left-0 right-0 h-16 bg-surface/85 backdrop-blur-xl border-b border-outline-variant/25 z-40 px-space-sm sm:px-space-lg">
+      <div class="max-w-[920px] mx-auto h-full flex items-center justify-between gap-2">
+        <!-- Left: Brand Logo + Compact Location Pill -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0 shrink">
+          <a href="#dashboard"
+            class="flex items-center gap-2 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-lg">
+            <div
+              class="w-8 h-8 rounded-lg bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+              <img alt="VayuWise Emblem Logo" class="h-7 w-7 object-contain" src="assets/vayuwise-icon.png" />
+            </div>
+            <span
+              class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface hidden sm:inline">VayuWise</span>
+          </a>
 
-        <!-- City Selector Dropdown Trigger -->
-        <div class="relative min-w-0">
-          <button id="city-selector-btn" type="button" class="flex items-center gap-1 sm:gap-space-xs bg-surface-container-lowest px-2 sm:px-space-md py-1.5 rounded-full shadow-[0_1px_4px_rgba(0,0,0,0.04)] hover:bg-surface-container-low transition-colors max-w-[138px] sm:max-w-[175px] lg:max-w-[135px] xl:max-w-[205px]">
+          <!-- City Selector Dialog Trigger -->
+          <button id="city-selector-btn" type="button" aria-label="Change monitoring station"
+            class="flex items-center gap-1.5 bg-surface-container-lowest border border-outline-variant/40 px-2.5 sm:px-3.5 py-1.5 rounded-full shadow-[0_1px_4px_rgba(0,0,0,0.04)] hover:bg-surface-container-low transition-colors max-w-[185px] sm:max-w-[270px] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
             <span class="relative flex h-2 w-2 shrink-0">
-              <span id="header-live-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-error opacity-75"></span>
-              <span id="header-live-dot" class="relative inline-flex rounded-full h-2 w-2 bg-error"></span>
+              <span id="header-live-ping"
+                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
+              <span id="header-live-dot" class="relative inline-flex rounded-full h-2 w-2 bg-secondary"></span>
             </span>
-            <span id="header-city-name" class="font-label-sm sm:font-label-md text-[12px] sm:text-label-md font-semibold text-on-surface truncate">New Delhi, IN</span>
-            <span class="font-label-sm text-label-sm text-on-surface-variant font-medium hidden 2xl:inline shrink-0">• Live</span>
-            <span class="material-symbols-outlined text-[15px] text-on-surface-variant shrink-0">expand_more</span>
-          </button>
-
-          <!-- City Dropdown Menu -->
-          <div id="city-dropdown" class="hidden absolute left-0 mt-2 w-80 bg-surface-container-lowest border border-outline-variant/60 rounded-xl shadow-[0_20px_35px_-8px_rgba(24,24,27,0.12)] py-2 z-50">
-            <div class="px-3 py-1.5 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Live &amp; Indian Monitoring Stations</div>
-            <div id="city-options-list" class="flex flex-col max-h-96 overflow-y-auto"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Center (Landscape PC / Laptop): Primary Top-Center Menu -->
-      <nav id="desktop-top-nav" class="hidden lg:flex items-center justify-center gap-0.5 xl:gap-1 bg-surface-container-low/80 border border-outline-variant/30 p-1 rounded-full shrink-0 xl:justify-self-center" aria-label="Primary Navigation">
-        <a class="nav-link desktop-nav-link flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-1.5 rounded-full font-label-sm xl:font-label-md text-[11px] xl:text-[13px] whitespace-nowrap text-on-surface-variant hover:text-on-surface transition-all" data-path="dashboard" href="#dashboard">
-          <span class="material-symbols-outlined text-[16px] xl:text-[18px]">grid_view</span>
-          <span>Dashboard</span>
-        </a>
-        <a class="nav-link desktop-nav-link flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-1.5 rounded-full font-label-sm xl:font-label-md text-[11px] xl:text-[13px] whitespace-nowrap text-on-surface-variant hover:text-on-surface transition-all" data-path="action-plan" href="#action-plan">
-          <span class="material-symbols-outlined text-[16px] xl:text-[18px]">assignment_turned_in</span>
-          <span>Action Plan</span>
-        </a>
-        <a class="nav-link desktop-nav-link flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-1.5 rounded-full font-label-sm xl:font-label-md text-[11px] xl:text-[13px] whitespace-nowrap text-on-surface-variant hover:text-on-surface transition-all" data-path="impact-tracker" href="#impact-tracker">
-          <span class="material-symbols-outlined text-[16px] xl:text-[18px]">vital_signs</span>
-          <span>Impact Tracker</span>
-        </a>
-        <a class="nav-link desktop-nav-link flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-1.5 rounded-full font-label-sm xl:font-label-md text-[11px] xl:text-[13px] whitespace-nowrap text-on-surface-variant hover:text-on-surface transition-all" data-path="ai-assistant" href="#ai-assistant">
-          <span class="material-symbols-outlined text-[16px] xl:text-[18px]">neurology</span>
-          <span>AI Assistant</span>
-        </a>
-        <a class="nav-link desktop-nav-link flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-1.5 rounded-full font-label-sm xl:font-label-md text-[11px] xl:text-[13px] whitespace-nowrap text-on-surface-variant hover:text-on-surface transition-all" data-path="community" href="#community">
-          <span class="material-symbols-outlined text-[16px] xl:text-[18px]">groups</span>
-          <span>Community</span>
-        </a>
-      </nav>
-
-      <!-- Right: Simulation Toggle, Theme, Alerts, Auth & Profile -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0 xl:justify-self-end">
-        <!-- Simulate Severe Winter Smog Switch -->
-        <div id="smog-toggle-pill" title="Simulate Severe Winter Smog" class="flex items-center gap-1.5 bg-error-container/40 pl-2 pr-1 py-1 rounded-full transition-colors">
-          <span id="smog-toggle-label" class="font-label-sm text-[11px] xl:text-label-sm font-semibold text-on-error-container hidden xl:inline">Smog Sim</span>
-          <button id="smog-toggle-btn" aria-checked="true" aria-label="Simulate Severe Winter Smog" role="switch" type="button" class="w-9 h-5 bg-error rounded-full relative flex items-center p-0.5 transition-colors focus:outline-none">
-            <div id="smog-toggle-knob" class="w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm translate-x-4 transition-transform"></div>
+            <span id="header-city-name"
+              class="font-label-sm sm:font-label-md text-[12px] sm:text-label-md font-semibold text-on-surface truncate">Locating...</span>
+            <span class="material-symbols-outlined text-[15px] text-on-surface-variant shrink-0"
+              aria-hidden="true">expand_more</span>
           </button>
         </div>
 
-        <!-- Theme Toggle Button -->
-        <button
-          id="theme-toggle-btn"
-          type="button"
-          aria-label="Toggle dark mode"
-          title="Switch Light / Dark Theme"
-          class="flex items-center gap-1 px-2 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-colors"
-        >
-          <span id="theme-toggle-icon" class="material-symbols-outlined text-[18px]">dark_mode</span>
-          <span id="theme-toggle-text" class="font-label-sm text-label-sm font-semibold hidden 2xl:inline">Dark</span>
-        </button>
-
-        <!-- Notifications Popover Trigger -->
-        <div class="relative">
-          <button id="notifications-btn" type="button" aria-label="Notifications" class="relative p-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-full transition-colors">
-            <span class="material-symbols-outlined text-[21px]">notifications</span>
-            <span id="notif-badge-dot" class="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full ring-2 ring-surface"></span>
+        <!-- Right: Single Menu / Profile Icon Button -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="smog-sim-active-badge" type="button"
+            class="hidden items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[11px] font-semibold"
+            title="Simulated severe smog active">
+            <span>Smog Sim On</span>
           </button>
 
-          <!-- Notifications Popover -->
-          <div id="notifications-popover" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-surface-container-lowest border border-outline-variant/60 rounded-xl shadow-[0_20px_35px_-8px_rgba(24,24,27,0.14)] p-4 z-50">
-            <div class="flex items-center justify-between pb-3 border-b border-surface-container">
-              <span class="font-headline-sm text-headline-sm font-bold text-on-surface">Atmospheric Alerts</span>
-              <button type="button" onclick="VayuApp.markNotificationsRead()" class="font-label-sm text-label-sm text-secondary font-semibold hover:underline">Mark all read</button>
-            </div>
-            <div id="notifications-list" class="flex flex-col gap-2 pt-3 max-h-80 overflow-y-auto"></div>
-          </div>
-        </div>
-
-        <!-- Profile / Google Auth Trigger -->
-        <div class="relative flex items-center gap-1.5">
-          <span class="hidden sm:inline-flex">
-            <a id="header-signin-pill" href="#auth" title="Sign In" class="inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-[11px] xl:text-label-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap">
-              <span class="material-symbols-outlined text-[15px]">login</span>
-              <span class="hidden xl:inline">Sign In</span>
-            </a>
-          </span>
-
-          <button id="profile-menu-btn" type="button" class="relative focus:outline-none rounded-full shrink-0" aria-label="Account &amp; household menu">
-            <img
-              id="header-user-photo"
-              alt="User Avatar"
-              class="hidden w-8 h-8 rounded-full object-cover shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
-              src=""
-            />
-            <span id="header-user-initials" class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/70 flex items-center justify-center font-label-sm text-label-sm font-bold text-on-surface">VW</span>
-            <span id="header-auth-dot" class="hidden absolute bottom-0 right-0 w-2.5 h-2.5 bg-secondary rounded-full ring-2 ring-surface"></span>
+          <button id="profile-menu-btn" type="button" aria-label="Open menu and profile"
+            class="relative inline-flex items-center gap-1.5 p-1 pr-2.5 rounded-full bg-surface-container-lowest border border-outline-variant/45 hover:bg-surface-container-low shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary shrink-0">
+            <img id="header-user-photo" alt="User Avatar" class="hidden w-7 h-7 rounded-full object-cover" src="" />
+            <span id="header-user-initials"
+              class="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center font-label-sm text-[11px] font-bold text-on-surface">VW</span>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">menu</span>
+            <span id="header-auth-dot"
+              class="hidden absolute top-0.5 left-6 w-2 h-2 bg-secondary rounded-full ring-2 ring-surface"></span>
           </button>
-
-          <div id="profile-popover" class="hidden absolute right-0 mt-2 top-full w-72 bg-surface-container-lowest border border-outline-variant/60 rounded-xl shadow-[0_20px_35px_-8px_rgba(24,24,27,0.14)] p-4 z-50">
-            <div class="flex items-center gap-3 pb-3 border-b border-surface-container">
-              <div id="popover-user-initials" class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center font-label-md font-bold shrink-0">VW</div>
-              <div class="flex flex-col min-w-0">
-                <span id="popover-user-name" class="font-label-md font-bold text-on-surface truncate">Guest Session</span>
-                <span id="popover-household-summary" class="font-body-sm text-[12px] text-on-surface-variant truncate">Setup pending · Click to personalize</span>
-              </div>
-            </div>
-            <div class="flex flex-col gap-1.5 pt-3">
-              <a href="#onboarding" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
-                <span class="material-symbols-outlined text-[18px] text-secondary">tune</span>
-                <span>Household &amp; Routines Setup</span>
-              </a>
-              <a href="#household-profile" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
-                <span class="material-symbols-outlined text-[18px] text-on-surface-variant">home_health</span>
-                <span>Edit Household Profile</span>
-              </a>
-              <a href="#settings" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
-                <span class="material-symbols-outlined text-[18px] text-on-surface-variant">settings</span>
-                <span>Preferences &amp; Alerts</span>
-              </a>
-              <button id="popover-auth-action-btn" type="button" class="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
-                <span class="material-symbols-outlined text-[18px] text-on-surface-variant">login</span>
-                <span>Sign in with Google</span>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </header>
 
     <!-- Main Route View Container -->
-    <main class="relative pt-16 pb-24 lg:pb-10 bg-surface min-h-screen w-full">
+    <main class="relative pt-16 pb-10 bg-surface min-h-screen w-full">
       <div id="page-dashboard" class="route-view hidden"></div>
       <div id="page-action-plan" class="route-view hidden"></div>
       <div id="page-impact-tracker" class="route-view hidden"></div>
@@ -486,94 +824,69 @@
       <div id="page-household-profile" class="route-view hidden"></div>
       <div id="page-settings" class="route-view hidden"></div>
     </main>
-
-    <!-- Mobile Bottom Navigation Bar (Visible on mobile/tablet < 1024px) -->
-    <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-surface-container-lowest/95 backdrop-blur-xl border-t border-outline-variant/40 shadow-[0_-4px_18px_rgba(0,0,0,0.06)] px-1 py-1.5 grid grid-cols-5 items-center" aria-label="Mobile Navigation">
-      <a class="nav-link mobile-nav-link flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-on-surface-variant transition-colors" data-path="dashboard" href="#dashboard">
-        <span class="mobile-nav-pill w-11 h-7 rounded-full flex items-center justify-center transition-colors">
-          <span class="material-symbols-outlined text-[20px]">grid_view</span>
-        </span>
-        <span class="font-label-sm text-[10px] leading-tight">Dashboard</span>
-      </a>
-      <a class="nav-link mobile-nav-link flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-on-surface-variant transition-colors" data-path="action-plan" href="#action-plan">
-        <span class="mobile-nav-pill w-11 h-7 rounded-full flex items-center justify-center transition-colors">
-          <span class="material-symbols-outlined text-[20px]">assignment_turned_in</span>
-        </span>
-        <span class="font-label-sm text-[10px] leading-tight">Actions</span>
-      </a>
-      <a class="nav-link mobile-nav-link flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-on-surface-variant transition-colors" data-path="impact-tracker" href="#impact-tracker">
-        <span class="mobile-nav-pill w-11 h-7 rounded-full flex items-center justify-center transition-colors">
-          <span class="material-symbols-outlined text-[20px]">vital_signs</span>
-        </span>
-        <span class="font-label-sm text-[10px] leading-tight">Impact</span>
-      </a>
-      <a class="nav-link mobile-nav-link flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-on-surface-variant transition-colors" data-path="ai-assistant" href="#ai-assistant">
-        <span class="mobile-nav-pill w-11 h-7 rounded-full flex items-center justify-center transition-colors">
-          <span class="material-symbols-outlined text-[20px]">neurology</span>
-        </span>
-        <span class="font-label-sm text-[10px] leading-tight">AI Chat</span>
-      </a>
-      <a class="nav-link mobile-nav-link flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-on-surface-variant transition-colors" data-path="community" href="#community">
-        <span class="mobile-nav-pill w-11 h-7 rounded-full flex items-center justify-center transition-colors">
-          <span class="material-symbols-outlined text-[20px]">groups</span>
-        </span>
-        <span class="font-label-sm text-[10px] leading-tight">Community</span>
-      </a>
-    </nav>
   </div>
 
-  <!-- ==================== STANDALONE ONBOARDING SHELL (Route: #onboarding) ==================== -->
+  <!-- ==================== STANDALONE ONBOARDING SHELL (Route: #auth & #onboarding) ==================== -->
   <div id="onboarding-shell" class="hidden min-h-screen flex flex-col bg-surface">
-    <header class="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <header id="onboarding-header"
+      class="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       <div class="h-16 max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg flex items-center justify-between">
         <a href="#dashboard" class="flex items-center gap-space-sm">
-          <div class="w-8 h-8 rounded-lg bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden">
+          <div
+            class="w-8 h-8 rounded-lg bg-[#f3f3f0] border border-outline-variant/50 flex items-center justify-center shrink-0 overflow-hidden">
             <img alt="VayuWise Emblem Logo" class="h-7 w-7 object-contain" src="assets/vayuwise-icon.png" />
           </div>
           <span class="font-headline-sm text-headline-sm tracking-tight text-on-surface font-bold">VayuWise</span>
         </a>
         <div class="flex items-center gap-space-md sm:gap-space-lg">
-          <button
-            id="onboarding-theme-toggle-btn"
-            type="button"
-            aria-label="Toggle dark mode"
-            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low shadow-xs transition-colors"
-          >
+          <button id="onboarding-theme-toggle-btn" type="button" aria-label="Toggle dark mode"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low shadow-xs transition-colors">
             <span id="onboarding-theme-toggle-icon" class="material-symbols-outlined text-[18px]">dark_mode</span>
-            <span id="onboarding-theme-toggle-text" class="font-label-sm text-label-sm font-semibold hidden sm:inline">Dark</span>
+            <span id="onboarding-theme-toggle-text"
+              class="font-label-sm text-label-sm font-semibold hidden sm:inline">Dark</span>
           </button>
-          <a id="standalone-guest-link" href="#dashboard" class="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Dashboard</a>
-          <div id="standalone-avatar-badge" class="w-8 h-8 rounded-full bg-primary flex items-center justify-center overflow-hidden">
+          <a id="standalone-guest-link" href="#dashboard"
+            class="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Dashboard</a>
+          <div id="standalone-avatar-badge"
+            class="w-8 h-8 rounded-full bg-primary flex items-center justify-center overflow-hidden">
             <span class="material-symbols-outlined text-on-primary text-[18px]">person</span>
           </div>
         </div>
       </div>
     </header>
-    <main class="w-full flex-1 pt-16 bg-surface flex flex-col items-center justify-center">
-      <div id="page-auth" class="route-view hidden w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
-      <div id="page-onboarding" class="route-view hidden w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
+    <main id="onboarding-main" class="w-full flex-1 pt-16 bg-surface flex flex-col items-center justify-center">
+      <div id="page-auth" class="route-view hidden w-full"></div>
+      <div id="page-onboarding"
+        class="route-view hidden w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
     </main>
-    <footer class="w-full bg-surface-container-low py-space-lg">
-      <div class="max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg text-center font-body-sm text-body-sm text-on-surface-variant">
+    <footer id="onboarding-footer" class="w-full bg-surface-container-low py-space-lg">
+      <div
+        class="max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg text-center font-body-sm text-body-sm text-on-surface-variant">
         © 2025 VayuWise. Calm environmental intelligence.
       </div>
     </footer>
   </div>
 
+  <!-- Accessible Shared Dialog Mount -->
+  <div id="vayu-dialog-root"></div>
+
   <!-- Global Toast Notification -->
-  <div id="vayu-toast" class="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[100] hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-on-surface text-surface-container-lowest shadow-lg font-label-md text-label-md transition-all">
+  <div id="vayu-toast"
+    class="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[100] hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-on-surface text-surface-container-lowest shadow-lg font-label-md text-label-md transition-all">
     <span id="vayu-toast-icon" class="material-symbols-outlined text-[18px] text-secondary-fixed">check_circle</span>
     <span id="vayu-toast-msg">Updated</span>
   </div>
 
   <!-- Application Config (gitignored local config), Data, Live Telemetry, Firebase DB, State, Pages, and Router -->
-  <script defer src="js/firebase-config.local.js" onerror="window.VAYU_FIREBASE_CONFIG=window.VAYU_FIREBASE_CONFIG||null;"></script>
+  <script defer src="js/firebase-config.local.js"
+    onerror="window.VAYU_FIREBASE_CONFIG=window.VAYU_FIREBASE_CONFIG||null;"></script>
   <script defer src="js/data.js"></script>
   <script defer src="js/live-telemetry.js"></script>
   <script defer src="js/recommendations.js"></script>
   <script defer src="js/firebase-db.js"></script>
   <script defer src="js/state.js"></script>
   <script defer src="js/ai-engine.js"></script>
+  <script defer src="js/ui-components.js"></script>
   <script defer src="js/pages/auth.js"></script>
   <script defer src="js/pages/dashboard.js"></script>
   <script defer src="js/pages/actionPlan.js"></script>
@@ -584,4 +897,5 @@
   <script defer src="js/pages/settings.js"></script>
   <script defer src="js/app.js"></script>
 </body>
+
 </html>

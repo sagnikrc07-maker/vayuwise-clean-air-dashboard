@@ -2,10 +2,25 @@
   "use strict";
 
   const STORAGE_KEY = "vayuwise_state_v3";
+  const ONBOARDED_KEY = "vayuwise_onboarded";
+  const LOCATION_CACHE_KEY = "vayuwise_location_cache_v1";
+  const PROFILES_BY_UID_KEY = "vayuwise_profiles_by_uid_v1";
 
   const DEFAULT_PROFILE = {
     householdName: "",
     memberCount: 1,
+    familySizeTier: "2-3",
+    hasChildrenUnder12: false,
+    hasSeniorsOver60: false,
+    dailyElectricityTier: "5-12 kWh/day",
+    appliances: [],
+    dailyFuelTier: "Light <1L/day",
+    fuelTypes: ["Petrol"],
+    commuteModes: [],
+    commuteTiming: ["Morning 7–10 AM"],
+    outdoorRoutines: [],
+    preferredOutdoorWindow: "Evening",
+    healthConditions: ["None of the above"],
     members: [
       { name: "", role: "Adult", commute: "Metro / Public Transit" }
     ],
@@ -58,6 +73,61 @@
 
   const saved = loadPersisted();
 
+  function loadLocationCache() {
+    try {
+      const raw = window.localStorage.getItem(LOCATION_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveLocationCache(entry) {
+    try {
+      if (!entry) {
+        window.localStorage.removeItem(LOCATION_CACHE_KEY);
+        return;
+      }
+      window.localStorage.setItem(LOCATION_CACHE_KEY, JSON.stringify(entry));
+    } catch (e) { }
+  }
+
+  function readOnboardedFlag() {
+    try {
+      if (window.localStorage.getItem(ONBOARDED_KEY) === "true") return true;
+    } catch (e) { }
+    return Boolean(saved.onboarded || saved.user || saved.guestMode);
+  }
+
+  const locCache = loadLocationCache();
+  const resolvedLiveLoc = (locCache && locCache.liveLocation) || saved.liveLocation || null;
+  const cachedMode = (locCache && locCache.mode) || (saved.locationMode === "auto" ? (resolvedLiveLoc ? "live" : null) : saved.locationMode) || null;
+  const cachedCityId = (locCache && locCache.cityId) || saved.cityId || null;
+
+  let initialLocationMode = "pending";
+  let initialLocationStatus = "locating";
+  let initialCityId = "delhi";
+
+  if (cachedMode === "live" && resolvedLiveLoc) {
+    initialLocationMode = "live";
+    initialLocationStatus = "ready";
+    initialCityId = "live";
+  } else if (cachedMode === "manual" && cachedCityId && (window.VAYU_DATA.CITIES[cachedCityId] || (cachedCityId === "live" && resolvedLiveLoc))) {
+    initialLocationMode = "manual";
+    initialLocationStatus = "ready";
+    initialCityId = cachedCityId;
+  } else if (cachedMode === "default") {
+    initialLocationMode = "default";
+    initialLocationStatus = "ready";
+    initialCityId = "delhi";
+  } else if (resolvedLiveLoc) {
+    initialLocationMode = "live";
+    initialLocationStatus = "ready";
+    initialCityId = "live";
+  }
+
   function getInitialTheme() {
     try {
       var direct = window.localStorage.getItem("vayuwise_theme");
@@ -75,16 +145,12 @@
     theme: getInitialTheme(),
     user: saved.user || null, // { uid, displayName, email, photoURL }
     guestMode: Boolean(saved.guestMode),
-    liveLocation: saved.liveLocation || null,
-    locationMode: saved.locationMode || "auto",
-    cityId:
-      saved.cityId === "live" && saved.liveLocation
-        ? "live"
-        : saved.cityId && window.VAYU_DATA.CITIES[saved.cityId]
-          ? saved.cityId
-          : saved.liveLocation
-            ? "live"
-            : "delhi",
+    onboarded: readOnboardedFlag(),
+    liveLocation: resolvedLiveLoc,
+    locationMode: initialLocationMode, // "live" | "default" | "manual" | "pending"
+    locationStatus: initialLocationStatus, // "locating" | "ready"
+    locationCachedAt: (locCache && locCache.updatedAt) || 0,
+    cityId: initialCityId,
     simulateSevereSmog: typeof saved.simulateSevereSmog === "boolean" ? saved.simulateSevereSmog : false,
     profile: Object.assign(cloneDefaultProfile(), saved.profile || {}),
     settings: Object.assign({}, DEFAULT_SETTINGS, saved.settings || {}),
@@ -107,29 +173,88 @@
     chatHistory: Array.isArray(saved.chatHistory) ? saved.chatHistory : []
   };
 
+  function loadUidProfiles() {
+    try {
+      const raw = window.localStorage.getItem(PROFILES_BY_UID_KEY);
+      return raw ? JSON.parse(raw) || {} : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveProfileForUid(uid, profileObj) {
+    if (!uid || !profileObj) return;
+    try {
+      const map = loadUidProfiles();
+      map[uid] = JSON.parse(JSON.stringify(profileObj));
+      window.localStorage.setItem(PROFILES_BY_UID_KEY, JSON.stringify(map));
+    } catch (e) { }
+  }
+
+  function loadProfileForUid(uid) {
+    if (!uid) return null;
+    const map = loadUidProfiles();
+    return map[uid] || null;
+  }
+
   function syncLegacyCountsAndSources() {
     const p = state.profile;
-    if (!Array.isArray(p.members) || p.members.length === 0) {
+    const tierCountMap = { "1": 1, "2-3": 2, "4-5": 4, "6+": 6 };
+    if (p.familySizeTier && tierCountMap[p.familySizeTier] && (!p.members || p.members.length <= 1) && p.familySizeTier !== "1") {
+      p.memberCount = tierCountMap[p.familySizeTier];
+    } else if (Array.isArray(p.members) && p.members.length > 0) {
+      p.memberCount = Math.max(p.members.length, tierCountMap[p.familySizeTier] || 1);
+    } else {
       p.members = [{ name: "", role: "Adult", commute: "Metro / Public Transit" }];
-    }
-    p.memberCount = p.members.length;
-    p.adults = p.members.filter(function (m) { return m.role === "Adult"; }).length;
-    p.kids = p.members.filter(function (m) { return m.role === "Child"; }).length;
-    p.seniors = p.members.filter(function (m) { return m.role === "Senior"; }).length;
-
-    // Collect unique commute modes from members if available
-    const memberCommutes = p.members
-      .map(function (m) { return m.commute; })
-      .filter(Boolean);
-    if (memberCommutes.length > 0) {
-      p.commute = Array.from(new Set(memberCommutes));
+      p.memberCount = tierCountMap[p.familySizeTier] || 1;
     }
 
-    // Derive combined indoorSources summary from gas, electricity, and fossil routines
+    p.adults = Math.max(1, p.members.filter(function (m) { return m.role === "Adult"; }).length);
+    p.kids = p.hasChildrenUnder12 ? Math.max(1, p.members.filter(function (m) { return m.role === "Child"; }).length) : p.members.filter(function (m) { return m.role === "Child"; }).length;
+    p.seniors = p.hasSeniorsOver60 ? Math.max(1, p.members.filter(function (m) { return m.role === "Senior"; }).length) : p.members.filter(function (m) { return m.role === "Senior"; }).length;
+
+    // Sync commuteModes -> commute
+    if (Array.isArray(p.commuteModes) && p.commuteModes.length > 0) {
+      p.commute = p.commuteModes.slice();
+    } else {
+      const memberCommutes = (p.members || []).map(function (m) { return m.commute; }).filter(Boolean);
+      if (memberCommutes.length > 0) {
+        p.commute = Array.from(new Set(memberCommutes));
+      }
+    }
+
+    // Sync appliances -> filtration & electricityRoutines
+    if (Array.isArray(p.appliances)) {
+      const filt = [];
+      if (p.appliances.indexOf("Air Purifier") >= 0) filt.push("HEPA Purifier");
+      if (p.appliances.indexOf("ACs") >= 0) filt.push("AC");
+      p.filtration = filt.length > 0 ? filt : ["Natural Ventilation Only"];
+
+      const elRoutines = [];
+      if (p.appliances.indexOf("ACs") >= 0) elRoutines.push("Air Conditioning (Split/Window AC)");
+      if (p.appliances.indexOf("Electric Geyser") >= 0) elRoutines.push("Electric Water Geyser / Room Heater");
+      if (p.appliances.indexOf("Air Purifier") >= 0) elRoutines.push("HEPA Purifier / Kitchen Exhaust Fan");
+      if (elRoutines.length > 0 || p.dailyElectricityTier === "25+ kWh/day" || p.dailyElectricityTier === "12-25 kWh/day") {
+        p.electricityRoutines = elRoutines;
+      }
+    }
+
+    // Sync healthConditions -> sensitivity
+    if (Array.isArray(p.healthConditions) && p.healthConditions.length > 0) {
+      const activeCond = p.healthConditions.filter(function (h) { return h !== "None of the above"; });
+      p.sensitivity = activeCond.length > 0 ? activeCond[0] : "No Known Respiratory Condition";
+    }
+
+    // Sync outdoor window -> outdoorActivity
+    if (p.preferredOutdoorWindow) {
+      p.outdoorActivity = p.preferredOutdoorWindow;
+    }
+
+    // Derive combined indoorSources summary
     const combinedSources = [];
-    if ((p.gasBurnerRoutines || []).length > 0) combinedSources.push("Gas Burner");
+    if ((p.gasBurnerRoutines || []).length > 0 || (p.fuelTypes || []).indexOf("LPG/Generator") >= 0) combinedSources.push("Gas Burner");
     if ((p.electricityRoutines || []).length > 0) combinedSources.push("Electric Appliances");
-    if ((p.fossilFuelRoutines || []).length > 0) combinedSources.push("Fossil Fuel Combustion");
+    if ((p.fossilFuelRoutines || []).length > 0 || (p.dailyFuelTier && p.dailyFuelTier !== "None / EV")) combinedSources.push("Fossil Fuel Combustion");
     if (combinedSources.length > 0) {
       p.indoorSources = combinedSources;
     }
@@ -144,6 +269,7 @@
         theme: state.theme,
         user: state.user,
         guestMode: state.guestMode,
+        onboarded: state.onboarded,
         liveLocation: state.liveLocation,
         locationMode: state.locationMode,
         cityId: state.cityId,
@@ -163,6 +289,9 @@
         chatHistory: state.chatHistory
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
+      if (state.user && state.user.uid) {
+        saveProfileForUid(state.user.uid, state.profile);
+      }
     } catch (e) { }
     if (!skipCloudSync && window.VAYU_DB && window.VAYU_DB.scheduleSync) {
       window.VAYU_DB.scheduleSync();
@@ -179,6 +308,12 @@
     };
     state.guestMode = false;
 
+    const storedForUid = loadProfileForUid(firebaseUser.uid);
+    if (storedForUid && typeof storedForUid === "object") {
+      state.profile = Object.assign(cloneDefaultProfile(), storedForUid);
+      syncLegacyCountsAndSources();
+    }
+
     // Pre-fill first household member name with user's Google name if empty
     if (
       state.profile.members &&
@@ -194,9 +329,41 @@
     saveState(true);
   }
 
+  function isPersonalizedMode() {
+    return Boolean(state.user);
+  }
+
+  function hasSavedUserProfile(uid) {
+    const id = uid || (state.user && state.user.uid);
+    if (!id) return false;
+    const savedProfile = loadProfileForUid(id);
+    return Boolean(savedProfile && savedProfile.onboardingCompleted);
+  }
+
+  function setOnboarded(flag) {
+    state.onboarded = Boolean(flag);
+    try {
+      if (state.onboarded) {
+        window.localStorage.setItem(ONBOARDED_KEY, "true");
+      } else {
+        window.localStorage.removeItem(ONBOARDED_KEY);
+      }
+    } catch (e) { }
+    saveState();
+  }
+
+  function isOnboarded() {
+    try {
+      if (window.localStorage.getItem(ONBOARDED_KEY) === "true") return true;
+    } catch (e) { }
+    return Boolean(state.onboarded || state.user || state.guestMode);
+  }
+
   function clearAuthenticatedUser() {
     state.user = null;
     state.guestMode = false;
+    state.onboarded = false;
+    try { window.localStorage.removeItem(ONBOARDED_KEY); } catch (e) { }
     state.profile = cloneDefaultProfile();
     state.doneActionIds = [];
     state.joinedPledgeIds = [];
@@ -309,10 +476,72 @@
     state.liveLocation = enriched;
     if (switchToLive !== false) {
       state.cityId = "live";
-      state.locationMode = "auto";
+      state.locationMode = "live";
+      state.locationStatus = "ready";
+      state.locationCachedAt = Date.now();
+      saveLocationCache({
+        mode: "live",
+        cityId: "live",
+        lat: enriched.lat,
+        lon: enriched.lon,
+        label: enriched.googleMapsLabel || enriched.name,
+        liveLocation: enriched,
+        updatedAt: state.locationCachedAt
+      });
     }
     saveState();
     return enriched;
+  }
+
+  function setDefaultLocationFallback() {
+    state.cityId = "delhi";
+    state.locationMode = "default";
+    state.locationStatus = "ready";
+    state.locationCachedAt = Date.now();
+    saveLocationCache({
+      mode: "default",
+      cityId: "delhi",
+      lat: 28.6139,
+      lon: 77.2090,
+      label: "New Delhi",
+      updatedAt: state.locationCachedAt
+    });
+    saveState();
+    return window.VAYU_DATA.CITIES.delhi;
+  }
+
+  function selectManualCity(cityId) {
+    if (cityId !== "live" && !window.VAYU_DATA.CITIES[cityId]) return;
+    state.cityId = cityId;
+    state.locationMode = cityId === "live" ? "live" : "manual";
+    state.locationStatus = "ready";
+    state.locationCachedAt = Date.now();
+    const chosen = getCity(cityId);
+    saveLocationCache({
+      mode: state.locationMode,
+      cityId,
+      lat: chosen.lat,
+      lon: chosen.lon,
+      label: chosen.googleMapsLabel || chosen.name,
+      liveLocation: cityId === "live" ? state.liveLocation : null,
+      updatedAt: state.locationCachedAt
+    });
+    saveState();
+  }
+
+  function getHeaderLocationLabel() {
+    if (state.locationStatus === "locating") {
+      return { text: "Locating...", isLocating: true, mode: "locating" };
+    }
+    if (state.cityId === "live" && state.liveLocation) {
+      const lbl = state.liveLocation.googleMapsLabel || state.liveLocation.name;
+      return { text: lbl + " (Live)", isLocating: false, mode: "live" };
+    }
+    if (state.cityId === "delhi" && state.locationMode !== "manual") {
+      return { text: "New Delhi (Default)", isLocating: false, mode: "default" };
+    }
+    const c = getCity();
+    return { text: c.shortName || c.name, isLocating: false, mode: "manual" };
   }
 
   function addCustomAction(item) {
@@ -486,9 +715,16 @@
   function resetAll() {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(ONBOARDED_KEY);
+      window.localStorage.removeItem(LOCATION_CACHE_KEY);
     } catch (e) { }
     state.user = null;
     state.guestMode = false;
+    state.onboarded = false;
+    state.liveLocation = null;
+    state.locationMode = "pending";
+    state.locationStatus = "locating";
+    state.locationCachedAt = 0;
     state.cityId = "delhi";
     state.simulateSevereSmog = false;
     state.profile = cloneDefaultProfile();
@@ -511,12 +747,19 @@
   window.VAYU_STATE = {
     state,
     saveState,
+    setOnboarded,
+    isOnboarded,
+    isPersonalizedMode,
+    hasSavedUserProfile,
     bindAuthenticatedUser,
     clearAuthenticatedUser,
     setHouseholdMemberCount,
     applyCloudSnapshot,
     getCity,
     setLiveLocation,
+    setDefaultLocationFallback,
+    selectManualCity,
+    getHeaderLocationLabel,
     addCustomAction,
     removeCustomAction,
     getTelemetry,

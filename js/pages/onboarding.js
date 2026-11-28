@@ -1,690 +1,550 @@
 (function (window) {
   "use strict";
 
-  const COMMUTE_MODES = [
-    "Private Car (Petrol/Diesel)",
-    "Electric Vehicle (EV)",
-    "Two-Wheeler",
-    "Metro / Public Transit",
-    "School Bus / Carpool",
-    "Walking / Cycling",
-    "Work From Home"
+  const FAMILY_SIZE_TIERS = ["1", "2-3", "4-5", "6+"];
+  const ELECTRICITY_TIERS = ["<5 kWh/day", "5-12 kWh/day", "12-25 kWh/day", "25+ kWh/day"];
+  const APPLIANCE_OPTS = ["ACs", "Air Purifier", "Electric Geyser"];
+
+  const FUEL_TIERS = ["None / EV", "Light <1L/day", "Moderate 1-3L/day", "Heavy 3L+/day"];
+  const FUEL_TYPES = ["Petrol", "Diesel", "CNG", "LPG/Generator"];
+  const COMMUTE_MODES = ["Walking / Cycling", "Two-Wheeler", "Car (AC)", "Metro / Train", "Bus / Auto", "Work from Home"];
+  const COMMUTE_TIMINGS = ["Morning 7–10 AM", "Midday", "Evening 5–9 PM"];
+
+  const OUTDOOR_ROUTINES = [
+    "Morning Run / Jog",
+    "Evening Walk",
+    "Outdoor Sports / Gym",
+    "School Drop-off / Kids Play",
+    "Outdoor Field Work",
+    "Mostly Indoors"
+  ];
+  const OUTDOOR_WINDOWS = ["Early Morning", "Afternoon", "Evening", "Flexible"];
+
+  const HEALTH_CONDITIONS = [
+    "Asthma / Wheezing",
+    "Cold / Dust / Pollen Allergies",
+    "Sinusitis / Chronic Cough",
+    "COPD / Breathing Sensitivity",
+    "Eye / Throat Irritation in Smog",
+    "None of the above"
   ];
 
-  const ELECTRICITY_ROUTINES = [
-    "Air Conditioning (Split/Window AC)",
-    "Electric Water Geyser / Room Heater",
-    "Induction / Electric Kettle Cooking",
-    "HEPA Purifier / Kitchen Exhaust Fan",
-    "EV Home Charging"
-  ];
+  function chipClass(active) {
+    return active
+      ? "bg-secondary text-on-secondary font-semibold border border-secondary shadow-xs"
+      : "bg-surface-container-low text-on-surface border border-outline-variant/45 hover:bg-surface-container";
+  }
 
-  const GAS_BURNER_ROUTINES = [
-    "Daily Gas Stove Cooking (LPG / PNG)",
-    "High-Flame Frying / Long Simmering",
-    "Gas Water Heater / Auxiliary Burner"
-  ];
+  function renderChipGroup(opts, selectedVal, attrName, extraClass, isMulti) {
+    const arr = Array.isArray(selectedVal) ? selectedVal : [selectedVal];
+    return opts
+      .map(function (opt) {
+        const active = arr.indexOf(opt) >= 0;
+        return `<button type="button" ${attrName}="${opt}" class="${extraClass} px-3.5 py-2 rounded-full font-label-sm text-[12px] transition-all cursor-pointer ${chipClass(active)}" aria-pressed="${active ? "true" : "false"}">${opt}</button>`;
+      })
+      .join("");
+  }
 
-  const FOSSIL_FUEL_ROUTINES = [
-    "Daily Petrol / Diesel Vehicle Commute",
-    "Diesel Backup Generator (DG Set)",
-    "Wood / Coal / Charcoal / Biomass Heating",
-    "Incense Sticks / Mosquito Coils / Candles",
-    "Outdoor Leaf / Garden Waste Burning"
-  ];
-
-  const HOME_TYPES = ["Apartment", "Independent House"];
-  const FILTRATION_OPTS = ["Natural Ventilation Only", "AC", "HEPA Purifier"];
-  const VENTILATION_HABITS = ["Afternoon Clean-Window Only", "Morning & Evening Open", "Closed w/ Mechanical AC"];
-  const OUTDOOR_ACTIVITY_OPTS = ["Morning Outdoor Routine", "Midday Commute/Errands", "Evening Outdoor Walks", "Mainly Indoors"];
-  const BUDGET_OPTS = [
-    { title: "Zero-Cost Habits Only", desc: "Free daily routines & hacks" },
-    { title: "Budget-Friendly Upgrades", desc: "Free + affordable swaps like masks/seals" },
-    { title: "All Recommendations", desc: "Includes purifiers & appliances" }
-  ];
-  const SENSITIVITY_OPTS = [
-    "No Known Respiratory Condition",
-    "Asthma / Reactive Airways",
-    "Senior Respiratory Sensitivity",
-    "Child Allergies / Sensitivity"
-  ];
-
-  function renderView(targetId, isStandalone) {
-    const container = document.getElementById(targetId);
-    if (!container) return;
-
-    const {
-      state,
-      getCity,
-      getTelemetry,
-      saveState,
-      setHouseholdMemberCount
-    } = window.VAYU_STATE;
-
-    const city = getCity();
-    const t = getTelemetry();
-    const p = state.profile;
-    const step = state.onboardingStep || 1;
-    const memberCount = (p.members || []).length || 1;
-
-    function stepPill(num, label, extraBadge) {
-      const done = num < step;
-      const active = num === step;
-      return `
-        <li class="flex items-center gap-space-sm min-w-0 cursor-pointer onb-step-nav" data-step="${num}">
-          <span class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 font-label-sm text-label-sm ${done
-          ? "bg-secondary-container text-on-secondary-container"
-          : active
-            ? "bg-primary-container text-on-primary"
-            : "bg-surface-container-high text-on-surface-variant"
-        }">
-            ${done ? '<span class="material-symbols-outlined icon-filled text-[16px]">check</span>' : num}
-          </span>
-          <div class="flex items-center gap-space-sm min-w-0">
-            <span class="font-label-md text-label-md truncate ${active ? "text-on-surface font-semibold" : "text-on-surface-variant"}">${label}</span>
-            ${extraBadge
-          ? `<span class="hidden sm:inline-flex items-center px-space-sm py-space-xs rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">${extraBadge}</span>`
-          : ""
-        }
-          </div>
-        </li>
-      `;
-    }
-
-    let stepContentHtml = "";
-
-    if (step === 1) {
-      const liveLoc = state.liveLocation;
-      const liveTelemetry = liveLoc ? window.VAYU_STATE.getTelemetry("live") : null;
-      const liveSelected = state.cityId === "live" && liveLoc;
-      stepContentHtml = `
-        <div class="flex flex-col gap-space-md">
-          <div class="flex flex-col gap-space-xs">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Step 1 of 3 • Your Location</span>
-            <h1 class="font-headline-md text-headline-md text-on-surface font-bold">Confirm Your Live Location</h1>
-            <p class="font-body-sm text-body-sm text-on-surface-variant">
-              ${state.user ? `Signed in as <strong class="text-on-surface">${state.user.displayName || state.user.email}</strong>. ` : ""}We detect your live location to pull real-time local AQI, pollutant gases, and clean windows—or choose an Indian city below.
-            </p>
-          </div>
-
-          <div class="p-space-md rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm border ${liveSelected
-          ? "bg-primary-container text-on-primary border-primary-container shadow-sm"
-          : "bg-secondary-container/30 text-on-surface border-secondary/30"
-        }">
-            <button type="button" data-city-id="live" class="onb-city-card text-left flex-1 flex flex-col gap-0.5 min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="material-symbols-outlined text-[18px] ${liveSelected ? "text-secondary-fixed" : "text-secondary"}">my_location</span>
-                <span class="font-headline-sm text-headline-sm font-bold truncate">${liveLoc ? `${liveLoc.name} (My Live Location)` : "Auto-Detecting Live Location..."}</span>
-                ${liveTelemetry && liveTelemetry.aqi != null
-          ? `<span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums ${liveSelected ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-lowest text-on-surface"
-          }">AQI ${liveTelemetry.aqi}</span>`
-          : ""
-        }
-              </div>
-              <span class="font-body-sm text-body-sm ${liveSelected ? "text-inverse-primary" : "text-on-surface-variant"} truncate">
-                ${liveLoc ? liveLoc.station : "Grant location access or detect via web coordinates"}
-              </span>
-            </button>
-            <button id="onb-detect-gps-btn" type="button" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container-lowest text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container transition-colors shadow-xs">
-              <span class="material-symbols-outlined text-[16px]">gps_fixed</span>
-              <span>${liveLoc ? "Refresh GPS" : "Detect GPS"}</span>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
-            ${Object.values(window.VAYU_DATA.CITIES)
-          .map(function (c) {
-            const ct = window.VAYU_STATE.getTelemetry(c.id);
-            const selected = c.id === state.cityId;
-            return `
-                  <button type="button" data-city-id="${c.id}" class="onb-city-card text-left p-space-md rounded-xl transition-all flex flex-col gap-1 ${selected
-                ? "bg-primary-container text-on-primary shadow-sm"
-                : "bg-surface-container-low text-on-surface hover:bg-surface-container"
-              }">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-headline-sm text-headline-sm font-bold">${c.name}</span>
-                      <span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm font-bold tabular-nums ${selected ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-lowest text-on-surface"
-              }">${ct.aqi != null ? "AQI " + ct.aqi : "Syncing"}</span>
-                    </div>
-                    <span class="font-body-sm text-body-sm ${selected ? "text-inverse-primary" : "text-on-surface-variant"} truncate">${c.station}</span>
-                  </button>
-                `;
-          })
-          .join("")}
-          </div>
-        </div>
-      `;
-    } else if (step === 2) {
-      const membersHtml = (p.members || [])
-        .map(function (m, idx) {
-          return `
-            <div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-3">
-              <div class="flex items-center justify-between">
-                <span class="font-label-sm text-label-sm uppercase tracking-wider font-bold text-on-surface-variant">Member ${idx + 1}</span>
-                <div class="flex items-center gap-1">
-                  ${["Adult", "Child", "Senior"]
-              .map(function (r) {
-                const active = m.role === r;
-                return `
-                        <button type="button" data-member-idx="${idx}" data-role="${r}" class="onb-member-role px-2.5 py-0.5 rounded-full font-label-sm text-[11px] transition-colors ${active ? "bg-primary-container text-on-primary font-semibold" : "bg-surface-container-lowest text-on-surface-variant hover:text-on-surface"
-                  }">${r}</button>
-                      `;
-              })
-              .join("")}
-                </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
-                <div class="flex flex-col gap-1">
-                  <label class="font-label-sm text-[11px] text-on-surface-variant font-medium">Member Name</label>
-                  <input
-                    type="text"
-                    data-member-idx="${idx}"
-                    value="${(m.name || "").replace(/"/g, "&quot;")}"
-                    placeholder="Enter member name..."
-                    class="onb-member-name w-full bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="font-label-sm text-[11px] text-on-surface-variant font-medium">Daily Mode of Commute</label>
-                  <select
-                    data-member-idx="${idx}"
-                    class="onb-member-commute w-full bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
-                  >
-                    ${COMMUTE_MODES.map(function (cm) {
-                return `<option value="${cm}" ${m.commute === cm ? "selected" : ""}>${cm}</option>`;
-              }).join("")}
-                  </select>
-                </div>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-
-      stepContentHtml = `
-        <div class="flex flex-col gap-space-lg">
-          <div class="flex flex-col gap-space-xs">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Step 2 of 3 • Household Roster &amp; Commutes</span>
-            <h1 class="font-headline-md text-headline-md text-on-surface font-bold">Household Members &amp; Daily Commute</h1>
-            <p class="font-body-sm text-body-sm text-on-surface-variant">
-              Add how many members live in your household, their names, and how each person commutes daily.
-            </p>
-          </div>
-
-          <!-- Household Label & Member Count Selector -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
-            <div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-2">
-              <label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Household Name (Optional)</label>
-              <input
-                id="onb-household-name"
-                type="text"
-                value="${(p.householdName || "").replace(/"/g, "&quot;")}"
-                placeholder="e.g. Sharma Residence / Apt 4B"
-                class="w-full bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
-              />
-            </div>
-
-            <div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between gap-2">
-              <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Number of Household Members</span>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1">
-                  ${[1, 2, 3, 4, 5, 6]
-          .map(function (n) {
-            const active = memberCount === n;
-            return `
-                        <button type="button" data-quick-count="${n}" class="onb-quick-count w-7 h-7 rounded-full font-label-sm font-bold transition-colors ${active ? "bg-primary-container text-on-primary" : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
-              }">${n}</button>
-                      `;
-          })
-          .join("")}
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-delta="-1" class="onb-total-count-btn w-7 h-7 rounded-full bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">−</button>
-                  <span class="font-headline-sm font-bold text-on-surface tabular-nums w-5 text-center">${memberCount}</span>
-                  <button type="button" data-delta="1" class="onb-total-count-btn w-7 h-7 rounded-full bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">+</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Per-Member Name & Commute Inputs -->
-          <div class="flex flex-col gap-space-sm">
-            ${membersHtml}
-          </div>
-
-          <!-- Primary Respiratory Sensitivity -->
-          <div class="flex flex-col gap-space-sm">
-            <span class="font-headline-sm text-headline-sm text-on-surface">Respiratory Sensitivity</span>
-            <div class="flex flex-wrap gap-space-sm">
-              ${SENSITIVITY_OPTS.map(function (opt) {
-            const selected = p.sensitivity === opt;
-            return `
-                  <button type="button" data-sensitivity="${opt}" class="onb-sens-btn px-space-md py-space-xs rounded-full font-label-md text-label-md transition-colors ${selected
-                ? "bg-primary-container text-on-primary"
-                : "bg-surface-container-low text-on-surface hover:bg-surface-container"
-              }">${opt}</button>
-                `;
-          }).join("")}
-            </div>
-          </div>
-        </div>
-      `;
-    } else {
-      // Step 3: Daily Routines involving Electricity, Gas Burners & Fossil Fuel Burning + Home Setup
-      const memberPreview = (p.members || [])
-        .map(function (m, i) { return (m.name && m.name.trim()) ? m.name.trim() : "Member " + (i + 1); })
-        .join(", ");
-
-      function renderRoutineChipGroup(title, icon, groupKey, options, selectedArr) {
-        return `
-          <div class="flex flex-col gap-space-sm bg-surface-container-low rounded-xl p-space-md">
-            <div class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-[18px] text-secondary">${icon}</span>
-              <span class="font-label-sm text-label-sm uppercase tracking-wider font-bold text-on-surface">${title}</span>
-            </div>
-            <div class="flex flex-wrap gap-space-xs">
-              ${options
-            .map(function (opt) {
-              const selected = (selectedArr || []).indexOf(opt) >= 0;
-              return `
-                    <button
-                      type="button"
-                      data-routine-group="${groupKey}"
-                      data-val="${opt}"
-                      class="onb-routine-btn px-3 py-1.5 rounded-full font-label-md text-label-md transition-all ${selected
-                  ? "bg-primary-container text-on-primary font-semibold"
-                  : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
-                }"
-                    >
-                      ${opt}
-                    </button>
-                  `;
-            })
-            .join("")}
-            </div>
-          </div>
-        `;
-      }
-
-      stepContentHtml = `
-        <div class="flex flex-col gap-space-md">
-          <div class="flex flex-col gap-space-xs">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Step 3 of 3 • Energy &amp; Combustion Routines</span>
-            <h1 class="font-headline-md text-headline-md text-on-surface font-bold">Daily Routines, Fuel &amp; Home Setup</h1>
-            <p class="font-body-sm text-body-sm text-on-surface-variant">
-              Select daily routines involving electricity appliances, gas burners, or burning of fossil fuels so we can compute your exposure &amp; emissions savings.
-            </p>
-          </div>
-          <div class="flex items-center justify-between gap-space-sm bg-surface-container-low rounded-lg px-space-md py-space-sm">
-            <div class="flex items-center gap-space-sm min-w-0">
-              <span class="material-symbols-outlined text-secondary text-[18px] shrink-0">verified_user</span>
-              <p class="font-body-sm text-body-sm text-on-surface-variant truncate">
-                <span class="text-on-surface font-medium">${city.shortName} (${t.aqi != null ? "AQI " + t.aqi : "Syncing AQI"})</span> • ${memberCount} Member${memberCount > 1 ? "s" : ""}: ${memberPreview}
-              </p>
-            </div>
-            <button id="onb-edit-summary-btn" class="font-label-sm text-label-sm text-on-surface hover:text-secondary transition-colors px-space-sm py-space-xs rounded-full bg-surface-container-lowest shadow-sm shrink-0" type="button">
-              Edit
-            </button>
+  function buildStep1Html(p) {
+    const elecIdx = Math.max(0, ELECTRICITY_TIERS.indexOf(p.dailyElectricityTier || "5-12 kWh/day"));
+    return `
+      <div class="flex flex-col gap-5">
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Household Family Size</span>
+          <div class="grid grid-cols-4 gap-2">
+            ${FAMILY_SIZE_TIERS.map(function (tier) {
+              const active = (p.familySizeTier || "2-3") === tier;
+              return `<button type="button" data-wiz-single="familySizeTier" data-val="${tier}" class="wiz-chip-btn py-2.5 rounded-xl font-label-md text-label-md transition-all ${chipClass(active)}">${tier}</button>`;
+            }).join("")}
           </div>
         </div>
 
-        <!-- Daily Energy, Gas Burner & Fossil Fuel Routines -->
-        <div class="flex flex-col gap-space-md">
-          ${renderRoutineChipGroup("Electricity Use Routines", "bolt", "electricityRoutines", ELECTRICITY_ROUTINES, p.electricityRoutines)}
-          ${renderRoutineChipGroup("Gas Burner / LPG / PNG Routines", "gas_meter", "gasBurnerRoutines", GAS_BURNER_ROUTINES, p.gasBurnerRoutines)}
-          ${renderRoutineChipGroup("Fossil Fuel Burning & Combustion Routines", "local_fire_department", "fossilFuelRoutines", FOSSIL_FUEL_ROUTINES, p.fossilFuelRoutines)}
-
-          <div class="flex flex-col gap-1.5 bg-surface-container-low rounded-xl p-space-md">
-            <label class="font-label-sm text-label-sm uppercase tracking-wider font-bold text-on-surface-variant">Custom Daily Routine Note (Optional)</label>
-            <input
-              id="onb-custom-routine"
-              type="text"
-              value="${(p.customRoutineNote || "").replace(/"/g, "&quot;")}"
-              placeholder="e.g. Morning LPG gas cooking 7:30 AM, 20 km petrol car commute, evening AC 4 hrs..."
-              class="w-full bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
-            />
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Sensitive Age Groups Present</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 cursor-pointer">
+              <span class="font-label-md text-label-md font-semibold text-on-surface">Children &lt;12</span>
+              <input type="checkbox" data-wiz-bool="hasChildrenUnder12" ${p.hasChildrenUnder12 ? "checked" : ""} class="wiz-bool-cb w-4 h-4 accent-secondary rounded cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 cursor-pointer">
+              <span class="font-label-md text-label-md font-semibold text-on-surface">Seniors 60+</span>
+              <input type="checkbox" data-wiz-bool="hasSeniorsOver60" ${p.hasSeniorsOver60 ? "checked" : ""} class="wiz-bool-cb w-4 h-4 accent-secondary rounded cursor-pointer" />
+            </label>
           </div>
         </div>
 
-        <!-- Home & Filtration Setup -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
-          <div class="flex flex-col gap-space-sm bg-surface-container-low rounded-lg p-space-md">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Home Type</span>
-            <div class="flex flex-wrap gap-space-sm">
-              ${HOME_TYPES.map(function (ht) {
-        const selected = p.homeType === ht;
-        return `
-                  <button class="onb-hometype-btn px-space-md py-space-xs rounded-full font-label-md text-label-md transition-all ${selected ? "bg-primary-container text-on-primary" : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
-          }" data-val="${ht}" type="button">${ht}</button>
-                `;
-      }).join("")}
-            </div>
+        <div class="flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Daily Electricity Consumption</span>
+            <span class="font-label-sm text-[12px] font-bold text-secondary">${ELECTRICITY_TIERS[elecIdx]}</span>
           </div>
-
-          <div class="flex flex-col gap-space-sm bg-surface-container-low rounded-lg p-space-md">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Air Filtration</span>
-            <div class="flex flex-wrap gap-space-sm">
-              ${FILTRATION_OPTS.map(function (fl) {
-        const selected = (p.filtration || []).indexOf(fl) >= 0;
-        return `
-                  <button class="onb-filtration-btn px-space-md py-space-xs rounded-full font-label-md text-label-md transition-all ${selected ? "bg-primary-container text-on-primary" : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
-          }" data-val="${fl}" type="button">${fl}</button>
-                `;
-      }).join("")}
-            </div>
+          <input id="wiz-elec-slider" type="range" min="0" max="3" step="1" value="${elecIdx}" class="w-full h-2 bg-surface-container-high rounded-lg appearance-none cursor-pointer accent-secondary" />
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${ELECTRICITY_TIERS.map(function (et) {
+              const active = (p.dailyElectricityTier || "5-12 kWh/day") === et;
+              return `<button type="button" data-wiz-single="dailyElectricityTier" data-val="${et}" class="wiz-chip-btn py-2 px-2.5 rounded-xl font-label-sm text-[12px] transition-all ${chipClass(active)}">${et}</button>`;
+            }).join("")}
           </div>
         </div>
 
-        <!-- Daily Lifestyle Habits (Asked before tailored suggestions) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
-          <div class="flex flex-col gap-space-sm bg-surface-container-low rounded-lg p-space-md">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Daily Window Ventilation Habit</span>
-            <div class="flex flex-wrap gap-space-sm">
-              ${VENTILATION_HABITS.map(function (vh) {
-        const selected = (p.ventilationHabit || "Afternoon Clean-Window Only") === vh;
-        return `
-                  <button class="onb-vent-btn px-3 py-1 rounded-full font-label-sm text-label-sm transition-all ${selected ? "bg-primary-container text-on-primary font-semibold" : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
-          }" data-val="${vh}" type="button">${vh}</button>
-                `;
-      }).join("")}
-            </div>
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">High-Load Appliances Used</span>
+          <div class="flex flex-wrap gap-2">
+            ${renderChipGroup(APPLIANCE_OPTS, p.appliances || [], "data-wiz-multi=\"appliances\" data-val", "wiz-multi-btn", true)}
           </div>
-
-          <div class="flex flex-col gap-space-sm bg-surface-container-low rounded-lg p-space-md">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Typical Outdoor Routine</span>
-            <div class="flex flex-wrap gap-space-sm">
-              ${OUTDOOR_ACTIVITY_OPTS.map(function (oa) {
-        const selected = (p.outdoorActivity || "Evening Outdoor Walks") === oa;
-        return `
-                  <button class="onb-outdoor-btn px-3 py-1 rounded-full font-label-sm text-label-sm transition-all ${selected ? "bg-primary-container text-on-primary font-semibold" : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
-          }" data-val="${oa}" type="button">${oa}</button>
-                `;
-      }).join("")}
-            </div>
-          </div>
-        </div>
-
-        <!-- Recommendation Budget Preference -->
-        <div class="flex flex-col gap-space-md">
-          <h2 class="font-headline-sm text-headline-sm text-on-surface">Recommendation Budget Preference</h2>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
-            ${BUDGET_OPTS.map(function (b) {
-        const selected = p.budget === b.title;
-        return `
-                <button class="onb-budget-btn radio-card text-left flex flex-col justify-between gap-space-sm p-space-md rounded-xl transition-all ${selected ? "bg-primary-container text-on-primary shadow-sm" : "bg-surface-container-low text-on-surface hover:bg-surface-container"
-          }" data-val="${b.title}" type="button">
-                  <div class="flex items-center justify-between w-full">
-                    <span class="font-label-md text-label-md font-semibold">${b.title}</span>
-                    <span class="radio-dot w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${selected ? "bg-secondary-container" : "bg-surface-container-highest"
-          }">
-                      ${selected ? '<span class="w-2 h-2 rounded-full bg-on-secondary-container"></span>' : ""}
-                    </span>
-                  </div>
-                  <p class="font-body-sm text-body-sm ${selected ? "text-inverse-primary" : "text-on-surface-variant"}">${b.desc}</p>
-                </button>
-              `;
-      }).join("")}
-          </div>
-        </div>
-      `;
-    }
-
-    container.innerHTML = `
-      <div class="${isStandalone ? "" : "py-space-xl px-space-md sm:px-space-lg"} flex flex-col w-full page-enter">
-        <div class="w-full max-w-3xl mx-auto flex flex-col gap-space-lg">
-          <nav aria-label="Onboarding Progress" class="w-full px-space-sm">
-            <ol class="flex items-center justify-between gap-space-sm">
-              ${stepPill(1, "Location", city.shortName)}
-              <div class="flex-1 h-[2px] ${step > 1 ? "bg-secondary-container" : "bg-surface-container-high"} mx-space-xs"></div>
-              ${stepPill(2, "Members &amp; Commute", memberCount + " Member" + (memberCount > 1 ? "s" : ""))}
-              <div class="flex-1 h-[2px] ${step > 2 ? "bg-secondary-container" : "bg-surface-container-high"} mx-space-xs"></div>
-              ${stepPill(3, "Routines &amp; Fuel", "")}
-            </ol>
-          </nav>
-
-          <section class="w-full bg-surface-container-lowest rounded-xl shadow-sm p-space-lg md:p-space-xl flex flex-col gap-space-xl">
-            ${stepContentHtml}
-
-            <div class="flex items-center justify-between pt-space-md border-t border-surface-container">
-              <button id="onb-back-btn" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" type="button">
-                <span>← Back</span>
-              </button>
-              <button id="onb-next-btn" class="flex items-center gap-space-sm px-space-lg py-space-sm rounded-full bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors shadow-sm" type="button">
-                <span>${step < 3 ? "Continue →" : "Save &amp; Generate Clean-Air Plan →"}</span>
-              </button>
-            </div>
-          </section>
         </div>
       </div>
     `;
+  }
 
-    function rerenderBoth() {
-      renderView("page-onboarding", true);
-      renderView("page-household-profile", false);
-      window.VayuApp.syncHeader();
-    }
+  function buildStep2Html(p) {
+    return `
+      <div class="flex flex-col gap-5">
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Daily Fuel Consumption (Transport &amp; Backup)</span>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${FUEL_TIERS.map(function (ft) {
+              const active = (p.dailyFuelTier || "Light <1L/day") === ft;
+              return `<button type="button" data-wiz-single="dailyFuelTier" data-val="${ft}" class="wiz-chip-btn py-2.5 px-2.5 rounded-xl font-label-sm text-[12px] transition-all ${chipClass(active)}">${ft}</button>`;
+            }).join("")}
+          </div>
+        </div>
 
-    container.querySelectorAll(".onb-step-nav").forEach(function (el) {
-      el.addEventListener("click", function () {
-        state.onboardingStep = parseInt(el.getAttribute("data-step"), 10);
-        rerenderBoth();
-      });
-    });
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Fuel Types</span>
+          <div class="flex flex-wrap gap-2">
+            ${renderChipGroup(FUEL_TYPES, p.fuelTypes || [], "data-wiz-multi=\"fuelTypes\" data-val", "wiz-multi-btn", true)}
+          </div>
+        </div>
 
-    const editBtn = document.getElementById("onb-edit-summary-btn");
-    if (editBtn) {
-      editBtn.addEventListener("click", function () {
-        state.onboardingStep = 2;
-        rerenderBoth();
-      });
-    }
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Primary Mode of Commute (Multi-select)</span>
+          <div class="flex flex-wrap gap-2">
+            ${renderChipGroup(COMMUTE_MODES, p.commuteModes || p.commute || [], "data-wiz-multi=\"commuteModes\" data-val", "wiz-multi-btn", true)}
+          </div>
+        </div>
 
-    const detectGpsBtn = document.getElementById("onb-detect-gps-btn");
-    if (detectGpsBtn) {
-      detectGpsBtn.addEventListener("click", async function (e) {
-        e.stopPropagation();
-        detectGpsBtn.disabled = true;
-        window.VayuApp.showToast("Detecting live location...");
-        if (window.VAYU_LIVE && window.VAYU_LIVE.detectAndSyncUserLocation) {
-          const res = await window.VAYU_LIVE.detectAndSyncUserLocation({ promptGps: true, switchActive: true });
-          window.VayuApp.showToast(res.ok ? `Detected ${res.city.name}` : "Could not access live GPS");
-        }
-        rerenderBoth();
-      });
-    }
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Daily Commute Timing</span>
+          <div class="flex flex-wrap gap-2">
+            ${renderChipGroup(COMMUTE_TIMINGS, p.commuteTiming || ["Morning 7–10 AM"], "data-wiz-multi=\"commuteTiming\" data-val", "wiz-multi-btn", true)}
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
-    container.querySelectorAll(".onb-city-card").forEach(function (btn) {
+  function buildStep3Html(p) {
+    return `
+      <div class="flex flex-col gap-5">
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Regular Outdoor Routines (Multi-select)</span>
+          <div class="flex flex-wrap gap-2">
+            ${renderChipGroup(OUTDOOR_ROUTINES, p.outdoorRoutines || ["Evening Walk"], "data-wiz-multi=\"outdoorRoutines\" data-val", "wiz-multi-btn", true)}
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Preferred Activity Window</span>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${OUTDOOR_WINDOWS.map(function (w) {
+              const active = (p.preferredOutdoorWindow || "Evening") === w;
+              return `<button type="button" data-wiz-single="preferredOutdoorWindow" data-val="${w}" class="wiz-chip-btn py-2.5 px-3 rounded-xl font-label-sm text-[12px] transition-all ${chipClass(active)}">${w}</button>`;
+            }).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildStep4Html(p) {
+    return `
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Health Conditions Related to High AQI (User &amp; Family)</span>
+          <div class="flex flex-wrap gap-2">
+            ${renderChipGroup(HEALTH_CONDITIONS, p.healthConditions || ["None of the above"], "data-wiz-health", "wiz-health-btn", true)}
+          </div>
+        </div>
+        <p class="font-body-sm text-[12px] text-on-surface-variant bg-surface-container-low/80 px-3.5 py-2.5 rounded-xl flex items-center gap-2">
+          <span class="material-symbols-outlined text-[16px] text-secondary shrink-0" aria-hidden="true">lock</span>
+          <span>Used only to tailor your air-quality alerts and daily routines.</span>
+        </p>
+      </div>
+    `;
+  }
+
+  function bindPersonalizationControls(container, rerender) {
+    const { state, saveState } = window.VAYU_STATE;
+    const p = state.profile;
+
+    container.querySelectorAll(".wiz-chip-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        const chosenId = btn.getAttribute("data-city-id");
-        if (chosenId === "live" && !state.liveLocation) return;
-        state.cityId = chosenId;
-        state.locationMode = chosenId === "live" ? "auto" : "manual";
-        state.selectedNeighborhood = "All";
-        saveState();
-        if (window.VAYU_LIVE && window.VAYU_LIVE.fetchCityHourlyLive) {
-          window.VAYU_LIVE.fetchCityHourlyLive(chosenId, true).then(function () {
-            rerenderBoth();
-          });
-        }
-        rerenderBoth();
-      });
-    });
-
-    const hhNameInput = document.getElementById("onb-household-name");
-    if (hhNameInput) {
-      hhNameInput.addEventListener("input", function () {
-        p.householdName = hhNameInput.value;
-        saveState();
-      });
-    }
-
-    container.querySelectorAll(".onb-quick-count").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        setHouseholdMemberCount(parseInt(btn.getAttribute("data-quick-count"), 10));
-        rerenderBoth();
-      });
-    });
-
-    container.querySelectorAll(".onb-total-count-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const delta = parseInt(btn.getAttribute("data-delta"), 10);
-        setHouseholdMemberCount(memberCount + delta);
-        rerenderBoth();
-      });
-    });
-
-    container.querySelectorAll(".onb-member-role").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const idx = parseInt(btn.getAttribute("data-member-idx"), 10);
-        if (p.members[idx]) {
-          p.members[idx].role = btn.getAttribute("data-role");
-          saveState();
-          rerenderBoth();
-        }
-      });
-    });
-
-    container.querySelectorAll(".onb-member-name").forEach(function (inp) {
-      inp.addEventListener("input", function () {
-        const idx = parseInt(inp.getAttribute("data-member-idx"), 10);
-        if (p.members[idx]) {
-          p.members[idx].name = inp.value;
-          saveState();
-        }
-      });
-    });
-
-    container.querySelectorAll(".onb-member-commute").forEach(function (sel) {
-      sel.addEventListener("change", function () {
-        const idx = parseInt(sel.getAttribute("data-member-idx"), 10);
-        if (p.members[idx]) {
-          p.members[idx].commute = sel.value;
-          saveState();
-        }
-      });
-    });
-
-    container.querySelectorAll(".onb-sens-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        p.sensitivity = btn.getAttribute("data-sensitivity");
-        saveState();
-        rerenderBoth();
-      });
-    });
-
-    function toggleRoutineValue(groupKey, val) {
-      const arr = (p[groupKey] || []).slice();
-      const idx = arr.indexOf(val);
-      if (idx >= 0) arr.splice(idx, 1);
-      else arr.push(val);
-      p[groupKey] = arr;
-    }
-
-    container.querySelectorAll(".onb-routine-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        toggleRoutineValue(btn.getAttribute("data-routine-group"), btn.getAttribute("data-val"));
-        saveState();
-        rerenderBoth();
-      });
-    });
-
-    const customRoutineInput = document.getElementById("onb-custom-routine");
-    if (customRoutineInput) {
-      customRoutineInput.addEventListener("input", function () {
-        p.customRoutineNote = customRoutineInput.value;
-        saveState();
-      });
-    }
-
-    container.querySelectorAll(".onb-hometype-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        p.homeType = btn.getAttribute("data-val");
-        saveState();
-        rerenderBoth();
-      });
-    });
-
-    container.querySelectorAll(".onb-filtration-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const arr = (p.filtration || []).slice();
+        const key = btn.getAttribute("data-wiz-single");
         const val = btn.getAttribute("data-val");
+        if (key && val) {
+          p[key] = val;
+          saveState();
+          rerender();
+        }
+      });
+    });
+
+    const elecSlider = container.querySelector("#wiz-elec-slider");
+    if (elecSlider) {
+      elecSlider.addEventListener("input", function () {
+        const idx = parseInt(elecSlider.value, 10);
+        if (ELECTRICITY_TIERS[idx]) {
+          p.dailyElectricityTier = ELECTRICITY_TIERS[idx];
+          saveState();
+          rerender();
+        }
+      });
+    }
+
+    container.querySelectorAll(".wiz-bool-cb").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        const key = cb.getAttribute("data-wiz-bool");
+        if (key) {
+          p[key] = cb.checked;
+          saveState();
+        }
+      });
+    });
+
+    container.querySelectorAll(".wiz-multi-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const key = btn.getAttribute("data-wiz-multi");
+        const val = btn.getAttribute("data-val");
+        if (!key || !val) return;
+        const arr = (Array.isArray(p[key]) ? p[key] : []).slice();
         const idx = arr.indexOf(val);
         if (idx >= 0) {
-          if (arr.length > 1) arr.splice(idx, 1);
+          arr.splice(idx, 1);
         } else {
           arr.push(val);
         }
-        p.filtration = arr;
+        if (key === "outdoorRoutines" && val === "Mostly Indoors" && arr.indexOf("Mostly Indoors") >= 0) {
+          p[key] = ["Mostly Indoors"];
+        } else if (key === "outdoorRoutines" && val !== "Mostly Indoors") {
+          p[key] = arr.filter(function (x) { return x !== "Mostly Indoors"; });
+        } else {
+          p[key] = arr;
+        }
         saveState();
-        rerenderBoth();
+        rerender();
       });
     });
 
-    container.querySelectorAll(".onb-budget-btn").forEach(function (btn) {
+    container.querySelectorAll(".wiz-health-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        p.budget = btn.getAttribute("data-val");
+        const val = btn.getAttribute("data-wiz-health");
+        if (!val) return;
+        let arr = (Array.isArray(p.healthConditions) ? p.healthConditions : []).slice();
+        if (val === "None of the above") {
+          arr = ["None of the above"];
+        } else {
+          arr = arr.filter(function (x) { return x !== "None of the above"; });
+          const idx = arr.indexOf(val);
+          if (idx >= 0) arr.splice(idx, 1);
+          else arr.push(val);
+          if (arr.length === 0) arr = ["None of the above"];
+        }
+        p.healthConditions = arr;
         saveState();
-        rerenderBoth();
+        rerender();
+      });
+    });
+  }
+
+  function completeWizardAndEnterDashboard() {
+    const { state, setOnboarded, saveState } = window.VAYU_STATE;
+    state.profile.onboardingCompleted = true;
+    state.onboardingStep = 1;
+    setOnboarded(true);
+    saveState();
+    if (window.VayuApp && window.VayuApp.syncHeader) {
+      window.VayuApp.syncHeader();
+    }
+    window.location.hash = "#dashboard";
+    if (window.VayuApp && window.VayuApp.showToast) {
+      window.VayuApp.showToast("Personalized clean-air profile ready");
+    }
+  }
+
+  function renderOnboardingWizard() {
+    const container = document.getElementById("page-onboarding");
+    if (!container) return;
+
+    const { state } = window.VAYU_STATE;
+    const p = state.profile;
+    const step = Math.min(4, Math.max(1, state.onboardingStep || 1));
+
+    const stepsMeta = [
+      { title: "Household & Daily Energy Footprint", short: "Household", body: buildStep1Html(p) },
+      { title: "Fuel Consumption & Commute Routine", short: "Commute", body: buildStep2Html(p) },
+      { title: "Outdoor Activities", short: "Outdoor", body: buildStep3Html(p) },
+      { title: "Respiratory & Pollution Sensitivity", short: "Sensitivity", body: buildStep4Html(p) }
+    ];
+    const current = stepsMeta[step - 1];
+
+    const progressHtml = stepsMeta
+      .map(function (s, idx) {
+        const num = idx + 1;
+        const done = num < step;
+        const active = num === step;
+        return `
+          <button type="button" data-wiz-step="${num}" class="wiz-step-dot flex items-center gap-1.5 text-left focus:outline-none">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center font-label-sm text-[12px] ${done ? "bg-secondary-container text-on-secondary-container font-bold" : active ? "bg-secondary text-on-secondary font-bold" : "bg-surface-container-high text-on-surface-variant"}">${done ? "✓" : num}</span>
+            <span class="hidden sm:inline font-label-sm text-[12px] ${active ? "text-on-surface font-semibold" : "text-on-surface-variant"}">${s.short}</span>
+          </button>
+        `;
+      })
+      .join('<div class="flex-1 h-[2px] bg-surface-container-high mx-1"></div>');
+
+    container.innerHTML = `
+      <div class="w-full max-w-2xl mx-auto flex flex-col gap-space-lg page-enter">
+        <div class="flex items-center justify-between gap-2 px-1">
+          <div class="flex items-center flex-1">${progressHtml}</div>
+          <button id="wiz-skip-btn" type="button" class="ml-3 px-3 py-1 rounded-full font-label-sm text-[12px] font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low shrink-0">
+            Skip for now
+          </button>
+        </div>
+
+        <section class="w-full bg-surface-container-lowest rounded-2xl border border-outline-variant/45 shadow-sm p-space-lg sm:p-space-xl flex flex-col gap-5">
+          <div class="flex flex-col gap-1">
+            <span class="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-bold">Step ${step} of 4 · Personalize VayuWise</span>
+            <h1 class="font-headline-md text-headline-md text-on-surface font-bold">${current.title}</h1>
+          </div>
+
+          ${current.body}
+
+          <div class="flex items-center justify-between pt-4 border-t border-surface-container">
+            <button id="wiz-back-btn" type="button" class="px-4 py-2 rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low">
+              ${step > 1 ? "← Back" : "← Sign in Options"}
+            </button>
+            <button id="wiz-next-btn" type="button" class="px-5 py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90">
+              ${step < 4 ? "Continue →" : "Finish & Open Dashboard →"}
+            </button>
+          </div>
+        </section>
+      </div>
+    `;
+
+    bindPersonalizationControls(container, renderOnboardingWizard);
+
+    container.querySelectorAll(".wiz-step-dot").forEach(function (dot) {
+      dot.addEventListener("click", function () {
+        state.onboardingStep = parseInt(dot.getAttribute("data-wiz-step"), 10);
+        renderOnboardingWizard();
       });
     });
 
-    container.querySelectorAll(".onb-vent-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        p.ventilationHabit = btn.getAttribute("data-val");
-        saveState();
-        rerenderBoth();
-      });
-    });
+    const skipBtn = document.getElementById("wiz-skip-btn");
+    if (skipBtn) {
+      skipBtn.addEventListener("click", completeWizardAndEnterDashboard);
+    }
 
-    container.querySelectorAll(".onb-outdoor-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        p.outdoorActivity = btn.getAttribute("data-val");
-        saveState();
-        rerenderBoth();
-      });
-    });
-
-    const backBtn = document.getElementById("onb-back-btn");
+    const backBtn = document.getElementById("wiz-back-btn");
     if (backBtn) {
       backBtn.addEventListener("click", function () {
         if (step > 1) {
           state.onboardingStep = step - 1;
-          rerenderBoth();
+          renderOnboardingWizard();
         } else {
-          window.location.hash = state.user || state.guestMode ? "#dashboard" : "#auth";
+          window.location.hash = "#auth";
         }
       });
     }
 
-    const nextBtn = document.getElementById("onb-next-btn");
+    const nextBtn = document.getElementById("wiz-next-btn");
     if (nextBtn) {
       nextBtn.addEventListener("click", function () {
-        if (step < 3) {
+        if (step < 4) {
           state.onboardingStep = step + 1;
-          rerenderBoth();
+          renderOnboardingWizard();
         } else {
-          p.onboardingCompleted = true;
-          state.onboardingStep = 1;
-          const dest = state.postOnboardingRoute || "action-plan";
-          state.postOnboardingRoute = null;
-          saveState();
-          window.VayuApp.syncHeader();
-          window.location.hash = "#" + dest;
-          window.VayuApp.showToast("Location & lifestyle saved · Personalized plans ready");
+          completeWizardAndEnterDashboard();
         }
       });
     }
   }
 
+  function openMyProfileDialog(triggerEl, onSaved) {
+    if (!window.VAYU_UI || !window.VAYU_STATE) return;
+    const { state, saveState } = window.VAYU_STATE;
+    const p = state.profile;
+    let activeTab = 1;
+
+    function buildDialogInner() {
+      const tabs = [
+        { id: 1, label: "Household & Energy" },
+        { id: 2, label: "Fuel & Commute" },
+        { id: 3, label: "Outdoor" },
+        { id: 4, label: "Sensitivity" }
+      ];
+      const nav = tabs
+        .map(function (t) {
+          const active = t.id === activeTab;
+          return `<button type="button" data-prof-tab="${t.id}" class="prof-dlg-tab px-3 py-1.5 rounded-full font-label-sm text-[12px] transition-colors ${active ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-low text-on-surface-variant hover:text-on-surface"}">${t.label}</button>`;
+        })
+        .join("");
+      const content =
+        activeTab === 1
+          ? buildStep1Html(p)
+          : activeTab === 2
+            ? buildStep2Html(p)
+            : activeTab === 3
+              ? buildStep3Html(p)
+              : buildStep4Html(p);
+      return `<div class="flex flex-col gap-4"><div class="flex flex-wrap gap-1.5">${nav}</div><div>${content}</div></div>`;
+    }
+
+    const dlg = window.VAYU_UI.openDialog({
+      title: "My Footprint & Profile",
+      subtitle: "Changes immediately recalibrate your hero advisory, routines & guides.",
+      size: "lg",
+      returnFocusTo: triggerEl,
+      bodyHtml: buildDialogInner(),
+      footerHtml: `<button id="dlg-prof-done-btn" type="button" class="px-5 py-2 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90">Done</button>`,
+      onMount: function (ctx) {
+        function wire() {
+          ctx.bodyEl.querySelectorAll(".prof-dlg-tab").forEach(function (tabBtn) {
+            tabBtn.addEventListener("click", function () {
+              activeTab = parseInt(tabBtn.getAttribute("data-prof-tab"), 10);
+              ctx.setBody(buildDialogInner());
+              wire();
+            });
+          });
+          bindPersonalizationControls(ctx.bodyEl, function () {
+            ctx.setBody(buildDialogInner());
+            wire();
+            if (typeof onSaved === "function") onSaved();
+          });
+        }
+        wire();
+        const doneBtn = document.getElementById("dlg-prof-done-btn");
+        if (doneBtn) {
+          doneBtn.addEventListener("click", function () {
+            p.onboardingCompleted = true;
+            saveState();
+            ctx.close();
+            if (typeof onSaved === "function") onSaved();
+            if (window.VayuApp && window.VayuApp.showToast) {
+              window.VayuApp.showToast("Profile updated");
+            }
+          });
+        }
+      }
+    });
+    return dlg;
+  }
+
+  function renderHouseholdProfile(subRoute) {
+    const container = document.getElementById("page-household-profile");
+    if (!container) return;
+
+    const { state, getCity, saveState } = window.VAYU_STATE;
+    const city = getCity();
+    const p = state.profile;
+
+    if (subRoute === "location" || subRoute === "members" || subRoute === "routines") {
+      const content =
+        subRoute === "members"
+          ? `${buildStep1Html(p)}<div class="pt-4 border-t border-surface-container">${buildStep4Html(p)}</div>`
+          : `${buildStep2Html(p)}<div class="pt-4 border-t border-surface-container">${buildStep3Html(p)}</div>`;
+      const meta = {
+        location: { crumb: "Location", title: "Monitoring Location", html: `<p class="font-body-sm text-body-sm text-on-surface-variant">Active monitoring station: <strong>${city.name}</strong>. Use the top location pill or button below to change stations.</p><button id="hh-open-station-btn" type="button" class="self-start px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-md font-semibold">Choose Monitoring Station</button>` },
+        members: { crumb: "Household & Sensitivity", title: "Household & Health Sensitivity", html: content },
+        routines: { crumb: "Fuel, Commute & Outdoor", title: "Fuel, Commute & Outdoor Routines", html: content }
+      }[subRoute];
+
+      container.innerHTML = `
+        <div class="max-w-[880px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
+          ${window.VAYU_UI.renderSubScreenHeader({
+            parentHash: "#household-profile",
+            breadcrumbs: [{ label: "My Profile", href: "#household-profile" }, { label: meta.crumb }],
+            title: meta.title,
+            subtitle: "Updates apply immediately across your personalized advisories."
+          })}
+          <section class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-lg">
+            ${meta.html}
+            <div class="flex justify-end pt-2 border-t border-surface-container">
+              <button id="hh-sub-done-btn" type="button" class="px-5 py-2 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90">Done &amp; Save</button>
+            </div>
+          </section>
+        </div>
+      `;
+      window.VAYU_UI.bindSubScreenBackButtons(container, "#household-profile");
+      bindPersonalizationControls(container, function () { renderHouseholdProfile(subRoute); });
+      const stBtn = document.getElementById("hh-open-station-btn");
+      if (stBtn) stBtn.addEventListener("click", function () { window.VayuApp.openStationDialog(stBtn); });
+      const doneBtn = document.getElementById("hh-sub-done-btn");
+      if (doneBtn) {
+        doneBtn.addEventListener("click", function () {
+          p.onboardingCompleted = true;
+          saveState();
+          window.location.hash = "#household-profile";
+        });
+      }
+      return;
+    }
+
+    const cardsHtml = [
+      window.VAYU_UI.renderSummaryCard({
+        tag: "Household & Energy",
+        badge: `${p.familySizeTier || "2-3"} Members`,
+        title: `${p.dailyElectricityTier || "5-12 kWh/day"}`,
+        summary: `${(p.appliances || []).join(", ") || "Standard home"} · ${p.hasChildrenUnder12 ? "Children <12 · " : ""}${p.hasSeniorsOver60 ? "Seniors 60+" : "Adult household"}`,
+        href: "#household-profile/members",
+        actionLabel: "Edit Household & Energy"
+      }),
+      window.VAYU_UI.renderSummaryCard({
+        tag: "Fuel & Commute",
+        badge: p.dailyFuelTier || "Light <1L/day",
+        title: (p.commuteModes || p.commute || ["Metro"]).slice(0, 2).join(", "),
+        summary: `Timing: ${(p.commuteTiming || ["Morning 7–10 AM"]).join(", ")} · Fuel: ${(p.fuelTypes || ["Petrol"]).join(", ")}`,
+        href: "#household-profile/routines",
+        actionLabel: "Edit Commute & Fuel"
+      }),
+      window.VAYU_UI.renderSummaryCard({
+        tag: "Outdoor Routines",
+        badge: p.preferredOutdoorWindow || "Evening",
+        title: (p.outdoorRoutines || ["Evening Walk"]).slice(0, 2).join(", "),
+        summary: `Preferred outdoor window: ${p.preferredOutdoorWindow || "Evening"}`,
+        href: "#household-profile/routines",
+        actionLabel: "Edit Outdoor Preferences"
+      }),
+      window.VAYU_UI.renderSummaryCard({
+        tag: "Health Sensitivity",
+        title: (p.healthConditions || ["None of the above"]).slice(0, 2).join(", "),
+        summary: "Calibrates AQI alert thresholds, masks, and indoor air-sealing reminders.",
+        href: "#household-profile/members",
+        actionLabel: "Edit Sensitivity"
+      })
+    ].join("");
+
+    container.innerHTML = `
+      <div class="max-w-[960px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
+        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">My Footprint &amp; Profile</h1>
+            <p class="font-body-md text-body-md text-on-surface-variant">Manage your household size, electricity/fuel footprint, commute, outdoor habits, and respiratory sensitivities.</p>
+          </div>
+          <a href="#onboarding" class="inline-flex items-center justify-center gap-1.5 px-space-lg py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 self-start sm:self-auto shrink-0">
+            <span>Run 4-Step Wizard</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </header>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">${cardsHtml}</div>
+      </div>
+    `;
+  }
+
+  window.VAYU_PROFILE_MODAL = {
+    openMyProfileDialog
+  };
   window.VAYU_PAGES = window.VAYU_PAGES || {};
-  window.VAYU_PAGES.onboarding = {
-    render: function () {
-      renderView("page-onboarding", true);
-    }
-  };
-  window.VAYU_PAGES["household-profile"] = {
-    render: function () {
-      renderView("page-household-profile", false);
-    }
-  };
+  window.VAYU_PAGES.onboarding = { render: renderOnboardingWizard };
+  window.VAYU_PAGES["household-profile"] = { render: renderHouseholdProfile };
 })(window);

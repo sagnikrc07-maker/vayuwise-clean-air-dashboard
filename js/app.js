@@ -1,34 +1,42 @@
 (function (window) {
   "use strict";
 
-  const VALID_ROUTES = [
-    "auth",
-    "dashboard",
-    "action-plan",
-    "impact-tracker",
-    "ai-assistant",
-    "community",
-    "household-profile",
-    "settings",
-    "onboarding"
-  ];
+  const ROUTE_CONFIG = {
+    auth: [],
+    onboarding: [],
+    dashboard: ["forecast", "traffic", "cities"],
+    "action-plan": ["schedule", "ai-suggestions"],
+    "impact-tracker": ["chart", "ledger"],
+    "ai-assistant": [],
+    community: ["simulator"],
+    "household-profile": ["location", "members", "routines"],
+    settings: ["ai-engine"]
+  };
 
   let currentRoute = "auth";
+  let currentSubRoute = "";
   let toastTimer = null;
 
   function parseRoute() {
     const raw = (window.location.hash || "").replace(/^#\/?/, "").trim();
-    if (!raw || VALID_ROUTES.indexOf(raw) < 0) {
-      const { state } = window.VAYU_STATE;
-      if (!state.user && !state.guestMode && !state.profile.onboardingCompleted) {
-        return "auth";
+    const parts = raw ? raw.split("/") : [];
+    const base = parts[0] || "";
+    const sub = parts[1] || "";
+
+    if (!base || !Object.prototype.hasOwnProperty.call(ROUTE_CONFIG, base)) {
+      if (!window.VAYU_STATE.isOnboarded()) {
+        return { base: "auth", sub: "" };
       }
-      if (state.user && !state.profile.onboardingCompleted) {
-        return "onboarding";
-      }
-      return "dashboard";
+      return { base: "dashboard", sub: "" };
     }
-    return raw;
+
+    const allowedSubs = ROUTE_CONFIG[base] || [];
+    const validSub = sub && allowedSubs.indexOf(sub) >= 0 ? sub : "";
+    if (sub && !validSub) {
+      // Redirect unknown sub-routes back to valid parent URL cleanly
+      window.history.replaceState(null, "", "#" + base);
+    }
+    return { base, sub: validSub };
   }
 
   function showToast(msg) {
@@ -65,6 +73,11 @@
         btn: document.getElementById("onboarding-theme-toggle-btn"),
         icon: document.getElementById("onboarding-theme-toggle-icon"),
         text: document.getElementById("onboarding-theme-toggle-text")
+      },
+      {
+        btn: document.getElementById("auth-theme-toggle-btn"),
+        icon: document.getElementById("auth-theme-toggle-icon"),
+        text: document.getElementById("auth-theme-toggle-text")
       }
     ].forEach(function (item) {
       if (item.icon) item.icon.textContent = isDark ? "light_mode" : "dark_mode";
@@ -78,198 +91,72 @@
 
   function toggleTheme(explicitTheme) {
     const { state, saveState } = window.VAYU_STATE;
-    state.theme = explicitTheme === "dark" || explicitTheme === "light"
-      ? explicitTheme
-      : state.theme === "dark"
-      ? "light"
-      : "dark";
+    state.theme =
+      explicitTheme === "dark" || explicitTheme === "light"
+        ? explicitTheme
+        : state.theme === "dark"
+          ? "light"
+          : "dark";
     saveState();
     syncThemeUI();
     if (currentRoute === "settings" && window.VAYU_PAGES && window.VAYU_PAGES.settings) {
-      window.VAYU_PAGES.settings.render();
+      window.VAYU_PAGES.settings.render(currentSubRoute);
     }
-    showToast(state.theme === "dark" ? "Dark atmospheric theme enabled" : "Light editorial theme enabled");
+    showToast(state.theme === "dark" ? "Dark theme enabled" : "Light theme enabled");
   }
 
   function syncHeader() {
     syncThemeUI();
     const {
       state,
-      getCity,
       getTelemetry,
-      getHouseholdSummaryText,
-      getUserDisplayLabel,
+      getHeaderLocationLabel,
       getUserInitials
     } = window.VAYU_STATE;
-    const city = getCity();
     const t = getTelemetry();
+    const locMeta = getHeaderLocationLabel();
 
     const cityNameEl = document.getElementById("header-city-name");
     if (cityNameEl) {
-      cityNameEl.textContent = city.isLiveLocation ? `${city.shortName} (Live)` : city.name;
+      cityNameEl.textContent = locMeta.text;
+      cityNameEl.classList.toggle("animate-pulse", locMeta.isLocating);
     }
 
     const livePing = document.getElementById("header-live-ping");
     const liveDot = document.getElementById("header-live-dot");
-    const isSevere = t.aqi != null && t.aqi > 150;
+    const isSevere = t.aqi != null && t.aqi > 200;
+    const dotTone = locMeta.isLocating
+      ? "bg-secondary"
+      : locMeta.mode === "live"
+        ? (isSevere ? "bg-error" : "bg-secondary")
+        : locMeta.mode === "default"
+          ? "bg-outline"
+          : (t.aqi == null ? "bg-outline" : isSevere ? "bg-error" : "bg-secondary");
+
     if (livePing) {
-      livePing.className = `animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-        t.aqi == null ? "bg-outline" : isSevere ? "bg-error" : "bg-secondary"
-      }`;
+      livePing.className = `${(locMeta.isLocating || locMeta.mode === "live") ? "animate-ping" : "hidden"} absolute inline-flex h-full w-full rounded-full opacity-75 ${dotTone}`;
     }
     if (liveDot) {
-      liveDot.className = `relative inline-flex rounded-full h-2 w-2 ${
-        t.aqi == null ? "bg-outline" : isSevere ? "bg-error" : "bg-secondary"
-      }`;
+      liveDot.className = `relative inline-flex rounded-full h-2 w-2 ${dotTone}`;
     }
 
-    // Update Smog Simulation Switch appearance
-    const togglePill = document.getElementById("smog-toggle-pill");
-    const toggleLabel = document.getElementById("smog-toggle-label");
-    const toggleBtn = document.getElementById("smog-toggle-btn");
-    const toggleKnob = document.getElementById("smog-toggle-knob");
-
-    if (toggleBtn && toggleKnob && togglePill) {
-      const checked = state.simulateSevereSmog;
-      toggleBtn.setAttribute("aria-checked", checked ? "true" : "false");
-      if (checked) {
-        togglePill.className = "flex items-center gap-1.5 bg-error-container/40 pl-2.5 pr-1.5 py-1 rounded-full transition-colors";
-        if (toggleLabel) toggleLabel.className = "font-label-sm text-[11px] xl:text-label-sm font-semibold text-on-error-container hidden xl:inline";
-        toggleBtn.className = "w-9 h-5 bg-error rounded-full relative flex items-center p-0.5 transition-colors focus:outline-none";
-        toggleKnob.className = "w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm translate-x-4 transition-transform";
-      } else {
-        togglePill.className = "flex items-center gap-1.5 bg-secondary-container/40 pl-2.5 pr-1.5 py-1 rounded-full transition-colors";
-        if (toggleLabel) toggleLabel.className = "font-label-sm text-[11px] xl:text-label-sm font-semibold text-on-secondary-container hidden xl:inline";
-        toggleBtn.className = "w-9 h-5 bg-surface-container-highest rounded-full relative flex items-center p-0.5 transition-colors focus:outline-none";
-        toggleKnob.className = "w-4 h-4 bg-surface-container-lowest rounded-full shadow-sm translate-x-0 transition-transform";
-      }
+    const simBadge = document.getElementById("smog-sim-active-badge");
+    if (simBadge) {
+      simBadge.classList.toggle("hidden", !state.simulateSevereSmog);
+      simBadge.classList.toggle("inline-flex", Boolean(state.simulateSevereSmog));
     }
 
-    // City Dropdown list
-    const cityOptionsList = document.getElementById("city-options-list");
-    if (cityOptionsList) {
-      const liveBtnHtml = `
-        <button id="header-detect-location-btn" type="button" class="w-full flex items-center justify-between px-3 py-2 text-left bg-secondary-container/30 hover:bg-secondary-container/50 border-b border-surface-container transition-colors">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="material-symbols-outlined text-[16px] text-secondary shrink-0">my_location</span>
-            <div class="flex flex-col min-w-0">
-              <span class="font-label-md text-label-md font-bold text-on-surface">${state.liveLocation ? state.liveLocation.name : "Use My Live Location"}</span>
-              <span class="font-label-sm text-[11px] text-secondary truncate">${state.liveLocation ? "Detect / refresh GPS coordinates" : "Auto-detect GPS & local Open-Meteo AQI"}</span>
-            </div>
-          </div>
-          <span class="px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold bg-secondary text-on-secondary shrink-0">GPS</span>
-        </button>
-      `;
-
-      cityOptionsList.innerHTML =
-        liveBtnHtml +
-        Object.values(window.VAYU_DATA.CITIES)
-        .map(function (c) {
-          const ct = window.VAYU_STATE.getTelemetry(c.id);
-          const active = c.id === state.cityId;
-          return `
-            <button type="button" data-city="${c.id}" class="city-option-btn w-full flex items-center justify-between px-3 py-2 text-left hover:bg-surface-container-low transition-colors ${
-              active ? "bg-surface-container-low font-semibold" : ""
-            }">
-              <div class="flex flex-col min-w-0">
-                <span class="font-label-md text-label-md text-on-surface">${c.name}</span>
-                <span class="font-label-sm text-[11px] text-on-surface-variant truncate">${c.station}</span>
-              </div>
-              <span class="px-2 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums shrink-0 ${
-                ct.aqi == null ? "bg-surface-container-high text-on-surface-variant" : ct.aqi > 200 ? "bg-error-container text-on-error-container" : ct.aqi > 100 ? "bg-tertiary-fixed text-on-tertiary-fixed" : "bg-secondary-container text-on-secondary-container"
-              }">${ct.aqi != null ? "AQI " + ct.aqi : "Syncing"}</span>
-            </button>
-          `;
-        })
-        .join("");
-
-      const detectBtn = document.getElementById("header-detect-location-btn");
-      if (detectBtn) {
-        detectBtn.addEventListener("click", async function () {
-          document.getElementById("city-dropdown").classList.add("hidden");
-          showToast("Detecting live location...");
-          if (window.VAYU_LIVE && window.VAYU_LIVE.detectAndSyncUserLocation) {
-            const res = await window.VAYU_LIVE.detectAndSyncUserLocation({ promptGps: true, switchActive: true });
-            syncHeader();
-            renderActiveRoute();
-            showToast(res.ok ? `Location set to ${res.city.name}` : "Could not detect live location");
-          }
-        });
-      }
-
-      cityOptionsList.querySelectorAll(".city-option-btn").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          document.getElementById("city-dropdown").classList.add("hidden");
-          selectCity(btn.getAttribute("data-city"));
-        });
-      });
-    }
-
-    // Notifications popover
     const notifDot = document.getElementById("notif-badge-dot");
     if (notifDot) {
       notifDot.classList.toggle("hidden", state.notificationsRead);
     }
 
-    const notifList = document.getElementById("notifications-list");
-    if (notifList) {
-      const items = [
-        {
-          icon: t.aqi != null && t.aqi > 200 ? "warning" : "air",
-          iconColor: t.aqi != null && t.aqi > 200 ? "text-error" : "text-secondary",
-          title: t.alertTitle,
-          desc: t.aqi != null ? `${city.name}: AQI ${t.aqi} (${t.category}).` : `${city.name}: Syncing live Open-Meteo AQI...`,
-          href: "#dashboard"
-        },
-        {
-          icon: "wb_sunny",
-          iconColor: "text-secondary",
-          title: `Clean Window: ${t.cleanWindowRange}`,
-          desc: `Expected AQI ${t.cleanWindowAqi}. Ideal time for brief errands and room aeration.`,
-          href: "#action-plan"
-        },
-        {
-          icon: "groups",
-          iconColor: "text-on-surface",
-          title: state.joinedPledgeIds.length > 0
-            ? `${state.joinedPledgeIds.length} Community Pledge${state.joinedPledgeIds.length === 1 ? "" : "s"} Joined`
-            : "Community Campaigns Open",
-          desc: state.joinedPledgeIds.length > 0
-            ? `Active household participation in ${city.shortName} clean-air pledges.`
-            : `Explore local mitigation campaigns for ${city.shortName}.`,
-          href: "#community"
-        }
-      ];
-      notifList.innerHTML = items
-        .map(function (n) {
-          return `
-            <a href="${n.href}" onclick="document.getElementById('notifications-popover').classList.add('hidden')" class="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-surface-container-low transition-colors">
-              <span class="material-symbols-outlined text-[18px] ${n.iconColor} mt-0.5">${n.icon}</span>
-              <div class="flex flex-col min-w-0">
-                <span class="font-label-md text-label-md font-semibold text-on-surface">${n.title}</span>
-                <span class="font-body-sm text-[12px] text-on-surface-variant leading-snug">${n.desc}</span>
-              </div>
-            </a>
-          `;
-        })
-        .join("");
-    }
-
-    // User / Account header & profile popover
-    const signInPill = document.getElementById("header-signin-pill");
     const userPhotoEl = document.getElementById("header-user-photo");
     const userInitEl = document.getElementById("header-user-initials");
     const authDotEl = document.getElementById("header-auth-dot");
-    const popInitEl = document.getElementById("popover-user-initials");
-    const popNameEl = document.getElementById("popover-user-name");
-    const popHousehold = document.getElementById("popover-household-summary");
-    const popAuthBtn = document.getElementById("popover-auth-action-btn");
-
-    const initials = getUserInitials();
-    const displayLabel = getUserDisplayLabel();
     const signedIn = Boolean(state.user);
+    const initials = getUserInitials();
 
-    if (signInPill) signInPill.classList.toggle("hidden", signedIn);
     if (authDotEl) authDotEl.classList.toggle("hidden", !signedIn);
     if (userPhotoEl && userInitEl) {
       if (signedIn && state.user.photoURL) {
@@ -282,14 +169,6 @@
         userInitEl.textContent = initials;
       }
     }
-    if (popInitEl) popInitEl.textContent = initials;
-    if (popNameEl) popNameEl.textContent = displayLabel;
-    if (popHousehold) popHousehold.textContent = getHouseholdSummaryText();
-    if (popAuthBtn) {
-      popAuthBtn.innerHTML = signedIn
-        ? '<span class="material-symbols-outlined text-[18px] text-error">logout</span><span>Sign Out</span>'
-        : '<span class="material-symbols-outlined text-[18px] text-secondary">login</span><span>Sign in with Google</span>';
-    }
 
     const standaloneBadge = document.getElementById("standalone-avatar-badge");
     if (standaloneBadge) {
@@ -301,6 +180,372 @@
         standaloneBadge.innerHTML = '<span class="material-symbols-outlined text-on-primary text-[18px]">person</span>';
       }
     }
+  }
+
+  function openStationDialog(triggerEl) {
+    if (!window.VAYU_UI) return;
+    const { state } = window.VAYU_STATE;
+    const liveActive = state.cityId === "live" && state.liveLocation;
+    const liveHtml = `
+      <button id="dlg-detect-gps-btn" type="button" class="w-full flex items-center justify-between p-3.5 rounded-xl bg-secondary-container/35 border border-secondary/25 text-left hover:bg-secondary-container/55 transition-colors">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="material-symbols-outlined text-[20px] text-secondary shrink-0">my_location</span>
+          <div class="flex flex-col min-w-0">
+            <span class="font-label-md text-label-md font-bold text-on-surface">Use my current location</span>
+            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${liveActive ? `${state.liveLocation.name} · Tap to refresh live GPS` : "Detect live GPS & local Open-Meteo AQI"}</span>
+          </div>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${liveActive ? "Live" : "GPS"}</span>
+      </button>
+    `;
+
+    const citiesHtml = Object.values(window.VAYU_DATA.CITIES)
+      .map(function (c) {
+        const ct = window.VAYU_STATE.getTelemetry(c.id);
+        const active = c.id === state.cityId;
+        const isDefaultTag = c.id === "delhi" && state.locationMode === "default";
+        return `
+          <button type="button" data-city-pick="${c.id}" class="dlg-city-option w-full flex items-center justify-between p-3 rounded-xl text-left transition-colors ${
+            active ? "bg-secondary-container/45 font-semibold" : "bg-surface-container-low/60 hover:bg-surface-container-low"
+          }">
+            <div class="flex flex-col min-w-0">
+              <span class="font-label-md text-label-md text-on-surface">${c.name}${isDefaultTag ? " (Default)" : ""}</span>
+              <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${c.station}</span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums shrink-0 ${
+              active ? "bg-secondary text-on-secondary" : "bg-surface-container-lowest text-on-surface-variant"
+            }">${ct.aqi != null ? "AQI " + ct.aqi : "Syncing"}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    window.VAYU_UI.openDialog({
+      title: "Choose Monitoring Station",
+      subtitle: "Switch between your current GPS location or Indian city stations.",
+      returnFocusTo: triggerEl,
+      bodyHtml: `<div class="flex flex-col gap-2">${liveHtml}${citiesHtml}</div>`,
+      onMount: function (ctx) {
+        const gpsBtn = document.getElementById("dlg-detect-gps-btn");
+        if (gpsBtn) {
+          gpsBtn.addEventListener("click", async function () {
+            ctx.close();
+            state.locationStatus = "locating";
+            syncHeader();
+            if (window.VAYU_LIVE && window.VAYU_LIVE.detectAndSyncUserLocation) {
+              const res = await window.VAYU_LIVE.detectAndSyncUserLocation({ timeoutMs: 8000, switchActive: true });
+              syncHeader();
+              renderActiveRoute();
+              showToast(
+                res.ok
+                  ? `Location set to ${res.city.name} (Live)`
+                  : "Location unavailable — using New Delhi (Default)"
+              );
+            }
+          });
+        }
+        ctx.bodyEl.querySelectorAll(".dlg-city-option").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const chosen = btn.getAttribute("data-city-pick");
+            ctx.close();
+            selectCity(chosen);
+          });
+        });
+      }
+    });
+  }
+
+  function openAlertsDialog(triggerEl) {
+    if (!window.VAYU_UI) return;
+    const { state, getCity, getTelemetry } = window.VAYU_STATE;
+    const city = getCity();
+    const t = getTelemetry();
+
+    const items = [
+      {
+        icon: t.aqi != null && t.aqi > 200 ? "warning" : "air",
+        title: t.alertTitle,
+        desc: t.aqi != null ? `${city.name}: AQI ${t.aqi} (${t.category}).` : `${city.name}: Syncing live Open-Meteo AQI...`,
+        href: "#dashboard"
+      },
+      {
+        icon: "wb_sunny",
+        title: `Clean Window: ${t.cleanWindowRange}`,
+        desc: `Expected AQI ${t.cleanWindowAqi}. Ideal window for brief errands and room aeration.`,
+        href: "#action-plan"
+      },
+      {
+        icon: "groups",
+        title: state.joinedPledgeIds.length > 0
+          ? `${state.joinedPledgeIds.length} Community Pledge${state.joinedPledgeIds.length === 1 ? "" : "s"} Joined`
+          : "Community Campaigns Open",
+        desc: state.joinedPledgeIds.length > 0
+          ? `Active household participation in ${city.shortName} clean-air pledges.`
+          : `Explore local mitigation campaigns for ${city.shortName}.`,
+        href: "#community"
+      }
+    ];
+
+    const listHtml = items
+      .map(function (n) {
+        return `
+          <a href="${n.href}" class="dlg-alert-link flex items-start gap-3 p-3 rounded-xl bg-surface-container-low/70 hover:bg-surface-container-low transition-colors">
+            <span class="material-symbols-outlined text-[20px] text-secondary mt-0.5 shrink-0">${n.icon}</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label-md text-label-md font-semibold text-on-surface">${n.title}</span>
+              <span class="font-body-sm text-body-sm text-on-surface-variant leading-snug">${n.desc}</span>
+            </div>
+          </a>
+        `;
+      })
+      .join("");
+
+    window.VAYU_UI.openDialog({
+      title: "Atmospheric Alerts",
+      subtitle: `${city.name} telemetry & schedule notices`,
+      returnFocusTo: triggerEl,
+      bodyHtml: `<div class="flex flex-col gap-2">${listHtml}</div>`,
+      footerHtml: `<button id="dlg-mark-read-btn" type="button" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">Mark All Read</button>`,
+      onMount: function (ctx) {
+        ctx.bodyEl.querySelectorAll(".dlg-alert-link").forEach(function (lnk) {
+          lnk.addEventListener("click", function () {
+            ctx.close();
+          });
+        });
+        const markBtn = document.getElementById("dlg-mark-read-btn");
+        if (markBtn) {
+          markBtn.addEventListener("click", function () {
+            markNotificationsRead();
+            ctx.close();
+          });
+        }
+      }
+    });
+  }
+
+  function openAccountDialog(triggerEl) {
+    if (!window.VAYU_UI) return;
+    const {
+      state,
+      getCity,
+      getTelemetry,
+      saveState,
+      getUserDisplayLabel,
+      getUserInitials,
+      isPersonalizedMode,
+      setOnboarded
+    } = window.VAYU_STATE;
+    const signedIn = Boolean(state.user);
+    const isDark = state.theme === "dark";
+    const initials = getUserInitials();
+    const city = getCity();
+    const t = getTelemetry();
+    const curPreview = window.VAYU_PAGES && window.VAYU_PAGES.dashboard && window.VAYU_PAGES.dashboard.getPreviewAqi
+      ? window.VAYU_PAGES.dashboard.getPreviewAqi()
+      : null;
+    const presets = (window.VAYU_PAGES && window.VAYU_PAGES.dashboard && window.VAYU_PAGES.dashboard.PRESETS) || [];
+
+    const guestUpgradeHtml = !signedIn
+      ? `
+        <button id="dlg-personalize-signin-btn" type="button" class="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-secondary text-on-secondary hover:opacity-95 transition-opacity text-left">
+          <div class="flex flex-col">
+            <span class="font-label-md text-label-md font-bold">Personalize (Sign in)</span>
+            <span class="font-body-sm text-[11.5px] opacity-90">Tailor advisories &amp; routines to your household</span>
+          </div>
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+        </button>
+      `
+      : `
+        <button id="dlg-open-my-profile-btn" type="button" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold text-on-surface transition-colors">
+          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">tune</span><span>Edit My Profile &amp; Footprint</span></span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </button>
+      `;
+
+    const bodyHtml = `
+      <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low">
+        <div class="flex items-center gap-3 min-w-0">
+          ${signedIn && state.user.photoURL
+            ? `<img src="${state.user.photoURL}" alt="${getUserDisplayLabel()}" class="w-10 h-10 rounded-full object-cover shrink-0" />`
+            : `<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md font-bold shrink-0">${initials}</div>`
+          }
+          <div class="flex flex-col min-w-0">
+            <span class="font-label-md font-bold text-on-surface truncate">${getUserDisplayLabel()}</span>
+            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${signedIn ? `${state.profile.familySizeTier || "2-3"} Members · Personalized` : "Guest Mode · General Advisories"}</span>
+          </div>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold ${signedIn ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container text-on-surface-variant"}">${signedIn ? "Personalized" : "Guest"}</span>
+      </div>
+
+      ${guestUpgradeHtml}
+      <div id="dlg-menu-err" class="hidden rounded-xl bg-error-container/50 text-on-error-container p-2.5 text-[12px]"></div>
+
+      <!-- Appearance Theme Toggle -->
+      <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-container-low">
+        <span class="font-label-md text-label-md font-semibold text-on-surface flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">${isDark ? "dark_mode" : "light_mode"}</span>
+          <span>Theme</span>
+        </span>
+        <div class="flex items-center gap-1 bg-surface-container p-1 rounded-full">
+          <button type="button" data-menu-theme="light" class="dlg-menu-theme-btn px-3 py-1 rounded-full font-label-sm text-[11px] font-semibold ${!isDark ? "bg-surface-container-lowest text-on-surface shadow-xs" : "text-on-surface-variant"}">Light</button>
+          <button type="button" data-menu-theme="dark" class="dlg-menu-theme-btn px-3 py-1 rounded-full font-label-sm text-[11px] font-semibold ${isDark ? "bg-surface-container-lowest text-on-surface shadow-xs" : "text-on-surface-variant"}">Dark</button>
+        </div>
+      </div>
+
+      <!-- Atmospheric Notifications & Workspace Links -->
+      <div class="flex flex-col gap-1">
+        ${currentRoute !== "dashboard" ? `
+          <a href="#dashboard" class="dlg-nav-item flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-secondary-container/35 hover:bg-secondary-container/50 font-label-md text-label-md font-semibold text-on-surface transition-colors">
+            <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">grid_view</span><span>Back to Minimal Dashboard</span></span>
+            <span class="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">chevron_right</span>
+          </a>
+        ` : ""}
+        <button id="dlg-open-alerts-btn" type="button" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
+          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">notifications</span><span>Notifications &amp; Clean Window</span></span>
+          <span class="font-label-sm text-[11px] text-on-surface-variant">${t.aqi != null ? "AQI " + t.aqi : city.shortName}</span>
+        </button>
+        <a href="#ai-assistant" class="dlg-nav-item flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
+          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">neurology</span><span>Smog Copilot</span></span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+        <a href="#impact-tracker" class="dlg-nav-item flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
+          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">vital_signs</span><span>Impact Tracker</span></span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+        <a href="#community" class="dlg-nav-item flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
+          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">groups</span><span>Community Clean-Air</span></span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+        <a href="#settings" class="dlg-nav-item flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
+          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">settings</span><span>Settings &amp; AI Engine</span></span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+      </div>
+
+      ${presets.length ? `
+        <div class="flex flex-col gap-2 pt-2 border-t border-surface-container">
+          <div class="flex items-center justify-between">
+            <span class="font-label-sm text-[11px] uppercase tracking-wider font-semibold text-on-surface-variant">Preview AQI Atmosphere</span>
+            <button id="dlg-aqi-live-reset" type="button" class="font-label-sm text-[11px] font-semibold text-secondary hover:underline ${curPreview == null ? "hidden" : ""}">Reset to Live</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${presets.map(function (p) {
+              const active = curPreview === p.aqi;
+              return `<button type="button" data-menu-aqi="${p.aqi}" class="dlg-aqi-preset px-2.5 py-1 rounded-full font-label-sm text-[11px] ${active ? "bg-secondary text-on-secondary font-bold" : "bg-surface-container-low text-on-surface-variant hover:text-on-surface"}">${p.label}</button>`;
+            }).join("")}
+          </div>
+        </div>
+      ` : ""}
+    `;
+
+    window.VAYU_UI.openDialog({
+      title: "Menu & Profile",
+      subtitle: signedIn ? (state.user.email || "Google Sync Active") : "Calm clean-air controls",
+      size: "sm",
+      returnFocusTo: triggerEl,
+      bodyHtml,
+      footerHtml: signedIn
+        ? `<button id="dlg-auth-btn" type="button" class="px-4 py-2 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">logout</span><span>Sign Out</span></button>`
+        : `<button id="dlg-auth-btn" type="button" class="px-4 py-2 rounded-full border border-outline-variant/65 text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container-low">Switch Account</button>`,
+      onMount: function (ctx) {
+        ctx.bodyEl.querySelectorAll(".dlg-nav-item").forEach(function (a) {
+          a.addEventListener("click", ctx.close);
+        });
+
+        const editProfBtn = document.getElementById("dlg-open-my-profile-btn");
+        if (editProfBtn) {
+          editProfBtn.addEventListener("click", function () {
+            ctx.close();
+            if (window.VAYU_PROFILE_MODAL) {
+              window.VAYU_PROFILE_MODAL.openMyProfileDialog(triggerEl, function () { renderActiveRoute(); });
+            } else {
+              window.location.hash = "#household-profile";
+            }
+          });
+        }
+
+        const persBtn = document.getElementById("dlg-personalize-signin-btn");
+        const menuErr = document.getElementById("dlg-menu-err");
+        if (persBtn) {
+          persBtn.addEventListener("click", async function () {
+            if (!window.VAYU_DB || !window.VAYU_DB.signInWithGoogle) {
+              ctx.close();
+              window.location.hash = "#auth";
+              return;
+            }
+            persBtn.disabled = true;
+            const res = await window.VAYU_DB.signInWithGoogle();
+            persBtn.disabled = false;
+            if (!res.ok) {
+              if (menuErr) {
+                menuErr.textContent = res.error;
+                menuErr.classList.remove("hidden");
+              }
+              return;
+            }
+            ctx.close();
+            if (res.redirecting) return;
+            setOnboarded(true);
+            syncHeader();
+            if (res.isNewUser || !state.profile.onboardingCompleted) {
+              state.onboardingStep = 1;
+              window.location.hash = "#onboarding";
+            } else {
+              renderActiveRoute();
+            }
+          });
+        }
+
+        ctx.bodyEl.querySelectorAll(".dlg-menu-theme-btn").forEach(function (tb) {
+          tb.addEventListener("click", function () {
+            toggleTheme(tb.getAttribute("data-menu-theme"));
+            ctx.close();
+          });
+        });
+
+        const alertsBtn = document.getElementById("dlg-open-alerts-btn");
+        if (alertsBtn) {
+          alertsBtn.addEventListener("click", function () {
+            ctx.close();
+            openAlertsDialog(triggerEl);
+          });
+        }
+
+        ctx.bodyEl.querySelectorAll(".dlg-aqi-preset").forEach(function (pb) {
+          pb.addEventListener("click", function () {
+            const val = parseInt(pb.getAttribute("data-menu-aqi"), 10);
+            if (window.VAYU_PAGES.dashboard && window.VAYU_PAGES.dashboard.applyHeroAqiVisuals) {
+              window.VAYU_PAGES.dashboard.applyHeroAqiVisuals(val);
+            }
+            ctx.close();
+          });
+        });
+        const rstBtn = document.getElementById("dlg-aqi-live-reset");
+        if (rstBtn) {
+          rstBtn.addEventListener("click", function () {
+            if (window.VAYU_PAGES.dashboard && window.VAYU_PAGES.dashboard.applyHeroAqiVisuals) {
+              window.VAYU_PAGES.dashboard.applyHeroAqiVisuals(null);
+            }
+            ctx.close();
+          });
+        }
+
+        const authBtn = document.getElementById("dlg-auth-btn");
+        if (authBtn) {
+          authBtn.addEventListener("click", async function () {
+            ctx.close();
+            if (signedIn && window.VAYU_DB && window.VAYU_DB.signOutUser) {
+              await window.VAYU_DB.signOutUser();
+              syncHeader();
+              window.location.hash = "#auth";
+              showToast("Signed out");
+            } else {
+              window.location.hash = "#auth";
+            }
+          });
+        }
+      }
+    });
   }
 
   function updateActiveNav(route) {
@@ -335,14 +580,30 @@
   }
 
   function renderActiveRoute() {
-    currentRoute = parseRoute();
+    if (window.VAYU_UI && window.VAYU_UI.hasOpenDialog()) {
+      window.VAYU_UI.closeDialog();
+    }
+
+    const parsed = parseRoute();
+    currentRoute = parsed.base;
+    currentSubRoute = parsed.sub;
 
     const dashboardShell = document.getElementById("dashboard-shell");
     const onboardingShell = document.getElementById("onboarding-shell");
+    const onboardingHeader = document.getElementById("onboarding-header");
+    const onboardingFooter = document.getElementById("onboarding-footer");
+    const onboardingMain = document.getElementById("onboarding-main");
 
     if (currentRoute === "onboarding" || currentRoute === "auth") {
       if (dashboardShell) dashboardShell.classList.add("hidden");
       if (onboardingShell) onboardingShell.classList.remove("hidden");
+      const isAuthGate = currentRoute === "auth";
+      if (onboardingHeader) onboardingHeader.classList.toggle("hidden", isAuthGate);
+      if (onboardingFooter) onboardingFooter.classList.toggle("hidden", isAuthGate);
+      if (onboardingMain) {
+        onboardingMain.classList.toggle("pt-16", !isAuthGate);
+        onboardingMain.classList.toggle("pt-0", isAuthGate);
+      }
     } else {
       if (onboardingShell) onboardingShell.classList.add("hidden");
       if (dashboardShell) dashboardShell.classList.remove("hidden");
@@ -365,7 +626,7 @@
     updateActiveNav(currentRoute);
 
     if (window.VAYU_PAGES && window.VAYU_PAGES[currentRoute]) {
-      window.VAYU_PAGES[currentRoute].render();
+      window.VAYU_PAGES[currentRoute].render(currentSubRoute);
     }
 
     closeMobileNav();
@@ -379,7 +640,6 @@
   }
 
   function initHeaderListeners() {
-    // Theme Toggle Buttons (Dashboard + Onboarding/Auth)
     ["theme-toggle-btn", "onboarding-theme-toggle-btn"].forEach(function (id) {
       const btn = document.getElementById(id);
       if (btn) {
@@ -389,87 +649,39 @@
       }
     });
 
-    // Smog Toggle Switch
-    const smogBtn = document.getElementById("smog-toggle-btn");
-    if (smogBtn) {
-      smogBtn.addEventListener("click", function () {
+    const cityBtn = document.getElementById("city-selector-btn");
+    if (cityBtn) {
+      cityBtn.addEventListener("click", function () {
+        openStationDialog(cityBtn);
+      });
+    }
+
+    const notifBtn = document.getElementById("notifications-btn");
+    if (notifBtn) {
+      notifBtn.addEventListener("click", function () {
+        openAlertsDialog(notifBtn);
+      });
+    }
+
+    const profBtn = document.getElementById("profile-menu-btn");
+    if (profBtn) {
+      profBtn.addEventListener("click", function () {
+        openAccountDialog(profBtn);
+      });
+    }
+
+    const simBadge = document.getElementById("smog-sim-active-badge");
+    if (simBadge) {
+      simBadge.addEventListener("click", function () {
         const { state, saveState } = window.VAYU_STATE;
-        state.simulateSevereSmog = !state.simulateSevereSmog;
+        state.simulateSevereSmog = false;
         state.selectedHourIdx = null;
         saveState();
         syncHeader();
         renderActiveRoute();
-        showToast(
-          state.simulateSevereSmog
-            ? "Severe Winter Smog simulation enabled"
-            : "Live web atmospheric telemetry active"
-        );
+        showToast("Returned to live web telemetry");
       });
     }
-
-    // Dropdown toggles
-    const cityBtn = document.getElementById("city-selector-btn");
-    const cityMenu = document.getElementById("city-dropdown");
-    const notifBtn = document.getElementById("notifications-btn");
-    const notifMenu = document.getElementById("notifications-popover");
-    const profBtn = document.getElementById("profile-menu-btn");
-    const profMenu = document.getElementById("profile-popover");
-
-    function closeAllPopovers(except) {
-      if (cityMenu && except !== cityMenu) cityMenu.classList.add("hidden");
-      if (notifMenu && except !== notifMenu) notifMenu.classList.add("hidden");
-      if (profMenu && except !== profMenu) profMenu.classList.add("hidden");
-      const nbMenu = document.getElementById("community-neighborhood-menu");
-      if (nbMenu && except !== nbMenu) nbMenu.classList.add("hidden");
-    }
-
-    if (cityBtn && cityMenu) {
-      cityBtn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        closeAllPopovers(cityMenu);
-        cityMenu.classList.toggle("hidden");
-      });
-    }
-    if (notifBtn && notifMenu) {
-      notifBtn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        closeAllPopovers(notifMenu);
-        notifMenu.classList.toggle("hidden");
-      });
-    }
-    if (profBtn && profMenu) {
-      profBtn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        closeAllPopovers(profMenu);
-        profMenu.classList.toggle("hidden");
-      });
-    }
-
-    const popAuthBtn = document.getElementById("popover-auth-action-btn");
-    if (popAuthBtn) {
-      popAuthBtn.addEventListener("click", async function () {
-        if (profMenu) profMenu.classList.add("hidden");
-        if (window.VAYU_STATE.state.user && window.VAYU_DB && window.VAYU_DB.signOutUser) {
-          await window.VAYU_DB.signOutUser();
-          syncHeader();
-          window.location.hash = "#auth";
-          showToast("Signed out");
-        } else {
-          window.location.hash = "#auth";
-        }
-      });
-    }
-
-    document.addEventListener("click", function (e) {
-      if (
-        !e.target.closest("#city-dropdown") &&
-        !e.target.closest("#notifications-popover") &&
-        !e.target.closest("#profile-popover") &&
-        !e.target.closest("#community-neighborhood-menu")
-      ) {
-        closeAllPopovers(null);
-      }
-    });
   }
 
   function revealAppCleanly() {
@@ -482,15 +694,14 @@
 
   function selectCity(cityId) {
     if (cityId !== "live" && !window.VAYU_DATA.CITIES[cityId]) return;
-    const { state, saveState, getCity } = window.VAYU_STATE;
-    state.cityId = cityId;
-    state.locationMode = cityId === "live" ? "auto" : "manual";
+    const { state, getCity, selectManualCity } = window.VAYU_STATE;
+    selectManualCity(cityId);
     state.selectedNeighborhood = "All";
     state.selectedHourIdx = null;
-    saveState();
+    window.VAYU_STATE.saveState();
     syncHeader();
     renderActiveRoute();
-    showToast("Switched telemetry station to " + getCity().name);
+    showToast("Switched station to " + getCity().name);
 
     if (window.VAYU_LIVE && window.VAYU_LIVE.fetchCityHourlyLive) {
       window.VAYU_LIVE.fetchCityHourlyLive(cityId, true).then(function (ok) {
@@ -534,32 +745,47 @@
 
     if (window.VAYU_LIVE) {
       const { state } = window.VAYU_STATE;
-      const shouldAutoDetect = state.locationMode !== "manual" || !state.liveLocation;
-      if (shouldAutoDetect && window.VAYU_LIVE.detectAndSyncUserLocation) {
+      if (state.locationStatus === "locating" && window.VAYU_LIVE.detectAndSyncUserLocation) {
+        // First-time launch: request GPS cleanly in background without blocking onboarding UI
         window.VAYU_LIVE.detectAndSyncUserLocation({
-          promptGps: true,
-          forceIpFallback: true,
-          switchActive: state.locationMode !== "manual"
+          timeoutMs: 8000,
+          switchActive: true
         }).then(function () {
+          syncHeader();
+          if (currentRoute === "auth" && window.VAYU_PAGES && window.VAYU_PAGES.auth && window.VAYU_PAGES.auth.syncLocationPill) {
+            window.VAYU_PAGES.auth.syncLocationPill();
+          } else {
+            renderActiveRoute();
+          }
+        });
+      } else {
+        // Returning launch: load telemetry for cached location immediately + quietly refresh GPS if permission granted
+        Promise.all([
+          window.VAYU_LIVE.fetchAllCitiesLive(false),
+          window.VAYU_LIVE.fetchCityHourlyLive(state.cityId, false)
+        ]).then(function () {
           syncHeader();
           renderActiveRoute();
         });
+        if (state.locationMode === "live" && window.VAYU_LIVE.maybeRefreshLiveInBackground) {
+          window.VAYU_LIVE.maybeRefreshLiveInBackground(function () {
+            syncHeader();
+            renderActiveRoute();
+          });
+        }
       }
-      Promise.all([
-        window.VAYU_LIVE.fetchAllCitiesLive(false),
-        window.VAYU_LIVE.fetchCityHourlyLive(state.cityId, false)
-      ]).then(function () {
-        syncHeader();
-        renderActiveRoute();
-      });
     }
 
     if (window.VAYU_DB && window.VAYU_DB.init) {
       if (window.VAYU_DB.onAuthChange) {
         window.VAYU_DB.onAuthChange(function (user, info) {
+          if (user && window.VAYU_STATE && window.VAYU_STATE.setOnboarded) {
+            window.VAYU_STATE.setOnboarded(true);
+          }
           syncHeader();
-          if (user && info && info.isNewUser && currentRoute === "auth") {
-            window.VAYU_STATE.state.onboardingStep = 1;
+          const st = window.VAYU_STATE ? window.VAYU_STATE.state : null;
+          if (user && ((info && info.isNewUser) || (st && !st.profile.onboardingCompleted)) && currentRoute === "auth") {
+            if (st) st.onboardingStep = 1;
             window.location.hash = "#onboarding";
           } else if (user && currentRoute === "auth") {
             window.location.hash = "#dashboard";
@@ -570,7 +796,7 @@
       }
       window.VAYU_DB.init().then(function () {
         if (currentRoute === "settings" && window.VAYU_PAGES && window.VAYU_PAGES.settings) {
-          window.VAYU_PAGES.settings.render();
+          window.VAYU_PAGES.settings.render(currentSubRoute);
         }
       });
     }
@@ -579,6 +805,9 @@
   window.VayuApp = {
     openMobileNav,
     closeMobileNav,
+    openStationDialog,
+    openAlertsDialog,
+    openAccountDialog,
     syncHeader,
     syncThemeUI,
     toggleTheme,

@@ -32,6 +32,7 @@ jobs:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
           FIREBASE_MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           if [ -n "$FIREBASE_API_KEY" ]; then
             cat <<EOF > js/firebase-config.local.js
@@ -44,6 +45,7 @@ jobs:
             appId: "${FIREBASE_APP_ID}",
             measurementId: "${FIREBASE_MEASUREMENT_ID}"
           };
+          window.VAYU_MAPS_API_KEY = "${GOOGLE_MAPS_API_KEY}";
           window.VAYU_AI_CONFIG = {
             geminiApiKey: "${GEMINI_API_KEY}"
           };

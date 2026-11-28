@@ -9,3 +9,4 @@ window.VAYU_FIREBASE_CONFIG = {
   appId: "YOUR_APP_ID",
   measurementId: "YOUR_MEASUREMENT_ID"
 };
+window.VAYU_MAPS_API_KEY = "";

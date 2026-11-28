@@ -351,8 +351,8 @@
     const indoorFocus = focusLower.includes("cook") || focusLower.includes("kitchen")
       ? `Isolate ${locName} kitchen exhaust & keep bedroom doors sealed during meal prep`
       : focusLower.includes("sleep") || focusLower.includes("kid") || focusLower.includes("night")
-      ? `Create a sealed clean-air sleeping room for ${householdLabel} tonight`
-      : `Deploy damp-microfiber sill wipe + under-door draft block for ${aqiText}`;
+        ? `Create a sealed clean-air sleeping room for ${householdLabel} tonight`
+        : `Deploy damp-microfiber sill wipe + under-door draft block for ${aqiText}`;
 
     return [
       {
@@ -416,9 +416,337 @@
     ];
   }
 
+  function getHeroCoreAdvisory(city, t, profile, isPersonalized) {
+    const aqi = t && t.aqi != null ? Number(t.aqi) : null;
+    const locName = (city && (city.shortName || city.name)) || "your neighborhood";
+    const cleanWin = (t && t.cleanWindowRange && !t.cleanWindowRange.includes("Syncing") && !t.cleanWindowRange.includes("Pending"))
+      ? t.cleanWindowRange
+      : "4:00 PM – 7:00 PM";
+
+    if (aqi == null) {
+      return `Fetching live air quality & clean-window guidance for ${locName}...`;
+    }
+
+    if (!isPersonalized) {
+      if (aqi <= 50) return `Good ambient air in ${locName} — safe for cross-ventilation and outdoor activity.`;
+      if (aqi <= 100) return `Moderate air in ${locName}; safest outdoor window is ${cleanWin}.`;
+      if (aqi <= 150) return `Sensitive groups reduce prolonged outdoor exertion in ${locName}; cleanest window ${cleanWin}.`;
+      if (aqi <= 200) return `Elevated ambient soot in ${locName} — limit prolonged outdoor exertion; cleanest window ${cleanWin}.`;
+      if (aqi <= 300) return `Very unhealthy pollution in ${locName} — keep windows sealed and wear N95 masks outdoors.`;
+      return `Hazardous smog emergency in ${locName} — remain indoors with sealed rooms.`;
+    }
+
+    const p = profile || {};
+    const cModes = (Array.isArray(p.commuteModes) && p.commuteModes.length > 0 ? p.commuteModes : p.commute) || ["Commute"];
+    const cTime = (Array.isArray(p.commuteTiming) && p.commuteTiming[0]) || "morning";
+    const activeHealth = (Array.isArray(p.healthConditions) ? p.healthConditions : []).filter(function (h) {
+      return h && h !== "None of the above";
+    });
+    const outAct = (Array.isArray(p.outdoorRoutines) ? p.outdoorRoutines : []).filter(function (o) {
+      return o && o !== "Mostly Indoors";
+    });
+
+    const openCommuteMode = cModes.find(function (m) {
+      return /two-wheeler|walk|cycl|bus|auto/i.test(m);
+    });
+    const primaryMode = (openCommuteMode || cModes[0]).replace(" (AC)", "").toLowerCase();
+    const healthNote = activeHealth.length > 0
+      ? `${activeHealth[0].split(" / ")[0].toLowerCase()} shield active`
+      : p.hasChildrenUnder12 || p.hasSeniorsOver60
+        ? "children/senior indoor shield active"
+        : `shift outdoor activity to ${cleanWin}`;
+
+    if (aqi <= 50) {
+      const actText = outAct.length > 0 ? outAct[0].toLowerCase() : `${primaryMode} commute`;
+      return `Clean AQI ${aqi} in ${locName} — ideal for your ${actText} and opening rooms cleanly.`;
+    }
+    if (aqi <= 100) {
+      if (activeHealth.length > 0) {
+        return `Moderate AQI ${aqi} during ${cTime.toLowerCase()} ${primaryMode} — monitor ${activeHealth[0].split(" / ")[0].toLowerCase()} triggers.`;
+      }
+      return `Moderate AQI ${aqi} for your ${cTime.toLowerCase()} ${primaryMode} — cleanest dispersion around ${cleanWin}.`;
+    }
+    if (aqi <= 200) {
+      if (openCommuteMode) {
+        return `AQI ${aqi} during your ${cTime.toLowerCase()} ${primaryMode} commute — wear an N95 mask; ${healthNote}.`;
+      }
+      return `AQI ${aqi} during ${cTime.toLowerCase()} travel — keep cabin recirculate on; ${healthNote}.`;
+    }
+    return `High-risk AQI ${aqi} in ${locName} — avoid exposure during ${cTime.toLowerCase()} (${healthNote}).`;
+  }
+
+  function getSuggestiveRoutines(city, t, profile, isPersonalized) {
+    const aqi = t && t.aqi != null ? Number(t.aqi) : null;
+    const pm25 = t && t.pm25 != null ? t.pm25 : "—";
+    const locName = (city && (city.shortName || city.name)) || "your city";
+    const cleanWin = (t && t.cleanWindowRange && !t.cleanWindowRange.includes("Syncing") && !t.cleanWindowRange.includes("Pending"))
+      ? t.cleanWindowRange
+      : "1:00 PM – 4:00 PM";
+
+    if (!isPersonalized) {
+      return [
+        {
+          id: "guest-routine-vent",
+          tag: "Ventilation",
+          title: `Air out rooms strictly during ${cleanWin} in ${locName}`,
+          summary: `Solar mixing opens a cleaner dispersion window around ${cleanWin}. Keep street-facing windows shut outside that pocket.`,
+          impact: "-30% indoor soot trap"
+        },
+        {
+          id: "guest-routine-mop",
+          tag: "Indoor Air",
+          title: "Wet-mop floors & damp-wipe sills instead of dry sweeping",
+          summary: `Prevents settled PM2.5 (${pm25} µg/m³ outdoors) and fine road dust from lofting back into breathing zone.`,
+          impact: "-35% dust resuspension"
+        },
+        {
+          id: "guest-routine-mask",
+          tag: "Commute Shield",
+          title: aqi != null && aqi > 150
+            ? `Wear an N95/FFP2 respirator outdoors today (AQI ${aqi})`
+            : `Keep an N95 mask handy near heavy traffic corridors`,
+          summary: "Cloth and loose surgical masks leak most fine combustion soot when AQI exceeds 100.",
+          impact: ">90% PM2.5 filtration"
+        },
+        {
+          id: "guest-routine-kitchen",
+          tag: "Clean Cooking",
+          title: "Cover pots with lids & turn on kitchen exhaust while cooking",
+          summary: "Contains indoor NO₂ peaks and ultrafine cooking aerosols inside small apartments.",
+          impact: "-38% kitchen aerosols"
+        }
+      ];
+    }
+
+    const p = profile || {};
+    const cModes = (Array.isArray(p.commuteModes) && p.commuteModes.length > 0 ? p.commuteModes : p.commute) || ["Commute"];
+    const cTime = (Array.isArray(p.commuteTiming) ? p.commuteTiming : []).join(", ") || "Morning 7–10 AM";
+    const health = (Array.isArray(p.healthConditions) ? p.healthConditions : []).filter(function (h) { return h !== "None of the above"; });
+    const outAct = (Array.isArray(p.outdoorRoutines) ? p.outdoorRoutines : []).filter(function (o) { return o !== "Mostly Indoors"; });
+    const elecTier = p.dailyElectricityTier || "5-12 kWh/day";
+    const fuelTier = p.dailyFuelTier || "Light <1L/day";
+    const appliances = Array.isArray(p.appliances) ? p.appliances : [];
+
+    const items = [];
+
+    // 1. Commute timing + mode routine
+    const openCommute = cModes.find(function (m) { return /two-wheeler|walk|cycl|bus|auto/i.test(m); });
+    items.push({
+      id: "pers-routine-commute",
+      tag: cTime.split(",")[0] + " Commute",
+      title: openCommute
+        ? `Wear fitted N95 respirator & wrap eyewear on your ${openCommute} ride (${cTime})`
+        : `Set Car/Metro cabin AC strictly to closed Recirculate during ${cTime}`,
+      summary: `${locName} is at AQI ${aqi != null ? aqi : "—"}. Open transit exposure during rush windows concentrates ultrafine tailpipe soot.`,
+      impact: openCommute ? "-92% commute PM2.5" : "-65% in-cabin NO₂"
+    });
+
+    // 2. Outdoor activity shift
+    if (outAct.length > 0) {
+      items.push({
+        id: "pers-routine-outdoor",
+        tag: "Outdoor Schedule",
+        title: aqi != null && aqi <= 75
+          ? `Great conditions for your ${outAct[0]} — prefer tree-lined paths away from arterials`
+          : `Shift ${outAct[0]} into ${locName}'s cleanest window (${cleanWin})`,
+        summary: `Preferred window: ${p.preferredOutdoorWindow || "Flexible"}. Shifting exercise away from inversion lock avoids deep-lung soot intake.`,
+        impact: "-34% inhaled dose"
+      });
+    }
+
+    // 3. Health / sensitive groups indoor seal
+    const hasHepa = appliances.indexOf("Air Purifier") >= 0;
+    items.push({
+      id: "pers-routine-health",
+      tag: health.length > 0 ? "Health Shield" : "Bedroom Seal",
+      title: health.length > 0
+        ? `Seal bedroom drafts & keep quick-relief/saline kit ready (${health[0].split(" / ")[0]})`
+        : hasHepa
+          ? "Seal door gaps at dusk & switch Air Purifier to Sleep/Auto"
+          : "Place damp towel draft seal under bedroom doors before sleep",
+      summary: health.length > 0
+        ? `Calibrated for ${health.join(", ")}${p.hasChildrenUnder12 || p.hasSeniorsOver60 ? " & sensitive family members" : ""}. Stops night inversion seepage.`
+        : `Blocks overnight outdoor PM2.5 infiltration (${pm25} µg/m³ outside) across closed rooms.`,
+      impact: hasHepa ? "-50% night PM2.5" : "-32% infiltration"
+    });
+
+    // 4. Electricity micro-habit tied to tier & appliances
+    items.push({
+      id: "pers-routine-electricity",
+      tag: elecTier + " Energy",
+      title: appliances.indexOf("ACs") >= 0
+        ? "Clean split-AC mesh filters & lock thermostat at 24–25°C recirculate"
+        : appliances.indexOf("Electric Geyser") >= 0
+          ? "Switch Electric Geyser & standby heaters off right after heated water ready"
+          : "Cut overnight standby plugs & dust ceiling fan blades weekly",
+      summary: `Based on your ${elecTier} usage tier${appliances.length ? " (" + appliances.join(", ") + ")" : ""}. Lowers peak regional coal/thermal grid soot.`,
+      impact: "~1.2 kg CO₂e saved/day"
+    });
+
+    // 5. Fuel consumption micro-habit
+    if (fuelTier !== "None / EV") {
+      items.push({
+        id: "pers-routine-fuel",
+        tag: fuelTier + " Fuel",
+        title: `Turn engine off at >30s signals & batch errands using ${(p.fuelTypes || ["fuel"])[0]}`,
+        summary: `Cold starts and idling spike hyper-local PM2.5 around residential gates and school pickups.`,
+        impact: "~1.8 kg CO₂ avoided"
+      });
+    }
+
+    return items;
+  }
+
+  function getCuratedArticles(city, t, profile, isPersonalized) {
+    const aqi = t && t.aqi != null ? t.aqi : 156;
+    const pm25 = t && t.pm25 != null ? t.pm25 : 35;
+    const locName = (city && (city.shortName || city.name)) || "your city";
+    const cleanWin = (t && t.cleanWindowRange && !t.cleanWindowRange.includes("Syncing")) ? t.cleanWindowRange : "1:00 PM – 4:00 PM";
+
+    if (!isPersonalized) {
+      return [
+        {
+          id: "art-gen-pm25-pm10",
+          tag: "Clean-Air Basics",
+          readTime: "3 min read",
+          title: "Understanding PM2.5 vs PM10",
+          summary: "Why microscopic PM2.5 penetrates deeper than coarse dust and how both shape your US AQI.",
+          takeaway: `In ${locName} right now, PM2.5 is ${pm25} µg/m³ — fine combustion & secondary soot particles remain airborne longer than coarse PM10 road dust.`,
+          sections: [
+            { heading: "Size & Lung Penetration", body: "PM10 particles (<10 µm) come from road dust and construction and largely settle in the nose and upper airway. PM2.5 (<2.5 µm) comes from exhaust, biomass burning, and power emissions—it passes straight into alveoli and the bloodstream." },
+            { heading: "What It Means Today", body: "Surgical or cloth masks catch some coarse dust but leave gaps around PM2.5. Monitor PM2.5 guides even when visibility looks mildly hazy." }
+          ]
+        },
+        {
+          id: "art-gen-inversion",
+          tag: "Atmospheric Science",
+          readTime: "3 min read",
+          title: "How Urban Smog Inversions Trap Pollution",
+          summary: "Why morning & evening air feels heaviest and why afternoons briefly clear.",
+          takeaway: `Watch for ${locName}'s daytime convective window (${cleanWin}), when sunlight lifts the thermal lid trapping ground emissions.`,
+          sections: [
+            { heading: "Cool Air Below Warm Lid", body: "After sunset, calm ground air cools quickly underneath warmer air aloft. Because cold dense air cannot rise through a warm ceiling, traffic and cooking plumes stack right at breathing height." },
+            { heading: "Using Clean Windows", body: "Open cross-ventilating windows strictly during peak daytime solar mixing rather than opening windows at dusk." }
+          ]
+        },
+        {
+          id: "art-gen-masks",
+          tag: "Practical Shield",
+          readTime: "2 min read",
+          title: "Choosing the Right Mask for High AQI",
+          summary: "Matching cloth, surgical, and N95/FFP2 respirators to live AQI brackets.",
+          takeaway: "Use well-sealed N95/KF94/FFP2 masks above AQI 150; replace once breathing resistance rises or fit loosens.",
+          sections: [
+            { heading: "Fit Beats Fabric", body: "Even a great filter fails if air leaks around the nose bridge. Pinch the metal nose clip and check cheeks on inhale." },
+            { heading: "When to Mask", body: "Sensitive demographics should mask near heavy corridors above AQI 100; everyone benefits outdoors above AQI 150." }
+          ]
+        },
+        {
+          id: "art-gen-vent",
+          tag: "Home Habits",
+          readTime: "2 min read",
+          title: "Timing Natural Ventilation Around Peak Traffic",
+          summary: "Flush indoor CO₂ without letting morning and rush-hour exhaust inside.",
+          takeaway: `Quick 15–20 minute cross-breezes during ${cleanWin} refresh indoor oxygen with minimal soot ingress.`,
+          sections: [
+            { heading: "Two Rooms, Opposite Sides", body: "Open opposite-facing vents briefly during calm midday dispersion instead of leaving a single roadside window cracked all day." }
+          ]
+        }
+      ];
+    }
+
+    const p = profile || {};
+    const health = (Array.isArray(p.healthConditions) ? p.healthConditions : []).filter(function (h) { return h !== "None of the above"; });
+    const cModes = (Array.isArray(p.commuteModes) && p.commuteModes.length > 0 ? p.commuteModes : p.commute) || ["Daily Commute"];
+    const outAct = (Array.isArray(p.outdoorRoutines) ? p.outdoorRoutines : []).filter(function (o) { return o !== "Mostly Indoors"; });
+    const elecTier = p.dailyElectricityTier || "5-12 kWh/day";
+    const fuelTier = p.dailyFuelTier || "Light <1L/day";
+    const articles = [];
+
+    if (health.length > 0 || p.hasChildrenUnder12 || p.hasSeniorsOver60) {
+      const condName = health.length > 0 ? health[0] : "Children & Senior Sensitivity";
+      articles.push({
+        id: "art-pers-health",
+        tag: "For Your Health Profile",
+        readTime: "4 min read",
+        title: `Managing ${condName.split(" / ")[0]} & Cold Allergies During Smog Inversions`,
+        summary: `Calibrated for your household sensitivity profile at ${locName} AQI ${aqi}.`,
+        takeaway: "Pre-sealing bedroom drafts before evening inversion and keeping bedroom PM2.5 low halves overnight airway irritation.",
+        sections: [
+          { heading: "Why Night Air Triggers Symptoms", body: `Even if afternoon air loosens around ${cleanWin}, chilled night air pulls fine PM2.5 indoors. Reactive airways respond within hours to overnight soot spikes.` },
+          { heading: "Daily Protective Routine", body: "Keep nasal saline mist available post-commute, avoid burning incense/coils indoors, and switch fans/AC vents onto cleaned filters." }
+        ]
+      });
+    }
+
+    const hasTwoWheeler = cModes.some(function (m) { return /two-wheeler|walk|cycl/i.test(m); });
+    articles.push({
+      id: "art-pers-commute",
+      tag: "Commute Protection",
+      readTime: "3 min read",
+      title: hasTwoWheeler
+        ? "Two-Wheeler & Open-Air Smog Protection Guide"
+        : `Shielding Your ${cModes[0]} Commute From Roadside NO₂`,
+      summary: `Practical strategies for ${(p.commuteTiming || ["Morning"])[0]} travel in ${locName}.`,
+      takeaway: hasTwoWheeler
+        ? "Helmet-compatible strap N95 respirators + wrap glasses block peak roadside exhaust at traffic stops."
+        : "Switching car HVAC from Fresh Air intake to closed Recirculate cuts roadside NO₂ in cabin by ~60%.",
+      sections: [
+        { heading: "Traffic Light Hotspots", body: "Concentrations within 15 meters of idling diesel vehicles run 2–4x higher than background neighborhood monitors." },
+        { heading: "Smarter Timing & Seal", body: "Leave 10 minutes ahead of heavy bottle-necks when feasible and wear snug N95 filtration whenever AQI exceeds 120." }
+      ]
+    });
+
+    articles.push({
+      id: "art-pers-energy",
+      tag: "Home Footprint",
+      readTime: "3 min read",
+      title: "Cutting Home Electricity & Standby Emissions",
+      summary: `Micro-adjustments tailored to your ${elecTier} household usage tier.`,
+      takeaway: `Trimming peak cooling/heating loads & standby draws on ${(p.appliances || ["home loads"]).join(", ")} saves ~1–2 kg CO₂e/day with zero comfort loss.`,
+      sections: [
+        { heading: "Cooling & Purifier Synergy", body: "Sealing window gaps lets both ACs and HEPA purifiers draw significantly lower wattage to keep bedrooms clean." },
+        { heading: "Hot-Water & Standby Wins", body: "Set geyser timers or turn heating elements off once ready rather than cycling repeatedly all day." }
+      ]
+    });
+
+    articles.push({
+      id: "art-pers-outdoor",
+      tag: "Activity Timing",
+      readTime: "2 min read",
+      title: outAct.length > 0
+        ? `Timing ${outAct[0]} Around ${locName}'s Clean Air Window`
+        : "Balancing Fresh-Air Ventilation & Particulate Filtration",
+      summary: `Using ${cleanWin} dispersion forecasts for safer daily outdoor routines.`,
+      takeaway: `Reserving outdoor effort for ${cleanWin} reduces deep-lung PM2.5 exposure by roughly a third.`,
+      sections: [
+        { heading: "Minute Ventilation Factor", body: "Brisk jogging or cycling increases breathing volume 4–8x compared to sitting, multiplying the inhaled dose if timed during morning inversion." }
+      ]
+    });
+
+    if (fuelTier !== "None / EV") {
+      articles.push({
+        id: "art-pers-fuel",
+        tag: "Clean Fuel Habits",
+        readTime: "2 min read",
+        title: `Lowering ${fuelTier} Cold-Start & Cooking NO₂ Plumes`,
+        summary: `High-impact habits for ${(p.fuelTypes || ["fuel"]).join(", ")} routines.`,
+        takeaway: "Warm engine trip-batching and covered kitchen ventilation prevent concentrated local soot near homes.",
+        sections: [
+          { heading: "Cold-Start Impact", body: "Short solo trips under 2 km emit disproportionate CO and NO₂ before catalytic converters reach operating temperature." }
+        ]
+      });
+    }
+
+    return articles;
+  }
+
   window.VAYU_RECO = {
     getTailoredActions,
     getDashboardPriorityActions,
-    generateAiSuggestions
+    generateAiSuggestions,
+    getHeroCoreAdvisory,
+    getSuggestiveRoutines,
+    getCuratedArticles
   };
 })(window);

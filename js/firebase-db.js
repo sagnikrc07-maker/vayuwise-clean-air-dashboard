@@ -173,10 +173,8 @@
       }
 
       const cloudRes = await hydrateFromCloud();
-      const needsOnboarding =
-        isNewAuthUser ||
-        (cloudRes && cloudRes.isNewUser) ||
-        !(window.VAYU_STATE && window.VAYU_STATE.state.profile.onboardingCompleted);
+      const hasSaved = Boolean(window.VAYU_STATE && window.VAYU_STATE.state.profile.onboardingCompleted);
+      const needsOnboarding = !hasSaved && (isNewAuthUser || !cloudRes || cloudRes.isNewUser);
 
       return {
         ok: true,
