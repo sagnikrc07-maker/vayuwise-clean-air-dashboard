@@ -2,6 +2,14 @@
   "use strict";
 
   let previewAqi = null;
+  let isTrafficRefreshing = false;
+  let routeTrafficState = {
+    cityId: "",
+    query: "",
+    loading: false,
+    error: "",
+    result: null
+  };
 
   const PRESETS = [
     { aqi: 30, label: "30 Good", tier: "good" },
@@ -200,258 +208,16 @@
     });
   }
 
-  function openRoutinesDialog(city, t, state, isPersonalized, triggerEl) {
-    if (!window.VAYU_UI || !window.VAYU_RECO) return;
-    const { isActionDone, toggleActionDone } = window.VAYU_STATE;
-    const routines = window.VAYU_RECO.getSuggestiveRoutines(city, t, state.profile, isPersonalized);
-
-    function buildRows() {
-      return routines
-        .map(function (r) {
-          const checked = isActionDone(r.id);
-          return `
-            <label class="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low/75 hover:bg-surface-container-low cursor-pointer transition-colors border border-outline-variant/30">
-              <input type="checkbox" data-dlg-routine="${r.id}" ${checked ? "checked" : ""} class="dlg-routine-cb mt-0.5 w-5 h-5 accent-secondary rounded cursor-pointer shrink-0" />
-              <div class="flex flex-col gap-1 flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                  <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-secondary">${r.tag}</span>
-                  <span class="px-2 py-0.5 rounded-full bg-secondary-container/70 text-on-secondary-container font-label-sm text-[11px] font-semibold">${r.impact}</span>
-                </div>
-                <span class="font-label-md text-label-md font-semibold ${checked ? "line-through text-on-surface-variant" : "text-on-surface"}">${r.title}</span>
-                <span class="font-body-sm text-[12px] text-on-surface-variant leading-snug">${r.summary}</span>
-              </div>
-            </label>
-          `;
-        })
-        .join("");
-    }
-
-    window.VAYU_UI.openDialog({
-      title: "Suggestive Routines",
-      subtitle: isPersonalized
-        ? `Tailored to your commute, outdoor habits & health profile in ${city.shortName}`
-        : `General clean-air habits for ${city.shortName}`,
-      size: "lg",
-      returnFocusTo: triggerEl,
-      bodyHtml: `<div class="flex flex-col gap-2.5">${buildRows()}</div>`,
-      footerHtml: `<a href="#action-plan" id="dlg-open-full-plan" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Full Action Plan →</a>`,
-      onMount: function (ctx) {
-        function bindChecks() {
-          ctx.bodyEl.querySelectorAll(".dlg-routine-cb").forEach(function (cb) {
-            cb.addEventListener("change", function () {
-              const id = cb.getAttribute("data-dlg-routine");
-              toggleActionDone(id);
-              ctx.setBody(`<div class="flex flex-col gap-2.5">${buildRows()}</div>`);
-              bindChecks();
-              render("");
-              window.VayuApp.showToast(isActionDone(id) ? "Routine checked off" : "Routine unchecked");
-            });
-          });
-        }
-        bindChecks();
-        const fullLink = document.getElementById("dlg-open-full-plan");
-        if (fullLink) fullLink.addEventListener("click", ctx.close);
-      }
-    });
+  function escapeHtmlSafe(v) {
+    return window.VAYU_UI && window.VAYU_UI.escapeHtml
+      ? window.VAYU_UI.escapeHtml(v)
+      : String(v || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  function openArticlesDialog(city, t, state, isPersonalized, triggerEl) {
-    if (!window.VAYU_UI || !window.VAYU_RECO) return;
-    const articles = window.VAYU_RECO.getCuratedArticles(city, t, state.profile, isPersonalized);
-
-    function renderListHtml() {
-      return `
-            < div class= "flex flex-col gap-2.5" >
-              ${articles
-          .map(function (art, idx) {
-            return `
-                <button type="button" data-article-idx="${idx}" class="dlg-article-item w-full text-left p-4 rounded-xl bg-surface-container-low/75 hover:bg-surface-container-low border border-outline-variant/35 transition-all flex flex-col gap-1.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-secondary">${art.tag}</span>
-                    <span class="font-label-sm text-[11px] text-on-surface-variant">${art.readTime}</span>
-                  </div>
-                  <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface group-hover:text-secondary transition-colors">${art.title}</h3>
-                  <p class="font-body-sm text-[12px] text-on-surface-variant leading-relaxed">${art.summary}</p>
-                  <span class="inline-flex items-center gap-1 font-label-sm text-[12px] font-semibold text-secondary pt-1">
-                    <span>Read Guide</span>
-                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
-                  </span>
-                </button>
-              `;
-          })
-          .join("")
-        }
-        </div >
-          `;
-    }
-
-    function renderArticleHtml(art) {
-      const sectionsHtml = (art.sections || [])
-        .map(function (sec) {
-          return `
-          < div class= "flex flex-col gap-1" >
-              <h4 class="font-label-md text-label-md font-bold text-on-surface">${sec.heading}</h4>
-              <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">${sec.body}</p>
-            </div >
-          `;
-        })
-        .join("");
-      return `
-          < div class= "flex flex-col gap-4 page-enter" >
-          <button id="dlg-art-back-btn" type="button" class="self-start inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 font-label-sm text-[12px] font-semibold text-on-surface hover:bg-surface-container">
-            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
-            <span>All Guides</span>
-          </button>
-          <div class="p-3.5 rounded-xl bg-secondary-container/45 border border-secondary/20">
-            <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-secondary-container block mb-1">Key Takeaway</span>
-            <p class="font-body-sm text-body-sm font-medium text-on-surface leading-relaxed">${art.takeaway}</p>
-          </div>
-          <div class="flex flex-col gap-3.5">${sectionsHtml}</div>
-        </div >
-      `;
-    }
-
-    const baseSubtitle = isPersonalized
-      ? "Guides curated around your household & sensitivity profile"
-      : "Essential air-quality science and smog protection guides";
-
-    window.VAYU_UI.openDialog({
-      title: "Articles & Guides",
-      subtitle: baseSubtitle,
-      size: "lg",
-      returnFocusTo: triggerEl,
-      bodyHtml: renderListHtml(),
-      onMount: function (ctx) {
-        function bindList() {
-          ctx.bodyEl.querySelectorAll(".dlg-article-item").forEach(function (card) {
-            card.addEventListener("click", function () {
-              const idx = parseInt(card.getAttribute("data-article-idx"), 10);
-              const art = articles[idx];
-              if (!art) return;
-              ctx.setTitle(art.title, `${art.tag} · ${art.readTime}`);
-              ctx.setBody(renderArticleHtml(art));
-              const backBtn = document.getElementById("dlg-art-back-btn");
-              if (backBtn) {
-                backBtn.addEventListener("click", function () {
-                  ctx.setTitle("Articles & Guides", baseSubtitle);
-                  ctx.setBody(renderListHtml());
-                  bindList();
-                });
-              }
-            });
-          });
-        }
-        bindList();
-      }
-    });
-  }
-
-  function openPollutantsDialog(city, t, state, triggerEl) {
-    if (!window.VAYU_UI) return;
-    const hasLiveAi = !!(t.aqi != null && window.VAYU_AI && window.VAYU_AI.hasLiveCredentials());
-    const aiBrief = t.aqi != null && window.VAYU_AI ? window.VAYU_AI.getCachedDashboardBrief(city, t, state.profile) : null;
-    const briefText = aiBrief ? aiBrief.briefText : t.briefText;
-    const briefLabel = aiBrief ? aiBrief.label : (hasLiveAi ? "Gemini 4 Hydrogen · Generating…" : "Inversion Model");
-    const unit = state.settings.concentrationUnit || "µg/m³";
-
-    const bodyHtml = `
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div class="rounded-xl bg-surface-container-low p-3.5 flex flex-col gap-1">
-          <div class="flex items-center justify-between text-on-surface-variant">
-            <span class="font-label-sm text-[11px] font-bold">PM2.5</span>
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">grain</span>
-          </div>
-          <span class="font-headline-sm text-headline-sm font-extrabold text-on-surface tabular-nums">${t.pm25 != null ? t.pm25 : "—"} <span class="text-[12px] font-normal text-on-surface-variant">${unit}</span></span>
-          <span class="font-label-sm text-[11px] text-on-surface-variant">${t.pm25Note}</span>
-        </div>
-        <div class="rounded-xl bg-surface-container-low p-3.5 flex flex-col gap-1">
-          <div class="flex items-center justify-between text-on-surface-variant">
-            <span class="font-label-sm text-[11px] font-bold">PM10</span>
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">blur_on</span>
-          </div>
-          <span class="font-headline-sm text-headline-sm font-extrabold text-on-surface tabular-nums">${t.pm10 != null ? t.pm10 : "—"} <span class="text-[12px] font-normal text-on-surface-variant">${unit}</span></span>
-          <span class="font-label-sm text-[11px] text-on-surface-variant">${t.pm10Note}</span>
-        </div>
-        <div class="rounded-xl bg-surface-container-low p-3.5 flex flex-col gap-1">
-          <div class="flex items-center justify-between text-on-surface-variant">
-            <span class="font-label-sm text-[11px] font-bold">NO₂</span>
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">commute</span>
-          </div>
-          <span class="font-headline-sm text-headline-sm font-extrabold text-on-surface tabular-nums">${t.no2 != null ? t.no2 : "—"} <span class="text-[12px] font-normal text-on-surface-variant">ppb</span></span>
-          <span class="font-label-sm text-[11px] text-on-surface-variant">${t.no2Note}</span>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
-          <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">CO</span>
-          <span class="font-label-md font-bold text-on-surface tabular-nums">${t.co != null ? t.co : "—"} µg/m³</span>
-        </div>
-        <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
-          <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">O₃</span>
-          <span class="font-label-md font-bold text-on-surface tabular-nums">${t.o3 != null ? t.o3 : "—"} µg/m³</span>
-        </div>
-        <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
-          <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">SO₂</span>
-          <span class="font-label-md font-bold text-on-surface tabular-nums">${t.so2 != null ? t.so2 : "—"} µg/m³</span>
-        </div>
-        <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
-          <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">Wind</span>
-          <span class="font-label-md font-bold text-on-surface tabular-nums">${t.windKmh != null ? t.windKmh + " km/h" : "—"}</span>
-        </div>
-        <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col col-span-2 sm:col-span-1">
-          <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">Temp / RH</span>
-          <span class="font-label-md font-bold text-on-surface tabular-nums">${t.tempC != null ? t.tempC + "°C" : "—"} · ${t.humidity != null ? t.humidity + "%" : "—"}</span>
-        </div>
-      </div>
-
-      <div class="rounded-xl bg-secondary-container/35 border border-secondary/20 p-4 flex flex-col gap-1.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-secondary">AI Plain-English Brief</span>
-          <span id="dlg-pol-ai-label" class="font-label-sm text-[11px] text-on-surface-variant">${briefLabel}</span>
-        </div>
-        <p id="dlg-pol-ai-text" class="font-body-sm text-body-sm text-on-surface leading-relaxed">${briefText}</p>
-        <span class="font-body-sm text-[12px] text-on-surface-variant">${t.infiltrationRisk}: ${t.infiltrationDesc}</span>
-      </div>
-    `;
-
-    window.VAYU_UI.openDialog({
-      title: `Pollutant Details · ${city.shortName}`,
-      subtitle: `${city.name} · ${t.confidence}`,
-      size: "lg",
-      returnFocusTo: triggerEl,
-      bodyHtml,
-      footerHtml: `
-        <button id="dlg-pol-refresh-btn" type="button" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm font-semibold">Refresh Feed</button>
-        <a href="#ai-assistant" id="dlg-pol-ai-link" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm font-semibold hover:opacity-90">Ask Smog Copilot →</a>
-      `,
-      onMount: function (ctx) {
-        const refBtn = document.getElementById("dlg-pol-refresh-btn");
-        if (refBtn) {
-          refBtn.addEventListener("click", function () {
-            refBtn.disabled = true;
-            window.VayuApp.refreshLiveTelemetry(true).then(function () {
-              ctx.close();
-              openPollutantsDialog(window.VAYU_STATE.getCity(), window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.state, triggerEl);
-            });
-          });
-        }
-        const aiLink = document.getElementById("dlg-pol-ai-link");
-        if (aiLink) aiLink.addEventListener("click", ctx.close);
-        if (!aiBrief && hasLiveAi) {
-          window.VAYU_AI.generateDashboardBrief(city, t, state.profile, false).then(function (res) {
-            const lblEl = document.getElementById("dlg-pol-ai-label");
-            const txtEl = document.getElementById("dlg-pol-ai-text");
-            if (res && res.briefText) {
-              if (lblEl && res.label) lblEl.textContent = res.label;
-              if (txtEl) txtEl.textContent = res.briefText;
-            } else if (lblEl) {
-              lblEl.textContent = "Inversion Model";
-            }
-          });
-        }
-      }
-    });
+  function formatSafeBriefHtml(raw) {
+    return escapeHtmlSafe(raw)
+      .replace(/&lt;strong&gt;/gi, "<strong>")
+      .replace(/&lt;\/strong&gt;/gi, "</strong>");
   }
 
   function buildForecastBodyHtml(t, state) {
@@ -476,75 +242,305 @@
           const isSelected = idx === activeHourIdx;
           const ringClass = h.isNow ? "ring-2 ring-on-surface" : isSelected ? "ring-2 ring-secondary" : "";
           return `
-              <button
-                type="button"
-                data-hour-idx="${idx}"
-                class="dash-hour-bar flex-1 flex flex-col items-center h-full justify-end group cursor-pointer z-10 relative focus:outline-none rounded"
-                aria-label="${h.full}: AQI ${h.aqi}"
-              >
-                <span class="font-label-sm text-[9px] ${isSelected || h.isNow ? "opacity-100 font-bold text-on-surface" : "opacity-0 group-hover:opacity-100 text-on-surface-variant"} mb-1 tabular-nums">${h.isNow ? "Now" : h.aqi}</span>
-                <div class="w-4/5 max-w-[16px] ${barColor} ${ringClass} rounded-t-sm transition-all" style="height: ${heightPct}%;"></div>
-                <span class="font-label-sm text-[10px] ${isClean ? "text-secondary font-bold" : "text-on-surface-variant"} mt-1.5">${h.label}</span>
-              </button>
-            `;
+            <button
+              type="button"
+              data-hour-idx="${idx}"
+              class="dash-hour-bar flex-1 flex flex-col items-center h-full justify-end group cursor-pointer z-10 relative focus:outline-none rounded"
+              aria-label="${escapeHtmlSafe(h.full)}: AQI ${h.aqi}"
+            >
+              <span class="font-label-sm text-[9px] ${isSelected || h.isNow ? "opacity-100 font-bold text-on-surface" : "opacity-0 group-hover:opacity-100 text-on-surface-variant"} mb-1 tabular-nums">${h.isNow ? "Now" : h.aqi}</span>
+              <div class="w-4/5 max-w-[16px] ${barColor} ${ringClass} rounded-t-sm transition-all" style="height: ${heightPct}%;"></div>
+              <span class="font-label-sm text-[10px] ${isClean ? "text-secondary font-bold" : "text-on-surface-variant"} mt-1.5">${escapeHtmlSafe(h.label)}</span>
+            </button>
+          `;
         })
         .join("")
       : `<div class="w-full h-full flex items-center justify-center font-body-sm text-body-sm text-on-surface-variant">Fetching 24-hour Open-Meteo hourly forecast...</div>`;
 
     return `
-            < div class="flex flex-col gap-3" >
+      <div class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-secondary text-on-secondary rounded-full font-label-sm text-[12px] font-bold">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
-            <span>Safest Window: ${t.cleanWindowRange} (${String(t.cleanWindowAqi || "").replace(/^~+/, "~")} AQI)</span>
+            <span>Safest Window: ${escapeHtmlSafe(t.cleanWindowRange)} (${escapeHtmlSafe(String(t.cleanWindowAqi || "").replace(/^~+/, "~"))} AQI)</span>
           </div>
           <div class="bg-surface-container-low px-3 py-1.5 rounded-xl font-label-sm text-[12px] text-on-surface">
-            <strong class="tabular-nums">${activeHour ? `${activeHour.full} · AQI ${activeHour.aqi}` : "Syncing..."}</strong>
-            <span class="text-on-surface-variant ml-1">${activeHour ? activeHour.note : ""}</span>
+            <strong class="tabular-nums">${activeHour ? `${escapeHtmlSafe(activeHour.full)} · AQI ${activeHour.aqi}` : "Syncing..."}</strong>
+            <span class="text-on-surface-variant ml-1">${activeHour ? escapeHtmlSafe(activeHour.note) : ""}</span>
           </div>
         </div>
-        <div class="relative w-full pt-3 pb-1 overflow-x-auto">
-          <div class="relative min-w-[580px] h-56 flex items-end justify-between px-1">
+        <div class="relative w-full pt-2 pb-1 overflow-x-auto">
+          <div class="relative min-w-[540px] h-44 sm:h-48 flex items-end justify-between px-1">
             ${hasHourly ? `<div class="absolute top-1 bottom-6 bg-secondary-container/40 rounded-xl pointer-events-none z-0 flex justify-center pt-1.5" style="left: ${bandLeftPct}%; width: ${bandWidthPct}%;"><span class="font-label-sm text-[10px] font-bold text-on-secondary-container uppercase">Clean Pocket</span></div>` : ""}
             ${barsHtml}
           </div>
         </div>
-      </div >
-            `;
+      </div>
+    `;
   }
 
-  function openForecastDialog(city, t, state, triggerEl) {
-    if (!window.VAYU_UI) return;
-    window.VAYU_UI.openDialog({
-      title: `24 - Hour Dispersion Forecast · ${city.shortName} `,
-      subtitle: "Click any hour bar to inspect boundary-layer mixing.",
-      size: "lg",
-      returnFocusTo: triggerEl,
-      bodyHtml: buildForecastBodyHtml(t, state),
-      onMount: function (ctx) {
-        function bindBars() {
-          ctx.bodyEl.querySelectorAll(".dash-hour-bar").forEach(function (bar) {
-            bar.addEventListener("click", function () {
-              state.selectedHourIdx = parseInt(bar.getAttribute("data-hour-idx"), 10);
-              ctx.setBody(buildForecastBodyHtml(t, state));
-              bindBars();
-            });
-          });
-        }
-        bindBars();
-      }
-    });
+  function renderTrafficSectionInnerHtml(city, t, traffic) {
+    const corridors = (traffic && Array.isArray(traffic.corridors)) ? traffic.corridors : [];
+    const avgSpeed = (traffic && traffic.currentSpeedKmh)
+      ? traffic.currentSpeedKmh
+      : corridors.length > 0
+        ? Math.round(corridors.reduce(function (s, c) { return s + (c.estSpeedKmh || 0); }, 0) / corridors.length)
+        : "—";
+    const levelBadgeCls = traffic && traffic.tone === "error"
+      ? "bg-error-container text-on-error-container"
+      : traffic && traffic.tone === "tertiary"
+        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+        : "bg-secondary-container/70 text-on-secondary-container";
+
+    const corridorsHtml = corridors
+      .map(function (cor) {
+        const barCls = cor.congestionPct >= 70 ? "bg-error" : cor.congestionPct >= 50 ? "bg-amber-500" : "bg-secondary";
+        return `
+          <div class="flex flex-col gap-1 bg-surface-container-low/75 px-3 py-2.5 rounded-xl border border-outline-variant/25">
+            <div class="flex items-center justify-between gap-2 font-label-sm text-[12px]">
+              <span class="font-semibold text-on-surface truncate">${escapeHtmlSafe(cor.name)}</span>
+              <span class="text-on-surface-variant tabular-nums shrink-0">${cor.estSpeedKmh} km/h · ${escapeHtmlSafe(cor.status)}</span>
+            </div>
+            <div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+              <div class="${barCls} h-full rounded-full transition-all" style="width: ${cor.congestionPct}%;"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    let routeResultHtml = "";
+    if (routeTrafficState.error) {
+      routeResultHtml = `
+        <div class="p-3 rounded-xl bg-error-container/35 border border-error/25 text-[12px] text-on-error-container font-medium flex items-center justify-between gap-2">
+          <span>${escapeHtmlSafe(routeTrafficState.error)}</span>
+          <button id="dash-route-traffic-clear" type="button" aria-label="Dismiss error" class="p-0.5 rounded hover:bg-black/10 shrink-0"><span class="material-symbols-outlined text-[16px]">close</span></button>
+        </div>
+      `;
+    } else if (routeTrafficState.result) {
+      const rr = routeTrafficState.result;
+      const rrCls = rr.tone === "error"
+        ? "bg-error-container text-on-error-container"
+        : rr.tone === "tertiary"
+          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+          : "bg-secondary-container/75 text-on-secondary-container";
+      const segRows = (rr.segments || [])
+        .map(function (seg) {
+          return `
+            <div class="flex items-center justify-between gap-2 text-[11.5px] py-1 border-t border-outline-variant/20 first:border-t-0">
+              <span class="font-medium text-on-surface truncate"><span class="text-on-surface-variant">${escapeHtmlSafe(seg.label)}:</span> ${escapeHtmlSafe(seg.name)}</span>
+              <span class="tabular-nums font-semibold text-on-surface shrink-0">${seg.congestionPct}% · ${seg.estSpeedKmh} km/h</span>
+            </div>
+          `;
+        })
+        .join("");
+
+      routeResultHtml = `
+        <div id="dash-route-traffic-result" class="p-3 rounded-xl bg-surface-container-low border border-secondary/35 flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-label-md text-[12.5px] font-bold text-on-surface truncate">${escapeHtmlSafe(rr.title)}</span>
+                <span class="px-2 py-0.5 rounded-full font-label-sm text-[10.5px] font-bold ${rrCls}">${escapeHtmlSafe(rr.level)}</span>
+              </div>
+              <span class="font-body-sm text-[11px] text-on-surface-variant block truncate">${escapeHtmlSafe(rr.subtitle)}</span>
+            </div>
+            <button id="dash-route-traffic-clear" type="button" aria-label="Clear checked route" class="p-1 rounded-lg hover:bg-surface-container text-on-surface-variant shrink-0">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="bg-surface-container-lowest/90 rounded-lg py-1.5 px-2">
+              <span class="block text-[10px] text-on-surface-variant uppercase">Traffic</span>
+              <strong class="text-[12.5px] font-extrabold text-on-surface tabular-nums">${rr.congestionPct}%</strong>
+            </div>
+            <div class="bg-surface-container-lowest/90 rounded-lg py-1.5 px-2">
+              <span class="block text-[10px] text-on-surface-variant uppercase">Speed</span>
+              <strong class="text-[12.5px] font-extrabold text-on-surface tabular-nums">${rr.avgSpeedKmh} km/h</strong>
+            </div>
+            <div class="bg-surface-container-lowest/90 rounded-lg py-1.5 px-2">
+              <span class="block text-[10px] text-on-surface-variant uppercase">Road NO₂ / AQI</span>
+              <strong class="text-[12.5px] font-extrabold text-on-surface tabular-nums">${rr.maxNo2Ug} · ${rr.avgAqi}</strong>
+            </div>
+          </div>
+          <div class="flex flex-col">${segRows}</div>
+          <span class="text-[10.5px] text-on-surface-variant">${escapeHtmlSafe(rr.sourceLabel)} · Checked ${escapeHtmlSafe(rr.checkedAtText)}</span>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Traffic &amp; Details</h2>
+            <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold ${levelBadgeCls}">${traffic ? escapeHtmlSafe(traffic.level) : "Syncing"}</span>
+          </div>
+          <span id="dash-traffic-meta" class="font-body-sm text-[11.5px] text-on-surface-variant truncate">
+            ${escapeHtmlSafe((traffic && traffic.sourceLabel) || "Live NO₂/CO + Corridor Speed")}${traffic && traffic.updatedAtText ? ` · ${escapeHtmlSafe(traffic.updatedAtText)}` : ""}
+          </span>
+        </div>
+        <button
+          id="dash-traffic-refresh-btn"
+          type="button"
+          aria-label="Reload real-time traffic condition"
+          title="Reload real-time traffic"
+          ${isTrafficRefreshing ? "disabled" : ""}
+          class="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/45 flex items-center justify-center text-secondary transition-colors shrink-0 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+        >
+          <span class="material-symbols-outlined text-[18px] ${isTrafficRefreshing ? "animate-spin" : ""}" aria-hidden="true">refresh</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="rounded-xl bg-surface-container-low p-2.5 flex flex-col">
+          <span class="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant font-semibold">Congestion</span>
+          <span class="font-headline-sm text-[18px] font-extrabold text-on-surface tabular-nums">${traffic ? traffic.congestionPct + "%" : "—"}</span>
+        </div>
+        <div class="rounded-xl bg-surface-container-low p-2.5 flex flex-col">
+          <span class="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant font-semibold">Avg Speed</span>
+          <span class="font-headline-sm text-[18px] font-extrabold text-on-surface tabular-nums">${avgSpeed !== "—" ? avgSpeed + " km/h" : "—"}</span>
+        </div>
+        <div class="rounded-xl bg-surface-container-low p-2.5 flex flex-col">
+          <span class="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant font-semibold">Corridor NO₂</span>
+          <span class="font-headline-sm text-[18px] font-extrabold text-on-surface tabular-nums">${t.no2Ug != null ? Math.round(t.no2Ug) : (traffic && traffic.no2Ug != null ? traffic.no2Ug : "—")} <span class="text-[11px] font-normal text-on-surface-variant">µg/m³</span></span>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        ${corridorsHtml || `<div class="p-3 rounded-xl bg-surface-container-low text-[12px] text-on-surface-variant">Loading ${escapeHtmlSafe(city.shortName)} corridor speeds...</div>`}
+      </div>
+
+      <form id="dash-route-traffic-form" class="flex flex-col gap-2 pt-1 border-t border-outline-variant/25">
+        <label for="dash-route-traffic-input" class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-surface-variant">Check Specific Location or Route</label>
+        <div class="flex items-center gap-2">
+          <input
+            id="dash-route-traffic-input"
+            type="text"
+            value="${escapeHtmlSafe(routeTrafficState.query)}"
+            placeholder="Road, area, or Start → End route"
+            class="flex-1 min-w-0 bg-surface-container-low border border-outline-variant/55 rounded-full px-3.5 py-2 font-body-sm text-[12.5px] text-on-surface outline-none focus:border-secondary"
+          />
+          <button
+            id="dash-route-traffic-btn"
+            type="submit"
+            ${routeTrafficState.loading ? "disabled" : ""}
+            class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-[12px] font-bold hover:opacity-90 disabled:opacity-60 shrink-0"
+          >
+            ${routeTrafficState.loading ? "Checking..." : "Check"}
+          </button>
+        </div>
+      </form>
+
+      ${routeResultHtml}
+
+      <div class="flex items-center justify-between gap-2 pt-0.5 mt-auto">
+        <span class="font-label-sm text-[11px] text-on-surface-variant">${escapeHtmlSafe(city.shortName)} live corridor feed</span>
+        <button id="dash-open-cities-btn" type="button" class="inline-flex items-center gap-1 font-label-sm text-[12px] font-semibold text-secondary hover:underline">
+          <span>Compare 11 Cities</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+        </button>
+      </div>
+    `;
   }
 
-  function openTrafficCitiesDialog(city, t, traffic, liveStatus, state, triggerEl) {
+  function renderPollutantSectionHtml(city, t, state, aiBrief, hasLiveAi) {
+    const briefText = aiBrief ? aiBrief.briefText : t.briefText;
+    const briefLabel = aiBrief ? aiBrief.label : (hasLiveAi ? "Gemini 4 Hydrogen · Generating…" : "Inversion Model");
+    const unit = state.settings.concentrationUnit || "µg/m³";
+
+    return `
+      <section id="dash-pollutant-section" class="bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)]">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Pollutant Details</h2>
+            <span class="font-body-sm text-[11.5px] text-on-surface-variant truncate">${escapeHtmlSafe(city.shortName)} · ${escapeHtmlSafe(t.confidence || "Open-Meteo CAMS")}</span>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-surface-container-low font-label-sm text-[11px] font-semibold text-on-surface-variant shrink-0">${escapeHtmlSafe(unit)}</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-xl bg-surface-container-low p-2.5 flex flex-col gap-0.5">
+            <div class="flex items-center justify-between text-on-surface-variant">
+              <span class="font-label-sm text-[10.5px] font-bold">PM2.5</span>
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">grain</span>
+            </div>
+            <span class="font-headline-sm text-[17px] font-extrabold text-on-surface tabular-nums">${t.pm25 != null ? t.pm25 : "—"}</span>
+            <span class="font-label-sm text-[10.5px] text-on-surface-variant leading-tight">${escapeHtmlSafe(t.pm25Note || unit)}</span>
+          </div>
+          <div class="rounded-xl bg-surface-container-low p-2.5 flex flex-col gap-0.5">
+            <div class="flex items-center justify-between text-on-surface-variant">
+              <span class="font-label-sm text-[10.5px] font-bold">PM10</span>
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">blur_on</span>
+            </div>
+            <span class="font-headline-sm text-[17px] font-extrabold text-on-surface tabular-nums">${t.pm10 != null ? t.pm10 : "—"}</span>
+            <span class="font-label-sm text-[10.5px] text-on-surface-variant leading-tight">${escapeHtmlSafe(t.pm10Note || unit)}</span>
+          </div>
+          <div class="rounded-xl bg-surface-container-low p-2.5 flex flex-col gap-0.5">
+            <div class="flex items-center justify-between text-on-surface-variant">
+              <span class="font-label-sm text-[10.5px] font-bold">NO₂</span>
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">commute</span>
+            </div>
+            <span class="font-headline-sm text-[17px] font-extrabold text-on-surface tabular-nums">${t.no2 != null ? t.no2 : "—"} <span class="text-[10.5px] font-normal text-on-surface-variant">ppb</span></span>
+            <span class="font-label-sm text-[10.5px] text-on-surface-variant leading-tight">${escapeHtmlSafe(t.no2Note || "")}</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
+            <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">CO</span>
+            <span class="font-label-md text-[12.5px] font-bold text-on-surface tabular-nums">${t.co != null ? t.co : "—"} µg/m³</span>
+          </div>
+          <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
+            <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">O₃</span>
+            <span class="font-label-md text-[12.5px] font-bold text-on-surface tabular-nums">${t.o3 != null ? t.o3 : "—"} µg/m³</span>
+          </div>
+          <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
+            <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">SO₂</span>
+            <span class="font-label-md text-[12.5px] font-bold text-on-surface tabular-nums">${t.so2 != null ? t.so2 : "—"} µg/m³</span>
+          </div>
+          <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col">
+            <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">Wind</span>
+            <span class="font-label-md text-[12.5px] font-bold text-on-surface tabular-nums">${t.windKmh != null ? t.windKmh + " km/h" : "—"}</span>
+          </div>
+          <div class="rounded-xl bg-surface-container-low/70 p-2.5 flex flex-col col-span-1 sm:col-span-2">
+            <span class="font-label-sm text-[10px] uppercase text-on-surface-variant">Temp / Humidity</span>
+            <span class="font-label-md text-[12.5px] font-bold text-on-surface tabular-nums">${t.tempC != null ? t.tempC + "°C" : "—"} · ${t.humidity != null ? t.humidity + "% RH" : "—"}</span>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-secondary-container/30 border border-secondary/20 p-3.5 flex flex-col gap-1.5 mt-auto">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-label-sm text-[10.5px] uppercase tracking-wider font-bold text-secondary">AI Plain-English Brief</span>
+            <span id="dash-pol-ai-label" class="font-label-sm text-[10.5px] text-on-surface-variant">${escapeHtmlSafe(briefLabel)}</span>
+          </div>
+          <p id="dash-pol-ai-text" class="font-body-sm text-[12.5px] text-on-surface leading-relaxed">${formatSafeBriefHtml(briefText)}</p>
+          <span class="font-body-sm text-[11.5px] text-on-surface-variant">${escapeHtmlSafe(t.infiltrationRisk)}: ${escapeHtmlSafe(t.infiltrationDesc)}</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <button id="dash-pol-refresh-btn" type="button" class="inline-flex items-center gap-1 font-label-sm text-[12px] font-semibold text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">refresh</span>
+            <span>Refresh Feed</span>
+          </button>
+          <a href="#ai-assistant" class="inline-flex items-center gap-1 font-label-sm text-[12px] font-semibold text-secondary hover:underline">
+            <span>Ask Smog Copilot</span>
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </section>
+    `;
+  }
+
+  function openTrafficCitiesDialog(city, t, traffic, liveStatus, state, triggerEl, initialTab) {
     if (!window.VAYU_UI) return;
-    let activeTab = "traffic";
+    let activeTab = initialTab || "cities";
 
     function buildContent() {
       const tabs = `
                   <div class="flex gap-2">
-                    <button type="button" data-tc-tab="traffic" class="dlg-tc-tab px-3.5 py-1.5 rounded-full font-label-sm text-[12px] ${activeTab === " traffic" ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-low text-on-surface-variant"}">${city.shortName} Traffic Pulse</button>
-                  <button type="button" data-tc-tab="cities" class="dlg-tc-tab px-3.5 py-1.5 rounded-full font-label-sm text-[12px] ${activeTab === " cities" ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-low text-on-surface-variant"}">Major Indian Cities Live AQI</button>
+                    <button type="button" data-tc-tab="traffic" class="dlg-tc-tab px-3.5 py-1.5 rounded-full font-label-sm text-[12px] ${activeTab === "traffic" ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-low text-on-surface-variant"}">${city.shortName} Traffic Pulse</button>
+                  <button type="button" data-tc-tab="cities" class="dlg-tc-tab px-3.5 py-1.5 rounded-full font-label-sm text-[12px] ${activeTab === "cities" ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-low text-on-surface-variant"}">Major Indian Cities Live AQI</button>
               </div>
               `;
 
@@ -704,8 +700,8 @@
         ${window.VAYU_UI.renderSubScreenHeader({
       parentHash: "#dashboard",
       breadcrumbs: [{ label: "Dashboard", href: "#dashboard" }, { label: "24-Hour Forecast" }],
-      title: `24 - Hour Smog & Clean - Window Forecast`,
-      subtitle: `${city.name} · Hourly boundary - layer dispersion curve.`
+      title: `24-Hour Smog & Clean-Window Forecast`,
+      subtitle: `${city.name} · Hourly boundary-layer dispersion curve.`
     })}
         <section class="bg-surface-container-lowest p-space-lg rounded-2xl">${buildForecastBodyHtml(t, state)}</section>
       </div>
@@ -723,20 +719,29 @@
     const container = document.getElementById("page-dashboard");
     if (!container) return;
 
-    const { state, getCity, getTelemetry, getTraffic, isActionDone, isPersonalizedMode } = window.VAYU_STATE;
+    const { state, getCity, getTelemetry, getTraffic, isPersonalizedMode } = window.VAYU_STATE;
     const city = getCity();
     const t = getTelemetry();
     const traffic = getTraffic(city.id);
-    const liveStatus = window.VAYU_LIVE ? window.VAYU_LIVE.getStatus() : { isLive: false };
     const isPersonalized = isPersonalizedMode();
+    const effAqi = previewAqi !== null ? previewAqi : t.aqi;
+    const effTelemetry = Object.assign({}, t, { aqi: effAqi });
 
     if (subRoute === "forecast") {
-      renderForecastSubScreen(container, city, t, state);
+      renderForecastSubScreen(container, city, effTelemetry, state);
       return;
     }
 
-    const effAqi = previewAqi !== null ? previewAqi : t.aqi;
-    const effTelemetry = Object.assign({}, t, { aqi: effAqi });
+    if (routeTrafficState.cityId !== city.id) {
+      routeTrafficState = {
+        cityId: city.id,
+        query: "",
+        loading: false,
+        error: "",
+        result: null
+      };
+    }
+
     const tierMeta = getAqiTierMeta(effAqi);
     const hasAqi = effAqi != null;
     const pointerPct = hasAqi ? getGaugePointerPercent(effAqi).toFixed(1) : "3.5";
@@ -745,62 +750,8 @@
       ? window.VAYU_RECO.getHeroCoreAdvisory(city, effTelemetry, state.profile, isPersonalized)
       : t.categoryDesc;
 
-    const routines = window.VAYU_RECO
-      ? window.VAYU_RECO.getSuggestiveRoutines(city, effTelemetry, state.profile, isPersonalized)
-      : [];
-    const doneRoutinesCount = routines.filter(function (r) { return isActionDone(r.id); }).length;
-
-    const articles = window.VAYU_RECO
-      ? window.VAYU_RECO.getCuratedArticles(city, effTelemetry, state.profile, isPersonalized)
-      : [];
-
-    const dockButtons = [
-      {
-        id: "dock-routines-btn",
-        icon: "checklist",
-        label: "Suggestive Routines",
-        sub: routines.length ? `${doneRoutinesCount}/${routines.length} Completed` : "Daily Checklist"
-      },
-      {
-        id: "dock-articles-btn",
-        icon: "menu_book",
-        label: "Articles & Guides",
-        sub: `${articles.length || 4} ${isPersonalized ? "Tailored Reads" : "Clean-Air Guides"}`
-      },
-      {
-        id: "dock-pollutants-btn",
-        icon: "airwave",
-        label: "Pollutant Details",
-        sub: `PM2.5 ${t.pm25 != null ? t.pm25 + " µg/m³" : "—"} · AI Brief`
-      },
-      {
-        id: "dock-forecast-btn",
-        icon: "schedule",
-        label: "24h Forecast",
-        sub: t.cleanWindowRange && !t.cleanWindowRange.includes("Syncing") ? t.cleanWindowRange : "Safest Window"
-      },
-      {
-        id: "dock-traffic-btn",
-        icon: "traffic",
-        label: "Traffic & Cities",
-        sub: traffic ? `${city.shortName} ${traffic.congestionPct}% Traffic` : "Corridors & Grid"
-      },
-      {
-        id: "dock-profile-btn",
-        icon: isPersonalized ? "tune" : "auto_awesome",
-        label: isPersonalized ? "My Footprint & Profile" : "Personalize",
-        sub: isPersonalized
-          ? `${state.profile.familySizeTier || "2-3"} · ${state.profile.dailyElectricityTier || "5-12 kWh"}`
-          : "Tailor via Google"
-      }
-    ];
-
-    const workspaceButtons = [
-      { id: "ws-copilot-btn", hash: "#ai-assistant", icon: "neurology", label: "Smog Copilot" },
-      { id: "ws-impact-btn", hash: "#impact-tracker", icon: "vital_signs", label: "Impact Tracker" },
-      { id: "ws-community-btn", hash: "#community", icon: "groups", label: "Community Clean-Air" },
-      { id: "ws-settings-btn", hash: "#settings", icon: "settings", label: "Settings & AI Engine" }
-    ];
+    const hasLiveAi = !!(t.aqi != null && window.VAYU_AI && window.VAYU_AI.hasLiveCredentials());
+    const aiBrief = t.aqi != null && window.VAYU_AI ? window.VAYU_AI.getCachedDashboardBrief(city, t, state.profile) : null;
 
     const customPlans = window.VAYU_STATE.getCustomPlans ? window.VAYU_STATE.getCustomPlans() : [];
     const leadPlan = customPlans.length > 0 ? customPlans[0] : null;
@@ -811,187 +762,253 @@
       const timeLabel = (leadPlan.timingEval && leadPlan.timingEval.startDisplay) || leadPlan.startTime || "";
       const tm = window.VAYU_CUSTOM_PLAN ? window.VAYU_CUSTOM_PLAN.getVerdictTheme(code) : { chipCls: "bg-surface-container-low text-on-surface border border-outline-variant/50", dotCls: "bg-secondary" };
       const extraCount = customPlans.length > 1 ? ` (+${customPlans.length - 1})` : "";
-      const safeEsc = window.VAYU_UI ? window.VAYU_UI.escapeHtml : function (x) { return String(x || ""); };
       customPlanChipHtml = `
         <button
           id="dash-custom-plan-chip"
           type="button"
-          data-plan-id="${safeEsc(leadPlan.id)}"
+          data-plan-id="${escapeHtmlSafe(leadPlan.id)}"
           class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-label-sm text-[12px] font-semibold transition-all hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary max-w-full ${tm.chipCls}"
         >
           <span class="w-2 h-2 rounded-full shrink-0 ${tm.dotCls}" aria-hidden="true"></span>
-          <span class="truncate">${safeEsc(leadPlan.activity)} · ${safeEsc(timeLabel)} · ${safeEsc(chipLabel)}${extraCount}</span>
+          <span class="truncate">${escapeHtmlSafe(leadPlan.activity)} · ${escapeHtmlSafe(timeLabel)} · ${escapeHtmlSafe(chipLabel)}${extraCount}</span>
         </button>
       `;
     }
 
     container.innerHTML = `
-                      <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg py-3.5 sm:py-4 flex flex-col gap-3.5 sm:gap-4 vayu-stagger page-enter">
-                        <!-- 4-Button Workspace Bar at the Top Linking Directly to Dedicated Screens -->
-                        <nav id="dash-workspace-dock" aria-label="Workspace Windows" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                          ${workspaceButtons
-        .map(function (w) {
-          return `
-            <button
-              id="${w.id}"
-              type="button"
-              data-route-hash="${w.hash}"
-              class="dash-workspace-btn vayu-sweep-card group bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-2xl px-2.5 py-2.5 text-left flex items-center justify-between gap-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-            >
-              <span class="flex items-center gap-2 min-w-0">
-                <span class="vayu-invert-icon-wrap w-7 h-7 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary shrink-0 transition-colors">
-                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">${w.icon}</span>
-                </span>
-                <span class="vayu-invert-title font-label-md text-[12px] font-bold text-on-surface leading-tight truncate transition-colors">${w.label}</span>
+      <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg pt-1.5 sm:pt-2 pb-6 flex flex-col gap-4 vayu-stagger page-enter">
+        <!-- Minimal Hero Card: Only Live AQI, Badge, Clean Scale Bar & Single-Line Core Advisory -->
+        <section
+          id="vayu-aqi-hero-card"
+          data-aqi-tier="${tierMeta.key}"
+          class="vayu-aqi-card vayu-spotlight relative overflow-hidden rounded-3xl p-space-lg sm:p-space-xl"
+        >
+          <div class="vayu-silk-sheen" aria-hidden="true"></div>
+          <span class="vayu-editorial-ghost hidden sm:block absolute top-8 right-6 font-display-hero text-[3.2rem] sm:text-[4.25rem] font-extrabold leading-none whitespace-nowrap" aria-hidden="true">VAYUWISE</span>
+          ${buildAtmosphericLayersHtml(tierMeta.key)}
+
+          <div class="relative z-10 flex flex-col gap-5 sm:gap-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-label-sm text-[11px] sm:text-label-sm uppercase tracking-[0.12em] font-bold opacity-85" style="color:var(--aqi-muted)">
+                / CURRENT OUTDOOR AIR QUALITY
               </span>
-              <span class="vayu-arrow-cue material-symbols-outlined text-[15px] text-on-surface-variant shrink-0" aria-hidden="true">arrow_outward</span>
-            </button>
-          `;
-        })
-        .join("")}
-                        </nav>
+              <div class="flex items-center gap-2 font-label-sm text-[12px] font-semibold" style="color:var(--aqi-ink)">
+                <span class="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span class="vayu-aqi-accent-dot animate-ping absolute inline-flex h-full w-full rounded-full opacity-60"></span>
+                  <span class="vayu-aqi-accent-dot relative inline-flex rounded-full h-2 w-2"></span>
+                </span>
+                <span id="vayu-aqi-live-status">${previewAqi !== null ? `Preview · AQI ${effAqi}` : state.locationStatus === "locating" ? "Locating..." : "Open-Meteo Live"}</span>
+              </div>
+            </div>
 
-                        <!-- Minimal Hero Card: Only Live AQI, Badge, Clean Scale Bar & Single-Line Core Advisory -->
-                        <section
-                          id="vayu-aqi-hero-card"
-                          data-aqi-tier="${tierMeta.key}"
-                          class="vayu-aqi-card vayu-spotlight relative overflow-hidden rounded-3xl p-space-lg sm:p-space-xl"
-                        >
-                          <div class="vayu-silk-sheen" aria-hidden="true"></div>
-                          <span class="vayu-editorial-ghost hidden sm:block absolute top-8 right-6 font-display-hero text-[3.2rem] sm:text-[4.25rem] font-extrabold leading-none whitespace-nowrap" aria-hidden="true">/AIR QUALITY</span>
-                          ${buildAtmosphericLayersHtml(tierMeta.key)}
+            <div class="flex flex-col gap-2.5">
+              <div class="flex flex-wrap items-center gap-3.5">
+                <span id="vayu-aqi-value" class="font-metric-large text-[3.5rem] sm:text-[4.25rem] leading-none font-extrabold tracking-tight tabular-nums">${hasAqi ? effAqi : "—"}</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="vayu-aqi-badge" class="vayu-aqi-badge-dyn px-3.5 py-1 rounded-full font-label-md text-label-md font-bold shadow-xs">
+                    ${tierMeta.badgeLabel}
+                  </span>
+                  <span class="font-label-sm text-label-sm font-semibold" style="color:var(--aqi-muted)">${tierMeta.standard}</span>
+                </div>
+              </div>
+              <p id="vayu-aqi-caption" class="font-body-md text-body-md font-medium leading-snug" style="color:var(--aqi-ink)">
+                ${escapeHtmlSafe(coreAdvisory)}
+              </p>
+            </div>
 
-                          <div class="relative z-10 flex flex-col gap-5 sm:gap-6">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                              <span class="font-label-sm text-[11px] sm:text-label-sm uppercase tracking-[0.12em] font-bold opacity-85" style="color:var(--aqi-muted)">
-                                / CURRENT OUTDOOR AIR QUALITY
-                              </span>
-                              <div class="flex items-center gap-2 font-label-sm text-[12px] font-semibold" style="color:var(--aqi-ink)">
-                                <span class="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                                  <span class="vayu-aqi-accent-dot animate-ping absolute inline-flex h-full w-full rounded-full opacity-60"></span>
-                                  <span class="vayu-aqi-accent-dot relative inline-flex rounded-full h-2 w-2"></span>
-                                </span>
-                                <span id="vayu-aqi-live-status">${previewAqi !== null ? `Preview · AQI ${effAqi}` : state.locationStatus === "locating" ? "Locating..." : "Open-Meteo Live"}</span>
-                              </div>
-                            </div>
-
-                                <div class="flex flex-col gap-2.5">
-                                  <div class="flex flex-wrap items-center gap-3.5">
-                                    <span id="vayu-aqi-value" class="font-metric-large text-[3.5rem] sm:text-[4.25rem] leading-none font-extrabold tracking-tight tabular-nums">${hasAqi ? effAqi : "—"}</span>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                      <span id="vayu-aqi-badge" class="vayu-aqi-badge-dyn px-3.5 py-1 rounded-full font-label-md text-label-md font-bold shadow-xs">
-                                        ${tierMeta.badgeLabel}
-                                      </span>
-                                      <span class="font-label-sm text-label-sm font-semibold" style="color:var(--aqi-muted)">${tierMeta.standard}</span>
-                                    </div>
-                                  </div>
-                                  <p id="vayu-aqi-caption" class="font-body-md text-body-md font-medium leading-snug" style="color:var(--aqi-ink)">
-                                    ${coreAdvisory}
-                                  </p>
-                                </div>
-
-                                    <!-- Minimalist 0-500 Scale Bar -->
-                                    <div class="flex flex-col gap-1">
-                                      <div class="relative pt-1 pb-6">
-                                        <div class="relative w-full h-2 rounded-full overflow-hidden flex shadow-inner">
-                                          <div class="h-full w-[10%]" style="background:#10B981"></div>
-                                          <div class="h-full w-[10%]" style="background:#EAB308"></div>
-                                          <div class="h-full w-[10%]" style="background:#F97316"></div>
-                                          <div class="h-full w-[10%]" style="background:#C2590A"></div>
-                                          <div class="h-full w-[20%]" style="background:#B91C1C"></div>
-                                          <div class="h-full w-[40%]" style="background:#7F1D1D"></div>
-                                        </div>
-                                        <div
-                                          id="vayu-aqi-pointer-wrap"
-                                          class="vayu-aqi-pointer-wrap absolute top-2.5 -translate-x-1/2 flex flex-col items-center ${hasAqi ? "" : "hidden"}"
-                                        style="left: ${pointerPct}%"
+            <!-- Minimalist 0-500 Scale Bar -->
+            <div class="flex flex-col gap-1">
+              <div class="relative pt-1 pb-6">
+                <div class="relative w-full h-2 rounded-full overflow-hidden flex shadow-inner">
+                  <div class="h-full w-[10%]" style="background:#10B981"></div>
+                  <div class="h-full w-[10%]" style="background:#EAB308"></div>
+                  <div class="h-full w-[10%]" style="background:#F97316"></div>
+                  <div class="h-full w-[10%]" style="background:#C2590A"></div>
+                  <div class="h-full w-[20%]" style="background:#B91C1C"></div>
+                  <div class="h-full w-[40%]" style="background:#7F1D1D"></div>
+                </div>
+                <div
+                  id="vayu-aqi-pointer-wrap"
+                  class="vayu-aqi-pointer-wrap absolute top-2.5 -translate-x-1/2 flex flex-col items-center ${hasAqi ? "" : "hidden"}"
+                  style="left: ${pointerPct}%"
                 >
-                                        <span class="material-symbols-outlined text-[18px] leading-none" style="color:var(--aqi-ink)" aria-hidden="true">arrow_drop_down</span>
-                                        <span id="vayu-aqi-pointer-pill" class="vayu-aqi-badge-dyn px-2 py-0.5 rounded-md font-label-sm text-[11px] font-bold tabular-nums leading-none shadow-sm">
-                                          ${hasAqi ? effAqi : "—"}
-                                        </span>
-                                      </div>
-                                    </div>
-                                      <div class="flex justify-between font-label-sm text-[11px] font-semibold tabular-nums" style="color:var(--aqi-muted)">
-                                        <span>0 Good</span>
-                                        <span>200</span>
-                                        <span>500 Hazardous</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </section>
+                  <span class="material-symbols-outlined text-[18px] leading-none" style="color:var(--aqi-ink)" aria-hidden="true">arrow_drop_down</span>
+                  <span id="vayu-aqi-pointer-pill" class="vayu-aqi-badge-dyn px-2 py-0.5 rounded-md font-label-sm text-[11px] font-bold tabular-nums leading-none shadow-sm">
+                    ${hasAqi ? effAqi : "—"}
+                  </span>
+                </div>
+              </div>
+              <div class="flex justify-between font-label-sm text-[11px] font-semibold tabular-nums" style="color:var(--aqi-muted)">
+                <span>0 Good</span>
+                <span>200</span>
+                <span>500 Hazardous</span>
+              </div>
+            </div>
+          </div>
+        </section>
 
-                            <!-- Minimal Custom Plan Trigger & Active Status Chip -->
-                            <div id="dash-custom-plan-bar" class="flex flex-wrap items-center justify-between gap-2.5">
-                              <button
-                                id="dash-add-custom-plan-btn"
-                                type="button"
-                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-md text-[13px] font-bold shadow-xs hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary shrink-0"
-                              >
-                                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
-                                <span>Add Custom Plan</span>
-                              </button>
-                              ${customPlanChipHtml}
-                            </div>
+        <!-- Minimal Custom Plan Trigger & Active Status Chip -->
+        <div id="dash-custom-plan-bar" class="flex flex-wrap items-center justify-between gap-2.5">
+          <button
+            id="dash-add-custom-plan-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-md text-[13px] font-bold shadow-xs hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary shrink-0"
+          >
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+            <span>Add Custom Plan</span>
+          </button>
+          ${customPlanChipHtml}
+        </div>
 
-                            <!-- Compact 6-Tile Action Dock Directly Below Hero -->
-                            <nav id="dash-action-dock" aria-label="Air Quality Tools & Guides" class="grid grid-cols-2 sm:grid-cols-3 gap-3 vayu-stagger">
-                              ${dockButtons
-        .map(function (b) {
-          return `
-                <button
-                  id="${b.id}"
-                  type="button"
-                  class="vayu-sweep-card group bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-2xl p-4 text-left flex flex-col gap-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-                >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="vayu-invert-icon-wrap w-8 h-8 rounded-xl bg-surface-container-low flex items-center justify-center text-secondary transition-colors">
-                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${b.icon}</span>
-                    </span>
-                    <span class="vayu-arrow-cue material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">arrow_outward</span>
-                  </div>
-                  <span class="vayu-invert-title font-label-md text-[13.5px] font-bold text-on-surface leading-tight mt-0.5 transition-colors">${b.label}</span>
-                  <span class="vayu-invert-sub font-body-sm text-[11.5px] text-on-surface-variant truncate transition-colors">${b.sub}</span>
-                </button>
-              `;
-        })
-        .join("")}
-                            </nav>
-                          </div>
-                          `;
+        <!-- Full-Width Landscape Section: 24h Forecast -->
+        <section id="dash-forecast-section" class="bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-2xl p-4 sm:p-5 flex flex-col gap-3 shadow-[0_2px_8px_rgba(0,0,0,0.03)]">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">24h Forecast · ${escapeHtmlSafe(city.shortName)}</h2>
+              <span class="font-body-sm text-[12px] text-on-surface-variant">Hourly boundary-layer mixing curve — click any bar to inspect AQI and particulate dispersion.</span>
+            </div>
+            <a href="#dashboard/forecast" class="inline-flex items-center gap-1 font-label-sm text-[12px] font-semibold text-secondary hover:underline shrink-0">
+              <span>Full View</span>
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+          <div id="dash-forecast-body">${buildForecastBodyHtml(effTelemetry, state)}</div>
+        </section>
 
-    const rBtn = document.getElementById("dock-routines-btn");
-    if (rBtn) rBtn.addEventListener("click", function () { openRoutinesDialog(city, effTelemetry, state, isPersonalized, rBtn); });
+        <!-- Side-by-Side Row: Traffic & Details + Pollutant Details -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+          <section id="dash-traffic-section" class="bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)]">
+            ${renderTrafficSectionInnerHtml(city, effTelemetry, traffic)}
+          </section>
 
-    const aBtn = document.getElementById("dock-articles-btn");
-    if (aBtn) aBtn.addEventListener("click", function () { openArticlesDialog(city, effTelemetry, state, isPersonalized, aBtn); });
+          ${renderPollutantSectionHtml(city, effTelemetry, state, aiBrief, hasLiveAi)}
+        </div>
+      </div>
+    `;
 
-    const pBtn = document.getElementById("dock-pollutants-btn");
-    if (pBtn) pBtn.addEventListener("click", function () { openPollutantsDialog(city, effTelemetry, state, pBtn); });
+    function bindForecastBars() {
+      const fBody = document.getElementById("dash-forecast-body");
+      if (!fBody) return;
+      fBody.querySelectorAll(".dash-hour-bar").forEach(function (bar) {
+        bar.addEventListener("click", function () {
+          state.selectedHourIdx = parseInt(bar.getAttribute("data-hour-idx"), 10);
+          const latestT = Object.assign({}, window.VAYU_STATE.getTelemetry(), { aqi: previewAqi !== null ? previewAqi : window.VAYU_STATE.getTelemetry().aqi });
+          fBody.innerHTML = buildForecastBodyHtml(latestT, state);
+          bindForecastBars();
+        });
+      });
+    }
+    bindForecastBars();
 
-    const fBtn = document.getElementById("dock-forecast-btn");
-    if (fBtn) fBtn.addEventListener("click", function () { openForecastDialog(city, effTelemetry, state, fBtn); });
+    function bindTrafficHandlers() {
+      const tSec = document.getElementById("dash-traffic-section");
+      if (!tSec) return;
 
-    const tBtn = document.getElementById("dock-traffic-btn");
-    if (tBtn) tBtn.addEventListener("click", function () { openTrafficCitiesDialog(city, effTelemetry, traffic, liveStatus, state, tBtn); });
+      const refTrafficBtn = document.getElementById("dash-traffic-refresh-btn");
+      if (refTrafficBtn && window.VAYU_LIVE) {
+        refTrafficBtn.addEventListener("click", async function () {
+          const curCity = window.VAYU_STATE.getCity();
+          isTrafficRefreshing = true;
+          tSec.innerHTML = renderTrafficSectionInnerHtml(curCity, window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.getTraffic(curCity.id));
+          bindTrafficHandlers();
+          await window.VAYU_LIVE.refreshTrafficLive(curCity.id);
+          isTrafficRefreshing = false;
+          const nextT = window.VAYU_STATE.getTelemetry();
+          const nextTraffic = window.VAYU_STATE.getTraffic(curCity.id);
+          tSec.innerHTML = renderTrafficSectionInnerHtml(curCity, nextT, nextTraffic);
+          bindTrafficHandlers();
+          window.VayuApp.showToast(`Reloaded live traffic for ${curCity.shortName}`);
+        });
+      }
 
-    const profBtn = document.getElementById("dock-profile-btn");
-    if (profBtn) {
-      profBtn.addEventListener("click", function () {
-        if (isPersonalized && window.VAYU_PROFILE_MODAL) {
-          window.VAYU_PROFILE_MODAL.openMyProfileDialog(profBtn, function () { render(""); });
-        } else {
-          openPersonalizePromptDialog(profBtn);
-        }
+      const routeInput = document.getElementById("dash-route-traffic-input");
+      if (routeInput) {
+        routeInput.addEventListener("input", function () {
+          routeTrafficState.query = routeInput.value;
+        });
+      }
+
+      const routeForm = document.getElementById("dash-route-traffic-form");
+      if (routeForm && window.VAYU_LIVE) {
+        routeForm.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          const q = ((routeInput && routeInput.value) || "").trim();
+          const curCity = window.VAYU_STATE.getCity();
+          routeTrafficState.query = q;
+          if (!q) {
+            routeTrafficState.error = "Enter a location or Start → End route first.";
+            routeTrafficState.result = null;
+            tSec.innerHTML = renderTrafficSectionInnerHtml(curCity, window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.getTraffic(curCity.id));
+            bindTrafficHandlers();
+            return;
+          }
+          routeTrafficState.loading = true;
+          routeTrafficState.error = "";
+          tSec.innerHTML = renderTrafficSectionInnerHtml(curCity, window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.getTraffic(curCity.id));
+          bindTrafficHandlers();
+
+          const res = await window.VAYU_LIVE.checkTrafficForPlaceOrRoute(q, curCity);
+          routeTrafficState.loading = false;
+          if (res && res.ok) {
+            routeTrafficState.result = res;
+            routeTrafficState.error = "";
+          } else {
+            routeTrafficState.result = null;
+            routeTrafficState.error = (res && res.error) || "Unable to fetch live traffic for that location.";
+          }
+          tSec.innerHTML = renderTrafficSectionInnerHtml(curCity, window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.getTraffic(curCity.id));
+          bindTrafficHandlers();
+        });
+      }
+
+      const clearRouteBtn = document.getElementById("dash-route-traffic-clear");
+      if (clearRouteBtn) {
+        clearRouteBtn.addEventListener("click", function () {
+          const curCity = window.VAYU_STATE.getCity();
+          routeTrafficState.error = "";
+          routeTrafficState.result = null;
+          tSec.innerHTML = renderTrafficSectionInnerHtml(curCity, window.VAYU_STATE.getTelemetry(), window.VAYU_STATE.getTraffic(curCity.id));
+          bindTrafficHandlers();
+        });
+      }
+
+      const citiesBtn = document.getElementById("dash-open-cities-btn");
+      if (citiesBtn) {
+        citiesBtn.addEventListener("click", function () {
+          openTrafficCitiesDialog(
+            city,
+            effTelemetry,
+            window.VAYU_STATE.getTraffic(city.id),
+            window.VAYU_LIVE ? window.VAYU_LIVE.getStatus() : { isLive: false },
+            state,
+            citiesBtn,
+            "cities"
+          );
+        });
+      }
+    }
+    bindTrafficHandlers();
+
+    const polRefBtn = document.getElementById("dash-pol-refresh-btn");
+    if (polRefBtn) {
+      polRefBtn.addEventListener("click", function () {
+        polRefBtn.disabled = true;
+        window.VayuApp.refreshLiveTelemetry(true);
       });
     }
 
-    container.querySelectorAll(".dash-workspace-btn").forEach(function (wBtn) {
-      wBtn.addEventListener("click", function () {
-        const targetHash = wBtn.getAttribute("data-route-hash");
-        if (targetHash) window.location.hash = targetHash;
+    if (!aiBrief && hasLiveAi && window.VAYU_AI) {
+      window.VAYU_AI.generateDashboardBrief(city, t, state.profile, false).then(function (res) {
+        const lblEl = document.getElementById("dash-pol-ai-label");
+        const txtEl = document.getElementById("dash-pol-ai-text");
+        if (res && res.briefText) {
+          if (lblEl && res.label) lblEl.textContent = res.label;
+          if (txtEl) txtEl.textContent = res.briefText;
+        } else if (lblEl) {
+          lblEl.textContent = "Inversion Model";
+        }
       });
-    });
+    }
 
     const addCpBtn = document.getElementById("dash-add-custom-plan-btn");
     if (addCpBtn && window.VAYU_CUSTOM_PLAN) {

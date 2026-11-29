@@ -224,10 +224,14 @@
     const guestBtn = document.getElementById("auth-guest-btn");
     if (guestBtn) {
       guestBtn.addEventListener("click", function () {
-        state.user = null;
-        state.guestMode = true;
-        setOnboarded(true);
-        saveState();
+        if (window.VAYU_STATE && window.VAYU_STATE.enterGuestMode) {
+          window.VAYU_STATE.enterGuestMode();
+        } else {
+          state.user = null;
+          state.guestMode = true;
+          setOnboarded(true);
+          saveState();
+        }
         window.VayuApp.syncHeader();
         window.location.hash = "#dashboard";
       });

@@ -34,7 +34,7 @@
     if (typeof prev.onClose === "function") {
       try {
         prev.onClose();
-      } catch (e) {}
+      } catch (e) { }
     }
     if (prev.returnFocusEl && typeof prev.returnFocusEl.focus === "function" && document.contains(prev.returnFocusEl)) {
       window.requestAnimationFrame(function () {
@@ -340,12 +340,19 @@
     `;
   }
 
+  function renderBackIconButton(fallbackHash, label) {
+    const ariaLbl = escapeHtml(label || "Back");
+    return `<button type="button" data-back-fallback="${escapeHtml(fallbackHash || "#dashboard")}" aria-label="${ariaLbl}" title="${ariaLbl}" class="vayu-section-back-btn w-9 h-9 rounded-full bg-surface-container-lowest/92 border border-outline-variant/55 hover:bg-surface-container-low hover:border-secondary/60 text-on-surface hover:text-secondary hover:-translate-x-0.5 flex items-center justify-center transition-all shrink-0 mt-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span></button>`;
+  }
+
   function bindSubScreenBackButtons(rootContainer, fallbackHash) {
     if (!rootContainer) return;
     rootContainer.querySelectorAll(".vayu-sub-back-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const target = btn.getAttribute("data-sub-back") || fallbackHash || "#dashboard";
-        if (window.history.length > 1) {
+        if (window.VayuApp && window.VayuApp.goBack) {
+          window.VayuApp.goBack(target);
+        } else if (window.history.length > 1) {
           window.history.back();
         } else {
           window.location.hash = target;
@@ -361,6 +368,7 @@
     attemptCloseDialog,
     hasOpenDialog: function () { return Boolean(activeDialog); },
     renderSummaryCard,
+    renderBackIconButton,
     renderSubScreenHeader,
     bindSubScreenBackButtons
   };

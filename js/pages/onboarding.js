@@ -527,9 +527,12 @@
     container.innerHTML = `
       <div class="max-w-[960px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
-          <div class="flex flex-col gap-1">
-            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">My Footprint &amp; Profile</h1>
-            <p class="font-body-md text-body-md text-on-surface-variant">Manage your household size, electricity/fuel footprint, commute, outdoor habits, and respiratory sensitivities.</p>
+          <div class="flex items-start gap-3 min-w-0">
+            ${window.VAYU_UI.renderBackIconButton("#dashboard", "Back")}
+            <div class="flex flex-col gap-1 min-w-0">
+              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">My Footprint &amp; Profile</h1>
+              <p class="font-body-md text-body-md text-on-surface-variant">Manage your household size, electricity/fuel footprint, commute, outdoor habits, and respiratory sensitivities.</p>
+            </div>
           </div>
           <a href="#onboarding" class="inline-flex items-center justify-center gap-1.5 px-space-lg py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 self-start sm:self-auto shrink-0">
             <span>Run 4-Step Wizard</span>

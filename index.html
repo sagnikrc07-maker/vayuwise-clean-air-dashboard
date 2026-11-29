@@ -9,7 +9,9 @@
   <link rel="apple-touch-icon" href="assets/vayuwise-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
     rel="stylesheet" />
@@ -324,16 +326,33 @@
     }
 
     /* Editorial staggered children reveal */
-    .vayu-stagger > * {
+    .vayu-stagger>* {
       animation: fadeSlideUp 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    .vayu-stagger > *:nth-child(1) { animation-delay: 20ms; }
-    .vayu-stagger > *:nth-child(2) { animation-delay: 75ms; }
-    .vayu-stagger > *:nth-child(3) { animation-delay: 130ms; }
-    .vayu-stagger > *:nth-child(4) { animation-delay: 185ms; }
-    .vayu-stagger > *:nth-child(5) { animation-delay: 240ms; }
-    .vayu-stagger > *:nth-child(6) { animation-delay: 295ms; }
+    .vayu-stagger>*:nth-child(1) {
+      animation-delay: 20ms;
+    }
+
+    .vayu-stagger>*:nth-child(2) {
+      animation-delay: 75ms;
+    }
+
+    .vayu-stagger>*:nth-child(3) {
+      animation-delay: 130ms;
+    }
+
+    .vayu-stagger>*:nth-child(4) {
+      animation-delay: 185ms;
+    }
+
+    .vayu-stagger>*:nth-child(5) {
+      animation-delay: 240ms;
+    }
+
+    .vayu-stagger>*:nth-child(6) {
+      animation-delay: 295ms;
+    }
 
     /* Drifting overcast sky mist backdrop */
     .vayu-sky-canvas {
@@ -345,13 +364,27 @@
     }
 
     @keyframes vayuCloudDriftA {
-      0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1); }
-      50% { transform: translate3d(5%, 3%, 0) scale(1.06); }
+
+      0%,
+      100% {
+        transform: translate3d(-4%, -2%, 0) scale(1);
+      }
+
+      50% {
+        transform: translate3d(5%, 3%, 0) scale(1.06);
+      }
     }
 
     @keyframes vayuCloudDriftB {
-      0%, 100% { transform: translate3d(4%, 3%, 0) scale(1.03); }
-      50% { transform: translate3d(-5%, -2%, 0) scale(0.97); }
+
+      0%,
+      100% {
+        transform: translate3d(4%, 3%, 0) scale(1.03);
+      }
+
+      50% {
+        transform: translate3d(-5%, -2%, 0) scale(0.97);
+      }
     }
 
     .vayu-sky-cloud-a {
@@ -383,8 +416,17 @@
     }
 
     @keyframes vayuSilkSweep {
-      0%, 100% { transform: translate3d(-35%, -10%, 0) rotate(14deg); opacity: 0.25; }
-      50% { transform: translate3d(25%, 10%, 0) rotate(14deg); opacity: 0.52; }
+
+      0%,
+      100% {
+        transform: translate3d(-35%, -10%, 0) rotate(14deg);
+        opacity: 0.25;
+      }
+
+      50% {
+        transform: translate3d(25%, 10%, 0) rotate(14deg);
+        opacity: 0.52;
+      }
     }
 
     .vayu-silk-sheen {
@@ -412,6 +454,7 @@
       position: absolute;
       inset: 0;
       z-index: -1;
+      border-radius: inherit;
       background: #1B1E1D;
       transform: scaleY(0);
       transform-origin: bottom;
@@ -427,6 +470,7 @@
       position: absolute;
       inset: 0;
       z-index: -1;
+      border-radius: inherit;
       pointer-events: none;
       opacity: 0;
       background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(68, 196, 141, 0.16), transparent 70%);
@@ -523,7 +567,7 @@
     @media (prefers-reduced-motion: reduce) {
 
       .page-enter,
-      .vayu-stagger > *,
+      .vayu-stagger>*,
       .vayu-sky-cloud-a,
       .vayu-sky-cloud-b,
       .vayu-silk-sheen,
@@ -945,9 +989,15 @@
   <div id="dashboard-shell" class="relative min-h-screen bg-surface text-on-surface overflow-x-hidden">
     <!-- Ambient Drifting Cloud & Mist Atmosphere Backdrop -->
     <div class="vayu-sky-canvas" aria-hidden="true">
-      <div class="vayu-sky-cloud-a absolute -top-32 -left-24 w-[62vw] h-[54vh] rounded-full blur-[90px] bg-black/[0.045] dark:bg-emerald-500/[0.06]"></div>
-      <div class="vayu-sky-cloud-b absolute top-[18%] -right-28 w-[58vw] h-[60vh] rounded-full blur-[110px] bg-emerald-700/[0.04] dark:bg-sky-400/[0.04]"></div>
-      <div class="vayu-sky-cloud-a absolute -bottom-24 left-[18%] w-[64vw] h-[46vh] rounded-full blur-[100px] bg-black/[0.035] dark:bg-white/[0.03]"></div>
+      <div
+        class="vayu-sky-cloud-a absolute -top-32 -left-24 w-[62vw] h-[54vh] rounded-full blur-[90px] bg-black/[0.045] dark:bg-emerald-500/[0.06]">
+      </div>
+      <div
+        class="vayu-sky-cloud-b absolute top-[18%] -right-28 w-[58vw] h-[60vh] rounded-full blur-[110px] bg-emerald-700/[0.04] dark:bg-sky-400/[0.04]">
+      </div>
+      <div
+        class="vayu-sky-cloud-a absolute -bottom-24 left-[18%] w-[64vw] h-[46vh] rounded-full blur-[100px] bg-black/[0.035] dark:bg-white/[0.03]">
+      </div>
     </div>
     <!-- Minimal Top Navigation Bar: Logo + Location Pill + Single Menu/Profile Trigger -->
     <header
@@ -967,7 +1017,7 @@
 
           <!-- City Selector Dialog Trigger -->
           <button id="city-selector-btn" type="button" aria-label="Change monitoring station"
-            class="flex items-center gap-1.5 bg-surface-container-lowest border border-outline-variant/40 px-2.5 sm:px-3.5 py-1.5 rounded-full shadow-[0_1px_4px_rgba(0,0,0,0.04)] hover:bg-surface-container-low transition-colors max-w-[185px] sm:max-w-[270px] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            class="flex items-center gap-1.5 bg-surface-container-lowest border border-outline-variant/40 px-2.5 sm:px-3.5 py-1.5 rounded-full shadow-[0_1px_4px_rgba(0,0,0,0.04)] hover:bg-surface-container-low transition-colors max-w-[155px] sm:max-w-[270px] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
             <span class="relative flex h-2 w-2 shrink-0">
               <span id="header-live-ping"
                 class="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
@@ -980,13 +1030,18 @@
           </button>
         </div>
 
-        <!-- Right: Single Menu / Profile Icon Button -->
+        <!-- Right: Settings Icon + Menu / Profile Trigger -->
         <div class="flex items-center gap-2 shrink-0">
           <button id="smog-sim-active-badge" type="button"
             class="hidden items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[11px] font-semibold"
             title="Simulated severe smog active">
             <span>Smog Sim On</span>
           </button>
+
+          <a id="header-settings-btn" href="#settings" aria-label="Open settings" title="Settings"
+            class="w-[38px] h-[38px] rounded-full bg-surface-container-lowest border border-outline-variant/45 hover:bg-surface-container-low shadow-[0_1px_4px_rgba(0,0,0,0.04)] flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary shrink-0">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">settings</span>
+          </a>
 
           <button id="profile-menu-btn" type="button" aria-label="Open menu and profile"
             class="relative inline-flex items-center gap-1.5 p-1 pr-2.5 rounded-full bg-surface-container-lowest border border-outline-variant/45 hover:bg-surface-container-low shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary shrink-0">
@@ -1003,6 +1058,57 @@
 
     <!-- Main Route View Container -->
     <main class="relative z-10 pt-16 pb-10 min-h-screen w-full">
+      <!-- Persistent Global Capsule Bar at the Top of Every Window -->
+      <div id="vayu-workspace-bar-wrap" class="w-full sm:sticky sm:top-16 z-30 bg-surface/75 backdrop-blur-md">
+        <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg py-2.5 sm:py-3">
+          <nav id="dash-workspace-dock" aria-label="Workspace Windows"
+            class="flex flex-col sm:flex-row sm:flex-wrap md:flex-nowrap items-stretch sm:items-center gap-2 sm:gap-2.5">
+            <button id="ws-impact-btn" type="button" data-route-hash="#impact-tracker"
+              class="dash-workspace-btn vayu-global-ws-btn vayu-sweep-card group w-full sm:w-auto sm:flex-auto bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-full pl-1.5 pr-4 py-1.5 text-left flex items-center justify-between gap-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span
+                  class="vayu-invert-icon-wrap w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center text-secondary shrink-0 transition-colors">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">vital_signs</span>
+                </span>
+                <span
+                  class="vayu-invert-title font-label-md text-[12.5px] font-bold text-on-surface leading-tight whitespace-nowrap transition-colors">Impact
+                  Tracker</span>
+              </span>
+              <span class="vayu-arrow-cue material-symbols-outlined text-[15px] text-on-surface-variant shrink-0"
+                aria-hidden="true">arrow_outward</span>
+            </button>
+            <button id="ws-routines-btn" type="button" data-route-hash="#action-plan"
+              class="dash-workspace-btn vayu-global-ws-btn vayu-sweep-card group w-full sm:w-auto sm:flex-auto bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-full pl-1.5 pr-4 py-1.5 text-left flex items-center justify-between gap-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span
+                  class="vayu-invert-icon-wrap w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center text-secondary shrink-0 transition-colors">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">checklist</span>
+                </span>
+                <span
+                  class="vayu-invert-title font-label-md text-[12.5px] font-bold text-on-surface leading-tight whitespace-nowrap transition-colors">Suggestive
+                  Routines &amp; Hacks</span>
+              </span>
+              <span class="vayu-arrow-cue material-symbols-outlined text-[15px] text-on-surface-variant shrink-0"
+                aria-hidden="true">arrow_outward</span>
+            </button>
+            <button id="ws-profile-btn" type="button" data-route-hash="#household-profile"
+              class="dash-workspace-btn vayu-global-ws-btn vayu-sweep-card group w-full sm:w-auto sm:flex-auto bg-surface-container-lowest/92 backdrop-blur-md border border-outline-variant/45 rounded-full pl-1.5 pr-4 py-1.5 text-left flex items-center justify-between gap-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span
+                  class="vayu-invert-icon-wrap w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center text-secondary shrink-0 transition-colors">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">tune</span>
+                </span>
+                <span
+                  class="vayu-invert-title font-label-md text-[12.5px] font-bold text-on-surface leading-tight whitespace-nowrap transition-colors">My
+                  Footprint &amp; Profile</span>
+              </span>
+              <span class="vayu-arrow-cue material-symbols-outlined text-[15px] text-on-surface-variant shrink-0"
+                aria-hidden="true">arrow_outward</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
       <div id="page-dashboard" class="route-view hidden"></div>
       <div id="page-action-plan" class="route-view hidden"></div>
       <div id="page-impact-tracker" class="route-view hidden"></div>
@@ -1011,13 +1117,27 @@
       <div id="page-household-profile" class="route-view hidden"></div>
       <div id="page-settings" class="route-view hidden"></div>
     </main>
+
+    <!-- Floating Bottom-Right VayuWise AI Icon (Smog Copilot) -->
+    <a id="floating-ai-btn" href="#ai-assistant" aria-label="Open Smog Copilot AI" title="Smog Copilot AI"
+      class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 group w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#faf9f4] border-2 border-secondary/75 shadow-[0_12px_30px_-6px_rgba(16,185,129,0.38)] hover:scale-105 hover:border-secondary active:scale-95 transition-all duration-200 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+      <span class="w-full h-full rounded-[14px] overflow-hidden block">
+        <img alt="VayuWise AI Copilot" src="assets/vayuwise-icon.png" class="w-full h-full object-cover" />
+      </span>
+      <span
+        class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[9px] font-extrabold tracking-wider uppercase shadow-sm leading-none">AI</span>
+    </a>
   </div>
 
   <!-- ==================== STANDALONE ONBOARDING SHELL (Route: #auth & #onboarding) ==================== -->
   <div id="onboarding-shell" class="relative hidden min-h-screen flex flex-col bg-surface overflow-x-hidden">
     <div class="vayu-sky-canvas" aria-hidden="true">
-      <div class="vayu-sky-cloud-a absolute -top-28 -left-24 w-[60vw] h-[52vh] rounded-full blur-[90px] bg-black/[0.05] dark:bg-emerald-500/[0.06]"></div>
-      <div class="vayu-sky-cloud-b absolute bottom-0 -right-24 w-[55vw] h-[52vh] rounded-full blur-[100px] bg-emerald-800/[0.04] dark:bg-white/[0.03]"></div>
+      <div
+        class="vayu-sky-cloud-a absolute -top-28 -left-24 w-[60vw] h-[52vh] rounded-full blur-[90px] bg-black/[0.05] dark:bg-emerald-500/[0.06]">
+      </div>
+      <div
+        class="vayu-sky-cloud-b absolute bottom-0 -right-24 w-[55vw] h-[52vh] rounded-full blur-[100px] bg-emerald-800/[0.04] dark:bg-white/[0.03]">
+      </div>
     </div>
     <header id="onboarding-header"
       class="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
@@ -1053,7 +1173,7 @@
     <footer id="onboarding-footer" class="w-full bg-surface-container-low py-space-lg">
       <div
         class="max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg text-center font-body-sm text-body-sm text-on-surface-variant">
-        © 2025 VayuWise. Calm environmental intelligence.
+        © 2026 VayuWise
       </div>
     </footer>
   </div>
@@ -1063,7 +1183,7 @@
 
   <!-- Global Toast Notification -->
   <div id="vayu-toast"
-    class="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[100] hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-on-surface text-surface-container-lowest shadow-lg font-label-md text-label-md transition-all">
+    class="fixed bottom-24 right-4 sm:right-6 z-[100] hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-on-surface text-surface-container-lowest shadow-lg font-label-md text-label-md transition-all">
     <span id="vayu-toast-icon" class="material-symbols-outlined text-[18px] text-secondary-fixed">check_circle</span>
     <span id="vayu-toast-msg">Updated</span>
   </div>
@@ -1076,6 +1196,7 @@
   <script defer src="js/recommendations.js"></script>
   <script defer src="js/firebase-db.js"></script>
   <script defer src="js/state.js"></script>
+  <script defer src="js/google-tasks.js"></script>
   <script defer src="js/ai-engine.js"></script>
   <script defer src="js/ui-components.js"></script>
   <script defer src="js/custom-plan-advisor.js"></script>

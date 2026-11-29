@@ -257,13 +257,13 @@
             <span class="px-2.5 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${isConnected ? "Active" : "No Key"}</span>
           </div>
           <p id="dlg-ai-test-msg" class="font-body-sm text-[12px] text-on-surface-variant leading-relaxed">
-            ${status.hasEnvGeminiKey ? "Configured environment key is active for live Q&A and air quality advisories." : isConnected ? "Browser override Gemini key active." : "Add a Gemini API key in Settings to enable live Gemini 4 Hydrogen responses."}
+            ${status.hasEnvGeminiKey ? "Configured environment key is active for live Q&A and air quality advisories." : isConnected ? "Browser override Gemini key active." : "Environment Gemini API key is not configured; using deterministic AQI telemetry guidance."}
           </p>
         </div>
       `,
       footerHtml: `
         <button id="dlg-test-h2-btn" type="button" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">Test Agent</button>
-        <a href="#settings/ai-engine" id="dlg-goto-ai-settings" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Settings</a>
+        <button id="dlg-close-ai-btn" type="button" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Close</button>
       `,
       onMount: function (ctx) {
         const tBtn = document.getElementById("dlg-test-h2-btn");
@@ -282,8 +282,8 @@
             if (res.ok && onUpdated) onUpdated();
           });
         }
-        const cfgLink = document.getElementById("dlg-goto-ai-settings");
-        if (cfgLink) cfgLink.addEventListener("click", ctx.close);
+        const closeBtn = document.getElementById("dlg-close-ai-btn");
+        if (closeBtn) closeBtn.addEventListener("click", ctx.close);
       }
     });
   }
@@ -415,16 +415,19 @@
       : emptyChatHtml;
 
     container.innerHTML = `
-      <div class="max-w-3xl w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col justify-between gap-space-lg min-h-[calc(100vh-5rem)] page-enter">
+      <div class="max-w-3xl w-full mx-auto px-space-md sm:px-space-lg pt-4 sm:pt-6 pb-space-xl flex flex-col justify-between gap-space-lg min-h-[calc(100vh-9rem)] page-enter">
         <div class="flex flex-col gap-space-lg">
           <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-md border-b border-surface-container-high">
-            <div class="flex flex-col gap-0.5">
-              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">
-                Smog Copilot
-              </h1>
-              <p class="font-body-sm text-body-sm text-on-surface-variant">
-                ${city.shortName} · Live AQI ${t.aqi != null ? t.aqi : "Syncing"} · Cleanest window ${t.cleanWindowRange}
-              </p>
+            <div class="flex items-start gap-3 min-w-0">
+              ${window.VAYU_UI.renderBackIconButton("#dashboard", "Back")}
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">
+                  Smog Copilot
+                </h1>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">
+                  ${city.shortName} · Live AQI ${t.aqi != null ? t.aqi : "Syncing"} · Cleanest window ${t.cleanWindowRange}
+                </p>
+              </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <button id="ai-view-context-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 font-label-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-low transition-colors">

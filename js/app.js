@@ -10,12 +10,14 @@
     "ai-assistant": [],
     community: ["simulator"],
     "household-profile": ["location", "members", "routines"],
-    settings: ["ai-engine"]
+    settings: []
   };
 
   let currentRoute = "auth";
   let currentSubRoute = "";
   let toastTimer = null;
+  const navHistory = [];
+  let isNavigatingBack = false;
 
   function parseRoute() {
     const raw = (window.location.hash || "").replace(/^#\/?/, "").trim();
@@ -53,15 +55,15 @@
     }, 2600);
   }
 
-  function openMobileNav() {}
-  function closeMobileNav() {}
+  function openMobileNav() { }
+  function closeMobileNav() { }
 
   function syncThemeUI() {
     const isDark = window.VAYU_STATE.state.theme === "dark";
     document.documentElement.classList.toggle("dark", isDark);
     try {
       window.localStorage.setItem("vayuwise_theme", isDark ? "dark" : "light");
-    } catch (e) {}
+    } catch (e) { }
 
     [
       {
@@ -205,16 +207,14 @@
         const active = c.id === state.cityId;
         const isDefaultTag = c.id === "delhi" && state.locationMode === "default";
         return `
-          <button type="button" data-city-pick="${c.id}" class="dlg-city-option w-full flex items-center justify-between p-3 rounded-xl text-left transition-colors ${
-            active ? "bg-secondary-container/45 font-semibold" : "bg-surface-container-low/60 hover:bg-surface-container-low"
+          <button type="button" data-city-pick="${c.id}" class="dlg-city-option w-full flex items-center justify-between p-3 rounded-xl text-left transition-colors ${active ? "bg-secondary-container/45 font-semibold" : "bg-surface-container-low/60 hover:bg-surface-container-low"
           }">
             <div class="flex flex-col min-w-0">
               <span class="font-label-md text-label-md text-on-surface">${c.name}${isDefaultTag ? " (Default)" : ""}</span>
               <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${c.station}</span>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums shrink-0 ${
-              active ? "bg-secondary text-on-secondary" : "bg-surface-container-lowest text-on-surface-variant"
-            }">${ct.aqi != null ? "AQI " + ct.aqi : "Syncing"}</span>
+            <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold tabular-nums shrink-0 ${active ? "bg-secondary text-on-secondary" : "bg-surface-container-lowest text-on-surface-variant"
+          }">${ct.aqi != null ? "AQI " + ct.aqi : "Syncing"}</span>
           </button>
         `;
       })
@@ -258,60 +258,291 @@
   function openAlertsDialog(triggerEl) {
     if (!window.VAYU_UI) return;
     const { state, getCity, getTelemetry } = window.VAYU_STATE;
-    const city = getCity();
-    const t = getTelemetry();
+    const esc = window.VAYU_UI.escapeHtml;
+    let remoteTasksState = { loading: false, listId: "", items: [], error: "" };
 
-    const items = [
-      {
-        icon: t.aqi != null && t.aqi > 200 ? "warning" : "air",
-        title: t.alertTitle,
-        desc: t.aqi != null ? `${city.name}: AQI ${t.aqi} (${t.category}).` : `${city.name}: Syncing live Open-Meteo AQI...`,
-        href: "#dashboard"
-      },
-      {
-        icon: "wb_sunny",
-        title: `Clean Window: ${t.cleanWindowRange}`,
-        desc: `Expected AQI ${t.cleanWindowAqi}. Ideal window for brief errands and room aeration.`,
-        href: "#action-plan"
-      },
-      {
+    async function ensureTasksConnected() {
+      if (window.VAYU_TASKS && window.VAYU_TASKS.isConnected()) return true;
+      if (!window.VAYU_DB || !window.VAYU_DB.connectGoogleTasks) {
+        showToast("Google Tasks authorization unavailable.");
+        return false;
+      }
+      const res = await window.VAYU_DB.connectGoogleTasks();
+      if (!res || !res.ok) {
+        remoteTasksState.error = (res && res.error) || "Unable to connect Google Tasks.";
+        return false;
+      }
+      showToast("Connected to Google Tasks");
+      return true;
+    }
+
+    async function fetchRemoteTasks(silent) {
+      if (!window.VAYU_TASKS || !window.VAYU_TASKS.isConnected()) return;
+      remoteTasksState.loading = true;
+      remoteTasksState.error = "";
+      try {
+        const res = await window.VAYU_TASKS.listAlertTasks();
+        remoteTasksState.listId = res.listId || "";
+        remoteTasksState.items = Array.isArray(res.items) ? res.items : [];
+      } catch (err) {
+        remoteTasksState.error = err && err.message ? err.message : "Failed to load Google Tasks.";
+        if (!silent) showToast(remoteTasksState.error);
+      } finally {
+        remoteTasksState.loading = false;
+      }
+    }
+
+    function buildDialogHtml() {
+      const city = getCity();
+      const t = getTelemetry();
+      const gtStatus = window.VAYU_TASKS ? window.VAYU_TASKS.getStatus() : { connected: false, email: "", autoSync: false };
+
+      const situations = window.VAYU_TASKS
+        ? window.VAYU_TASKS.buildSituationNotifications(city, t, state)
+        : [
+          {
+            id: "air_status",
+            dedupeKey: "local:air",
+            icon: t.aqi != null && t.aqi > 200 ? "warning" : "air",
+            severity: t.aqi != null && t.aqi > 200 ? "high" : "normal",
+            badge: t.aqi != null ? `AQI ${t.aqi}` : "Live",
+            shortTitle: t.alertTitle,
+            desc: t.aqi != null ? `${city.name}: AQI ${t.aqi} (${t.category}).` : `${city.name}: Syncing live Open-Meteo AQI...`,
+            href: "#dashboard"
+          }
+        ];
+
+      situations.push({
+        id: "community",
+        dedupeKey: `${new Date().toISOString().slice(0, 10)}:community:${city.id}`,
         icon: "groups",
-        title: state.joinedPledgeIds.length > 0
+        severity: "normal",
+        badge: state.joinedPledgeIds.length > 0 ? `${state.joinedPledgeIds.length} Joined` : "Open",
+        title: `[VayuWise] Join ${city.shortName} Clean-Air Pledge`,
+        shortTitle: state.joinedPledgeIds.length > 0
           ? `${state.joinedPledgeIds.length} Community Pledge${state.joinedPledgeIds.length === 1 ? "" : "s"} Joined`
           : "Community Campaigns Open",
         desc: state.joinedPledgeIds.length > 0
           ? `Active household participation in ${city.shortName} clean-air pledges.`
           : `Explore local mitigation campaigns for ${city.shortName}.`,
+        notes: `Neighborhood Clean-Air Hub for ${city.name}. Track collective impact & pledges in VayuWise.`,
         href: "#community"
-      }
-    ];
+      });
 
-    const listHtml = items
-      .map(function (n) {
-        return `
-          <a href="${n.href}" class="dlg-alert-link flex items-start gap-3 p-3 rounded-xl bg-surface-container-low/70 hover:bg-surface-container-low transition-colors">
-            <span class="material-symbols-outlined text-[20px] text-secondary mt-0.5 shrink-0">${n.icon}</span>
-            <div class="flex flex-col min-w-0">
-              <span class="font-label-md text-label-md font-semibold text-on-surface">${n.title}</span>
-              <span class="font-body-sm text-body-sm text-on-surface-variant leading-snug">${n.desc}</span>
+      const listHtml = situations
+        .map(function (n, idx) {
+          const synced = window.VAYU_TASKS && window.VAYU_TASKS.loadSyncedMap()[n.dedupeKey];
+          const sevBadgeCls = n.severity === "high"
+            ? "bg-error-container/70 text-on-error-container"
+            : "bg-secondary-container/70 text-on-secondary-container";
+          return `
+            <div class="flex items-start justify-between gap-2.5 p-3 rounded-xl bg-surface-container-low/75 border border-outline-variant/35">
+              <a href="${n.href}" class="dlg-alert-link flex items-start gap-2.5 min-w-0 flex-1">
+                <span class="material-symbols-outlined text-[20px] ${n.severity === "high" ? "text-error" : "text-secondary"} mt-0.5 shrink-0">${n.icon}</span>
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-label-md text-label-md font-semibold text-on-surface">${esc(n.shortTitle || n.title)}</span>
+                    ${n.badge ? `<span class="px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold ${sevBadgeCls}">${esc(n.badge)}</span>` : ""}
+                  </div>
+                  <span class="font-body-sm text-[12px] text-on-surface-variant leading-snug">${esc(n.desc)}</span>
+                </div>
+              </a>
+              <button
+                type="button"
+                data-gtask-idx="${idx}"
+                class="dlg-alert-gtask-btn shrink-0 px-2.5 py-1 rounded-full font-label-sm text-[11px] font-semibold transition-colors ${synced ? "bg-secondary-container/70 text-on-secondary-container" : "bg-surface-container-lowest border border-outline-variant/60 text-on-surface hover:border-secondary/60"}"
+                title="Send alert to Google Tasks"
+              >
+                ${synced ? "Task Synced ✓" : "+ Google Task"}
+              </button>
             </div>
-          </a>
-        `;
-      })
-      .join("");
+          `;
+        })
+        .join("");
+
+      const remoteListHtml = gtStatus.connected
+        ? (
+          remoteTasksState.loading
+            ? `<div class="py-2 text-[12px] text-on-surface-variant flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-secondary animate-spin">progress_activity</span><span>Loading VayuWise Alerts from Google Tasks...</span></div>`
+            : remoteTasksState.items.length > 0
+              ? `<div class="flex flex-col gap-1.5 pt-1">
+                    ${remoteTasksState.items.slice(0, 6).map(function (tk) {
+                return `
+                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40">
+                          <div class="flex flex-col min-w-0">
+                            <span class="font-label-sm text-[12px] font-semibold text-on-surface truncate">${esc(tk.title)}</span>
+                            ${tk.due ? `<span class="font-body-sm text-[11px] text-on-surface-variant">Due ${esc(String(tk.due).slice(0, 10))}</span>` : ""}
+                          </div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" data-gtask-done="${esc(tk.id)}" class="dlg-gtask-done-btn px-2 py-0.5 rounded-full bg-secondary-container/70 text-on-secondary-container font-label-sm text-[11px] font-semibold hover:opacity-90">Done</button>
+                            <button type="button" data-gtask-del="${esc(tk.id)}" aria-label="Delete task" class="dlg-gtask-del-btn w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error-container/40"><span class="material-symbols-outlined text-[15px]">close</span></button>
+                          </div>
+                        </div>
+                      `;
+              }).join("")}
+                  </div>`
+              : `<p class="font-body-sm text-[12px] text-on-surface-variant">No open tasks in <strong>VayuWise Alerts</strong> right now.</p>`
+        )
+        : "";
+
+      const tasksPanelHtml = `
+        <div id="dlg-gtasks-panel" class="mt-1 p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant/50 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px] text-secondary">task_alt</span>
+              <div class="flex flex-col">
+                <span class="font-label-md text-[13px] font-bold text-on-surface">Google Tasks Notifications</span>
+                <span class="font-body-sm text-[11.5px] text-on-surface-variant">
+                  ${gtStatus.connected
+          ? `Connected${gtStatus.email ? " as " + esc(gtStatus.email) : ""} · List: ${esc(gtStatus.defaultListTitle)}`
+          : "Push high-smog thresholds, clean windows & plan alerts to Google Tasks"}
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${gtStatus.connected
+          ? `
+                  <button id="dlg-gtasks-sync-btn" type="button" class="px-3 py-1.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11.5px] font-bold hover:opacity-90">Sync Active Alerts</button>
+                  <button id="dlg-gtasks-refresh-btn" type="button" class="px-2.5 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 font-label-sm text-[11.5px] font-semibold text-on-surface hover:bg-surface-container">Refresh</button>
+                `
+          : `<button id="dlg-gtasks-connect-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[12px] font-bold hover:opacity-90">Connect Google Tasks</button>`
+        }
+            </div>
+          </div>
+          ${remoteTasksState.error ? `<div class="rounded-xl bg-error-container/60 text-on-error-container px-3 py-2 text-[12px]">${esc(remoteTasksState.error)}</div>` : ""}
+          ${remoteListHtml}
+        </div>
+      `;
+
+      return { situations, html: `<div class="flex flex-col gap-2">${listHtml}${tasksPanelHtml}</div>` };
+    }
+
+    const city = getCity();
+    const initialRender = buildDialogHtml();
 
     window.VAYU_UI.openDialog({
       title: "Atmospheric Alerts",
-      subtitle: `${city.name} telemetry & schedule notices`,
+      subtitle: `${city.name} telemetry, schedule & Google Tasks notices`,
+      size: "lg",
       returnFocusTo: triggerEl,
-      bodyHtml: `<div class="flex flex-col gap-2">${listHtml}</div>`,
+      bodyHtml: initialRender.html,
       footerHtml: `<button id="dlg-mark-read-btn" type="button" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">Mark All Read</button>`,
       onMount: function (ctx) {
-        ctx.bodyEl.querySelectorAll(".dlg-alert-link").forEach(function (lnk) {
-          lnk.addEventListener("click", function () {
-            ctx.close();
+        function bindAlertsEvents(situations) {
+          ctx.bodyEl.querySelectorAll(".dlg-alert-link").forEach(function (lnk) {
+            lnk.addEventListener("click", function () { ctx.close(); });
           });
-        });
+
+          ctx.bodyEl.querySelectorAll(".dlg-alert-gtask-btn").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+              const idx = parseInt(btn.getAttribute("data-gtask-idx"), 10);
+              const item = situations[idx];
+              if (!item || !window.VAYU_TASKS) return;
+              btn.disabled = true;
+              btn.textContent = "Syncing...";
+              const ok = await ensureTasksConnected();
+              if (!ok) {
+                const rebuilt = buildDialogHtml();
+                ctx.setBody(rebuilt.html);
+                bindAlertsEvents(rebuilt.situations);
+                return;
+              }
+              try {
+                const res = await window.VAYU_TASKS.pushNotificationTask(item, false);
+                showToast(res.skippedDuplicate ? "Already in Google Tasks for today" : "Alert added to Google Tasks");
+                await fetchRemoteTasks(true);
+              } catch (err) {
+                remoteTasksState.error = err && err.message ? err.message : "Failed to add Google Task.";
+              }
+              const rebuilt = buildDialogHtml();
+              ctx.setBody(rebuilt.html);
+              bindAlertsEvents(rebuilt.situations);
+            });
+          });
+
+          const connectBtn = document.getElementById("dlg-gtasks-connect-btn");
+          if (connectBtn) {
+            connectBtn.addEventListener("click", async function () {
+              connectBtn.disabled = true;
+              const ok = await ensureTasksConnected();
+              if (ok && window.VAYU_TASKS) {
+                await window.VAYU_TASKS.syncEligibleSituationAlerts();
+                await fetchRemoteTasks(true);
+              }
+              const rebuilt = buildDialogHtml();
+              ctx.setBody(rebuilt.html);
+              bindAlertsEvents(rebuilt.situations);
+            });
+          }
+
+          const syncBtn = document.getElementById("dlg-gtasks-sync-btn");
+          if (syncBtn && window.VAYU_TASKS) {
+            syncBtn.addEventListener("click", async function () {
+              syncBtn.disabled = true;
+              const res = await window.VAYU_TASKS.syncEligibleSituationAlerts({ syncAll: true });
+              if (res.ok) {
+                showToast(res.createdCount > 0 ? `Added ${res.createdCount} alert task(s) to Google Tasks` : "All active alerts are already synced");
+              } else if (res.error) {
+                remoteTasksState.error = res.error;
+              }
+              await fetchRemoteTasks(true);
+              const rebuilt = buildDialogHtml();
+              ctx.setBody(rebuilt.html);
+              bindAlertsEvents(rebuilt.situations);
+            });
+          }
+
+          const refBtn = document.getElementById("dlg-gtasks-refresh-btn");
+          if (refBtn) {
+            refBtn.addEventListener("click", async function () {
+              refBtn.disabled = true;
+              await fetchRemoteTasks(false);
+              const rebuilt = buildDialogHtml();
+              ctx.setBody(rebuilt.html);
+              bindAlertsEvents(rebuilt.situations);
+            });
+          }
+
+          ctx.bodyEl.querySelectorAll(".dlg-gtask-done-btn").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+              const tid = btn.getAttribute("data-gtask-done");
+              if (!window.VAYU_TASKS || !remoteTasksState.listId) return;
+              btn.disabled = true;
+              await window.VAYU_TASKS.completeTask(remoteTasksState.listId, tid);
+              showToast("Completed Google Task");
+              await fetchRemoteTasks(true);
+              const rebuilt = buildDialogHtml();
+              ctx.setBody(rebuilt.html);
+              bindAlertsEvents(rebuilt.situations);
+            });
+          });
+
+          ctx.bodyEl.querySelectorAll(".dlg-gtask-del-btn").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+              const tid = btn.getAttribute("data-gtask-del");
+              if (!window.VAYU_TASKS || !remoteTasksState.listId) return;
+              btn.disabled = true;
+              await window.VAYU_TASKS.deleteTask(remoteTasksState.listId, tid);
+              showToast("Deleted Google Task");
+              await fetchRemoteTasks(true);
+              const rebuilt = buildDialogHtml();
+              ctx.setBody(rebuilt.html);
+              bindAlertsEvents(rebuilt.situations);
+            });
+          });
+        }
+
+        bindAlertsEvents(initialRender.situations);
+
+        if (window.VAYU_TASKS && window.VAYU_TASKS.isConnected()) {
+          fetchRemoteTasks(true).then(function () {
+            if (!document.getElementById("dlg-gtasks-panel")) return;
+            const rebuilt = buildDialogHtml();
+            ctx.setBody(rebuilt.html);
+            bindAlertsEvents(rebuilt.situations);
+          });
+        }
+
         const markBtn = document.getElementById("dlg-mark-read-btn");
         if (markBtn) {
           markBtn.addEventListener("click", function () {
@@ -366,12 +597,12 @@
       <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low">
         <div class="flex items-center gap-3 min-w-0">
           ${signedIn && state.user.photoURL
-            ? `<img src="${state.user.photoURL}" alt="${getUserDisplayLabel()}" class="w-10 h-10 rounded-full object-cover shrink-0" />`
-            : `<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md font-bold shrink-0">${initials}</div>`
-          }
+        ? `<img src="${state.user.photoURL}" alt="${getUserDisplayLabel()}" class="w-10 h-10 rounded-full object-cover shrink-0" />`
+        : `<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md font-bold shrink-0">${initials}</div>`
+      }
           <div class="flex flex-col min-w-0">
             <span class="font-label-md font-bold text-on-surface truncate">${getUserDisplayLabel()}</span>
-            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${signedIn ? `${state.profile.familySizeTier || "2-3"} Members · Personalized` : "Guest Mode · General Advisories"}</span>
+            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${signedIn ? `${state.user.email || "Google Account"} · DB: user_${String(state.user.uid || "").slice(0, 8)}` : "Guest Mode · Isolated Browser Session"}</span>
           </div>
         </div>
         <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold ${signedIn ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container text-on-surface-variant"}">${signedIn ? "Personalized" : "Guest"}</span>
@@ -417,7 +648,7 @@
           <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
         </a>
         <a href="#settings" class="dlg-nav-item flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-surface-container-low font-label-md text-label-md text-on-surface transition-colors">
-          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">settings</span><span>Settings &amp; AI Engine</span></span>
+          <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">settings</span><span>Settings</span></span>
           <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
         </a>
       </div>
@@ -430,9 +661,9 @@
           </div>
           <div class="flex flex-wrap gap-1.5">
             ${presets.map(function (p) {
-              const active = curPreview === p.aqi;
-              return `<button type="button" data-menu-aqi="${p.aqi}" class="dlg-aqi-preset px-2.5 py-1 rounded-full font-label-sm text-[11px] ${active ? "bg-secondary text-on-secondary font-bold" : "bg-surface-container-low text-on-surface-variant hover:text-on-surface"}">${p.label}</button>`;
-            }).join("")}
+        const active = curPreview === p.aqi;
+        return `<button type="button" data-menu-aqi="${p.aqi}" class="dlg-aqi-preset px-2.5 py-1 rounded-full font-label-sm text-[11px] ${active ? "bg-secondary text-on-secondary font-bold" : "bg-surface-container-low text-on-surface-variant hover:text-on-surface"}">${p.label}</button>`;
+      }).join("")}
           </div>
         </div>
       ` : ""}
@@ -445,7 +676,7 @@
       returnFocusTo: triggerEl,
       bodyHtml,
       footerHtml: signedIn
-        ? `<button id="dlg-auth-btn" type="button" class="px-4 py-2 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">logout</span><span>Sign Out</span></button>`
+        ? `<div class="flex flex-wrap items-center gap-2"><button id="dlg-switch-acct-btn" type="button" class="px-4 py-2 rounded-full border border-outline-variant/65 text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container-low">Switch Account</button><button id="dlg-auth-btn" type="button" class="px-4 py-2 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">logout</span><span>Sign Out</span></button></div>`
         : `<button id="dlg-auth-btn" type="button" class="px-4 py-2 rounded-full border border-outline-variant/65 text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container-low">Switch Account</button>`,
       onMount: function (ctx) {
         ctx.bodyEl.querySelectorAll(".dlg-nav-item").forEach(function (a) {
@@ -530,6 +761,37 @@
           });
         }
 
+        const switchBtn = document.getElementById("dlg-switch-acct-btn");
+        if (switchBtn) {
+          switchBtn.addEventListener("click", async function () {
+            if (!window.VAYU_DB || !window.VAYU_DB.signInWithGoogle) {
+              ctx.close();
+              window.location.hash = "#auth";
+              return;
+            }
+            switchBtn.disabled = true;
+            const res = await window.VAYU_DB.signInWithGoogle();
+            switchBtn.disabled = false;
+            if (!res.ok) {
+              if (menuErr) {
+                menuErr.textContent = res.error;
+                menuErr.classList.remove("hidden");
+              }
+              return;
+            }
+            ctx.close();
+            if (res.redirecting) return;
+            syncHeader();
+            if (res.isNewUser || !window.VAYU_STATE.state.profile.onboardingCompleted) {
+              window.VAYU_STATE.state.onboardingStep = 1;
+              window.location.hash = "#onboarding";
+            } else {
+              renderActiveRoute();
+            }
+            showToast("Switched account to " + (res.user.displayName || res.user.email || "Google User"));
+          });
+        }
+
         const authBtn = document.getElementById("dlg-auth-btn");
         if (authBtn) {
           authBtn.addEventListener("click", async function () {
@@ -577,6 +839,43 @@
         link.removeAttribute("aria-current");
       }
     });
+
+    document.querySelectorAll(".vayu-global-ws-btn").forEach(function (btn) {
+      const targetRoute = (btn.getAttribute("data-route-hash") || "").replace(/^#/, "");
+      const active = targetRoute === route;
+      btn.classList.toggle("border-secondary/65", active);
+      btn.classList.toggle("ring-1", active);
+      btn.classList.toggle("ring-secondary/35", active);
+      btn.classList.toggle("border-outline-variant/45", !active);
+      if (active) {
+        btn.setAttribute("aria-current", "page");
+      } else {
+        btn.removeAttribute("aria-current");
+      }
+    });
+
+    const settingsIconBtn = document.getElementById("header-settings-btn");
+    if (settingsIconBtn) {
+      const isSettings = route === "settings";
+      settingsIconBtn.classList.toggle("border-secondary/65", isSettings);
+      settingsIconBtn.classList.toggle("ring-1", isSettings);
+      settingsIconBtn.classList.toggle("ring-secondary/35", isSettings);
+      settingsIconBtn.classList.toggle("text-secondary", isSettings);
+      settingsIconBtn.classList.toggle("border-outline-variant/45", !isSettings);
+      settingsIconBtn.classList.toggle("text-on-surface-variant", !isSettings);
+      if (isSettings) {
+        settingsIconBtn.setAttribute("aria-current", "page");
+      } else {
+        settingsIconBtn.removeAttribute("aria-current");
+      }
+    }
+
+    const floatingAiBtn = document.getElementById("floating-ai-btn");
+    if (floatingAiBtn) {
+      const hideFloatingAi = route === "ai-assistant";
+      floatingAiBtn.classList.toggle("hidden", hideFloatingAi);
+      floatingAiBtn.classList.toggle("flex", !hideFloatingAi);
+    }
   }
 
   function renderActiveRoute() {
@@ -587,6 +886,16 @@
     const parsed = parseRoute();
     currentRoute = parsed.base;
     currentSubRoute = parsed.sub;
+
+    const fullHash = "#" + currentRoute + (currentSubRoute ? "/" + currentSubRoute : "");
+    if (currentRoute !== "auth" && currentRoute !== "onboarding") {
+      if (isNavigatingBack) {
+        isNavigatingBack = false;
+      } else if (navHistory[navHistory.length - 1] !== fullHash) {
+        navHistory.push(fullHash);
+        if (navHistory.length > 30) navHistory.shift();
+      }
+    }
 
     const dashboardShell = document.getElementById("dashboard-shell");
     const onboardingShell = document.getElementById("onboarding-shell");
@@ -684,6 +993,20 @@
       });
     }
 
+    document.querySelectorAll(".vayu-global-ws-btn").forEach(function (wBtn) {
+      wBtn.addEventListener("click", function () {
+        const targetHash = wBtn.getAttribute("data-route-hash");
+        if (targetHash) window.location.hash = targetHash;
+      });
+    });
+
+    document.addEventListener("click", function (e) {
+      const backBtn = e.target && e.target.closest ? e.target.closest(".vayu-section-back-btn") : null;
+      if (!backBtn) return;
+      e.preventDefault();
+      goBack(backBtn.getAttribute("data-back-fallback") || "#dashboard");
+    });
+
     // Lightweight cursor spotlight coordinate tracker for editorial sweep/spotlight surfaces
     document.addEventListener("pointermove", function (e) {
       const target = e.target && e.target.closest ? e.target.closest(".vayu-sweep-card, .vayu-spotlight") : null;
@@ -702,13 +1025,27 @@
     });
   }
 
+  function maybeAutoSyncGoogleTaskAlerts() {
+    if (!window.VAYU_STATE || !window.VAYU_TASKS) return;
+    const s = window.VAYU_STATE.state.settings;
+    if (!s || !s.googleTasksAutoSync || !window.VAYU_TASKS.isConnected()) return;
+    window.VAYU_TASKS.syncEligibleSituationAlerts().then(function (res) {
+      if (res && res.ok && res.createdCount > 0) {
+        showToast(`Synced ${res.createdCount} alert notification(s) to Google Tasks`);
+      }
+    });
+  }
+
   function syncCustomPlansForTelemetry() {
     if (window.VAYU_CUSTOM_PLAN && window.VAYU_CUSTOM_PLAN.reevaluateAllPlans) {
       window.VAYU_CUSTOM_PLAN.reevaluateAllPlans(function () {
         if (currentRoute === "dashboard" && window.VAYU_PAGES && window.VAYU_PAGES.dashboard) {
           window.VAYU_PAGES.dashboard.render(currentSubRoute);
         }
+        maybeAutoSyncGoogleTaskAlerts();
       });
+    } else {
+      maybeAutoSyncGoogleTaskAlerts();
     }
   }
 
@@ -828,6 +1165,21 @@
     }
   });
 
+  function goBack(fallbackHash) {
+    const targetFallback = fallbackHash || "#dashboard";
+    if (navHistory.length > 1) {
+      navHistory.pop();
+      const prev = navHistory[navHistory.length - 1];
+      if (prev) {
+        isNavigatingBack = true;
+        window.location.hash = prev;
+        return;
+      }
+    }
+    navHistory.length = 0;
+    window.location.hash = targetFallback;
+  }
+
   window.VayuApp = {
     openMobileNav,
     closeMobileNav,
@@ -841,6 +1193,7 @@
     refreshLiveTelemetry,
     renderActiveRoute,
     markNotificationsRead,
+    goBack,
     showToast
   };
 })(window);

@@ -13,35 +13,6 @@
     return "Clean-Air Action";
   }
 
-  function renderOnboardingGate(city, t) {
-    return `
-      <div class="max-w-[780px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl page-enter">
-        <section id="action-setup-gate" class="bg-surface-container-lowest rounded-2xl p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
-          <div class="flex flex-col gap-space-xs">
-            <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
-              ${city.name} · ${t.aqi != null ? "Live AQI " + t.aqi : "Syncing Live AQI"}
-            </span>
-            <h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">
-              Tell Us Your Location &amp; Lifestyle First
-            </h1>
-            <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
-              Answer 3 quick steps about your household members, commutes, and energy routines so VayuWise can prioritize high-impact indoor air quality hacks and swaps.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-space-md">
-            <button id="ap-start-setup-btn" type="button" class="inline-flex items-center gap-2 px-space-lg py-3 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 transition-opacity">
-              <span>Start 3-Step Setup</span>
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
-            </button>
-            <a href="#dashboard" class="px-space-md py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium">
-              View Live Dashboard
-            </a>
-          </div>
-        </section>
-      </div>
-    `;
-  }
-
   function openActionDetailsDialog(item, city, triggerEl, onMutate) {
     if (!window.VAYU_UI) return;
     const { isActionDone, toggleActionDone, removeCustomAction } = window.VAYU_STATE;
@@ -220,6 +191,41 @@
       onMount: function (ctx) {
         const lnk = document.getElementById("dlg-ap-hh-link");
         if (lnk) lnk.addEventListener("click", ctx.close);
+      }
+    });
+  }
+
+  function openArticleReaderDialog(art, triggerEl) {
+    if (!window.VAYU_UI || !art) return;
+    const esc = window.VAYU_UI.escapeHtml || function (x) { return String(x || ""); };
+    const sectionsHtml = (art.sections || [])
+      .map(function (sec) {
+        return `
+          <div class="flex flex-col gap-1">
+            <h4 class="font-label-md text-label-md font-bold text-on-surface">${esc(sec.heading)}</h4>
+            <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">${esc(sec.body)}</p>
+          </div>
+        `;
+      })
+      .join("");
+    window.VAYU_UI.openDialog({
+      title: art.title,
+      subtitle: `${art.tag} · ${art.readTime}`,
+      size: "lg",
+      returnFocusTo: triggerEl,
+      bodyHtml: `
+        <div class="flex flex-col gap-4 page-enter">
+          <div class="p-3.5 rounded-xl bg-secondary-container/45 border border-secondary/20">
+            <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-on-secondary-container block mb-1">Key Takeaway</span>
+            <p class="font-body-sm text-body-sm font-medium text-on-surface leading-relaxed">${esc(art.takeaway)}</p>
+          </div>
+          <div class="flex flex-col gap-3.5">${sectionsHtml}</div>
+        </div>
+      `,
+      footerHtml: `<button id="dlg-art-close-btn" type="button" class="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Close</button>`,
+      onMount: function (ctx) {
+        const cBtn = document.getElementById("dlg-art-close-btn");
+        if (cBtn) cBtn.addEventListener("click", ctx.close);
       }
     });
   }
@@ -452,20 +458,7 @@
 
     const city = getCity();
     const t = getTelemetry();
-
-    if (!state.profile.onboardingCompleted) {
-      container.innerHTML = renderOnboardingGate(city, t);
-      const startBtn = document.getElementById("ap-start-setup-btn");
-      if (startBtn) {
-        startBtn.addEventListener("click", function () {
-          state.postOnboardingRoute = "action-plan";
-          state.onboardingStep = 1;
-          saveState();
-          window.location.hash = "#onboarding";
-        });
-      }
-      return;
-    }
+    const isPersonalized = Boolean(state.profile.onboardingCompleted);
 
     const tailoredItems = window.VAYU_RECO
       ? window.VAYU_RECO.getTailoredActions(city, t, state.profile)
@@ -499,6 +492,30 @@
       { id: "alternatives", label: "Alternatives" }
     ];
 
+    const articles = window.VAYU_RECO
+      ? window.VAYU_RECO.getCuratedArticles(city, t, state.profile, isPersonalized)
+      : [];
+    const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
+
+    const articlesHtml = articles
+      .map(function (art, idx) {
+        return `
+          <button type="button" data-ap-article-idx="${idx}" class="ap-article-card vayu-sweep-card group bg-surface-container-lowest/92 border border-outline-variant/45 rounded-2xl p-space-lg text-left flex flex-col gap-2 shadow-[0_2px_8px_rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider text-secondary">${esc(art.tag)}</span>
+              <span class="font-label-sm text-[11px] text-on-surface-variant">${esc(art.readTime)}</span>
+            </div>
+            <h3 class="vayu-invert-title font-headline-sm text-headline-sm font-bold text-on-surface leading-snug transition-colors">${esc(art.title)}</h3>
+            <p class="vayu-invert-sub font-body-sm text-body-sm text-on-surface-variant leading-relaxed line-clamp-2 transition-colors">${esc(art.summary)}</p>
+            <span class="inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary pt-1 mt-auto">
+              <span>Read Guide</span>
+              <span class="vayu-arrow-cue material-symbols-outlined text-[15px]" aria-hidden="true">arrow_outward</span>
+            </span>
+          </button>
+        `;
+      })
+      .join("");
+
     const cardsHtml = visibleItems
       .map(function (item) {
         const checked = isActionDone(item.id);
@@ -530,15 +547,18 @@
       .join("");
 
     container.innerHTML = `
-      <div class="max-w-[1200px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
+      <div class="max-w-[1200px] w-full mx-auto px-space-md sm:px-space-lg pt-4 sm:pt-6 pb-space-xl flex flex-col gap-space-lg page-enter">
         <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
-          <div class="flex flex-col gap-1">
-            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">
-              Today's Clean-Air Plan
-            </h1>
-            <p class="font-body-md text-body-md text-on-surface-variant">
-              <strong class="text-on-surface tabular-nums">${completedTasks} of ${allItems.length}</strong> completed (${percentage}%) · ${city.shortName}
-            </p>
+          <div class="flex items-start gap-3 min-w-0">
+            ${window.VAYU_UI.renderBackIconButton("#dashboard", "Back")}
+            <div class="flex flex-col gap-1 min-w-0">
+              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">
+                Suggestive Routines &amp; Hacks
+              </h1>
+              <p class="font-body-md text-body-md text-on-surface-variant">
+                <strong class="text-on-surface tabular-nums">${completedTasks} of ${allItems.length}</strong> completed (${percentage}%) · ${city.shortName}${!isPersonalized ? ` · <a href="#household-profile" class="text-secondary font-semibold hover:underline">Personalize profile</a>` : ""}
+              </p>
+            </div>
           </div>
 
           <button id="ap-custom-toggle-btn" type="button" class="inline-flex items-center justify-center gap-1.5 px-space-lg py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 transition-opacity self-start sm:self-auto shrink-0 shadow-xs">
@@ -582,6 +602,20 @@
              </div>`
           : ""
         }
+
+        <!-- Articles & Guides under Suggestive Routines & Hacks -->
+        <section id="ap-articles-section" class="flex flex-col gap-space-md pt-space-md border-t border-outline-variant/25">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-headline-md text-headline-md font-bold text-on-surface tracking-tight">Articles &amp; Guides</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant">
+                ${isPersonalized ? "Curated clean-air reading around your household & respiratory profile" : "Essential air-quality science and smog protection guides"}
+              </p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-surface-container-low font-label-sm text-[11px] font-semibold text-on-surface-variant self-start sm:self-auto shrink-0">${articles.length} Guides</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">${articlesHtml}</div>
+        </section>
       </div>
     `;
 
@@ -621,6 +655,13 @@
         const aid = btn.getAttribute("data-detail-id");
         const found = allItems.find(function (i) { return i.id === aid; });
         if (found) openActionDetailsDialog(found, city, btn, function () { render(""); });
+      });
+    });
+
+    container.querySelectorAll(".ap-article-card").forEach(function (card) {
+      card.addEventListener("click", function () {
+        const idx = parseInt(card.getAttribute("data-ap-article-idx"), 10);
+        if (articles[idx]) openArticleReaderDialog(articles[idx], card);
       });
     });
   }

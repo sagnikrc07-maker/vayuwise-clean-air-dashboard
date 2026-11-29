@@ -489,13 +489,16 @@
     container.innerHTML = `
       <div class="max-w-[1200px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
-          <div class="flex flex-col gap-1">
-            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface font-bold tracking-tight">
-              Community Clean-Air
-            </h1>
-            <p class="font-body-md text-body-md text-on-surface-variant">
-              ${userJoinedCount} joined pledge${userJoinedCount === 1 ? "" : "s"} · ${city.shortName} local mitigation campaigns
-            </p>
+          <div class="flex items-start gap-3 min-w-0">
+            ${window.VAYU_UI.renderBackIconButton("#dashboard", "Back")}
+            <div class="flex flex-col gap-1 min-w-0">
+              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface font-bold tracking-tight">
+                Community Clean-Air
+              </h1>
+              <p class="font-body-md text-body-md text-on-surface-variant">
+                ${userJoinedCount} joined pledge${userJoinedCount === 1 ? "" : "s"} · ${city.shortName} local mitigation campaigns
+              </p>
+            </div>
           </div>
 
           <a href="#community/simulator" class="inline-flex items-center justify-center gap-1.5 px-space-lg py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 transition-opacity self-start sm:self-auto shrink-0 shadow-xs">

@@ -2,6 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "vayuwise_state_v3";
+  const ACCOUNT_SNAPSHOT_PREFIX = "vayuwise_account_v1_";
+  const GUEST_SNAPSHOT_KEY = "vayuwise_guest_state_v1";
   const ONBOARDED_KEY = "vayuwise_onboarded";
   const LOCATION_CACHE_KEY = "vayuwise_location_cache_v1";
   const PROFILES_BY_UID_KEY = "vayuwise_profiles_by_uid_v1";
@@ -43,6 +45,7 @@
     aqiAlertThreshold: 200,
     cleanWindowAlerts: true,
     morningBriefPush: true,
+    googleTasksAutoSync: false,
     unitStandard: "US AQI",
     concentrationUnit: "µg/m³"
   };
@@ -171,8 +174,129 @@
     selectedHourIdx: null,
     notificationsRead: false,
     onboardingStep: 1,
-    chatHistory: Array.isArray(saved.chatHistory) ? saved.chatHistory : []
+    chatHistory: Array.isArray(saved.chatHistory) ? saved.chatHistory : [],
+    updatedAtMs: typeof saved.updatedAtMs === "number" ? saved.updatedAtMs : 0
   };
+
+  function getAccountSnapshotKey(uid) {
+    return uid ? (ACCOUNT_SNAPSHOT_PREFIX + String(uid)) : "";
+  }
+
+  function loadAccountSnapshot(uid) {
+    if (!uid) return null;
+    try {
+      const raw = window.localStorage.getItem(getAccountSnapshotKey(uid));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {}
+    const legacyProfile = loadProfileForUid(uid);
+    return legacyProfile ? { profile: legacyProfile } : null;
+  }
+
+  function saveAccountSnapshot(uid, snapshotObj) {
+    if (!uid || !snapshotObj) return;
+    try {
+      window.localStorage.setItem(getAccountSnapshotKey(uid), JSON.stringify(snapshotObj));
+    } catch (e) {}
+  }
+
+  function loadGuestSnapshot() {
+    try {
+      const raw = window.localStorage.getItem(GUEST_SNAPSHOT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveGuestSnapshot(snapshotObj) {
+    if (!snapshotObj) return;
+    try {
+      window.localStorage.setItem(GUEST_SNAPSHOT_KEY, JSON.stringify(snapshotObj));
+    } catch (e) {}
+  }
+
+  function buildPersistableSnapshot() {
+    return {
+      theme: state.theme,
+      user: state.user,
+      guestMode: state.guestMode,
+      onboarded: state.onboarded,
+      liveLocation: state.liveLocation,
+      locationMode: state.locationMode,
+      cityId: state.cityId,
+      simulateSevereSmog: state.simulateSevereSmog,
+      profile: state.profile,
+      settings: state.settings,
+      doneActionIds: state.doneActionIds,
+      joinedPledgeIds: state.joinedPledgeIds,
+      customActions: state.customActions,
+      customPlans: state.customPlans,
+      impactRange: state.impactRange,
+      actionTab: state.actionTab,
+      actionCostFilter: state.actionCostFilter,
+      pledgeCategoryFilter: state.pledgeCategoryFilter,
+      selectedNeighborhood: state.selectedNeighborhood,
+      simFamilies: state.simFamilies,
+      simHabits: state.simHabits,
+      chatHistory: state.chatHistory,
+      updatedAtMs: state.updatedAtMs || 0
+    };
+  }
+
+  // Always reset all user-owned fields to fresh defaults before hydrating another account or guest session
+  function applyStateObject(src, opts) {
+    const data = src && typeof src === "object" ? src : {};
+    const options = opts || {};
+
+    if (data.theme === "dark" || data.theme === "light") {
+      state.theme = data.theme;
+    } else if (!options.preserveTheme) {
+      state.theme = "light";
+    }
+    try { window.localStorage.setItem("vayuwise_theme", state.theme); } catch (e) {}
+    document.documentElement.classList.toggle("dark", state.theme === "dark");
+
+    if (data.liveLocation && typeof data.liveLocation.lat === "number") {
+      state.liveLocation = data.liveLocation;
+    }
+    if (data.cityId && (window.VAYU_DATA.CITIES[data.cityId] || (data.cityId === "live" && state.liveLocation))) {
+      state.cityId = data.cityId;
+    } else {
+      state.cityId = state.liveLocation ? "live" : "delhi";
+    }
+    if (data.locationMode === "live" || data.locationMode === "manual" || data.locationMode === "default") {
+      state.locationMode = data.locationMode;
+    } else {
+      state.locationMode = state.liveLocation ? "live" : "default";
+    }
+    state.simulateSevereSmog = typeof data.simulateSevereSmog === "boolean" ? data.simulateSevereSmog : false;
+    state.profile = Object.assign(cloneDefaultProfile(), data.profile || {});
+    state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
+    state.doneActionIds = Array.isArray(data.doneActionIds) ? data.doneActionIds.slice() : getDefaultDoneIds();
+    state.joinedPledgeIds = Array.isArray(data.joinedPledgeIds) ? data.joinedPledgeIds.slice() : getDefaultJoinedPledges();
+    state.customActions = Array.isArray(data.customActions) ? data.customActions.slice() : [];
+    state.customPlans = Array.isArray(data.customPlans) ? data.customPlans.slice() : [];
+    state.impactRange = data.impactRange || "week";
+    state.actionTab = data.actionTab || "all";
+    state.actionCostFilter = data.actionCostFilter || "All";
+    state.pledgeCategoryFilter = data.pledgeCategoryFilter || "All";
+    state.selectedNeighborhood = data.selectedNeighborhood || "All";
+    state.simFamilies = typeof data.simFamilies === "number" ? data.simFamilies : 500;
+    state.simHabits = Object.assign(
+      { commute: true, burning: true, idling: true, cooking: false },
+      data.simHabits || {}
+    );
+    state.selectedHourIdx = null;
+    state.notificationsRead = false;
+    state.chatHistory = Array.isArray(data.chatHistory) ? data.chatHistory.slice() : [];
+    state.updatedAtMs = typeof data.updatedAtMs === "number" ? data.updatedAtMs : 0;
+    syncLegacyCountsAndSources();
+  }
 
   function loadUidProfiles() {
     try {
@@ -265,34 +389,17 @@
 
   function saveState(skipCloudSync) {
     syncLegacyCountsAndSources();
+    if (!skipCloudSync) {
+      state.updatedAtMs = Date.now();
+    }
     try {
-      const toPersist = {
-        theme: state.theme,
-        user: state.user,
-        guestMode: state.guestMode,
-        onboarded: state.onboarded,
-        liveLocation: state.liveLocation,
-        locationMode: state.locationMode,
-        cityId: state.cityId,
-        simulateSevereSmog: state.simulateSevereSmog,
-        profile: state.profile,
-        settings: state.settings,
-        doneActionIds: state.doneActionIds,
-        joinedPledgeIds: state.joinedPledgeIds,
-        customActions: state.customActions,
-        customPlans: state.customPlans,
-        impactRange: state.impactRange,
-        actionTab: state.actionTab,
-        actionCostFilter: state.actionCostFilter,
-        pledgeCategoryFilter: state.pledgeCategoryFilter,
-        selectedNeighborhood: state.selectedNeighborhood,
-        simFamilies: state.simFamilies,
-        simHabits: state.simHabits,
-        chatHistory: state.chatHistory
-      };
+      const toPersist = buildPersistableSnapshot();
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
       if (state.user && state.user.uid) {
+        saveAccountSnapshot(state.user.uid, toPersist);
         saveProfileForUid(state.user.uid, state.profile);
+      } else if (state.guestMode) {
+        saveGuestSnapshot(toPersist);
       }
     } catch (e) { }
     if (!skipCloudSync && window.VAYU_DB && window.VAYU_DB.scheduleSync) {
@@ -300,23 +407,51 @@
     }
   }
 
+  function persistCurrentBucketBeforeSwitch() {
+    const snap = buildPersistableSnapshot();
+    if (state.user && state.user.uid) {
+      saveAccountSnapshot(state.user.uid, snap);
+      saveProfileForUid(state.user.uid, state.profile);
+    } else if (state.guestMode) {
+      saveGuestSnapshot(snap);
+    }
+  }
+
   function bindAuthenticatedUser(firebaseUser) {
-    if (!firebaseUser) return;
+    if (!firebaseUser || !firebaseUser.uid) return { switchedAccount: false };
+    const incomingUid = firebaseUser.uid;
+    const prevUid = state.user && state.user.uid;
+    const switchedAccount = Boolean(prevUid && prevUid !== incomingUid) || !prevUid;
+
+    if (prevUid === incomingUid) {
+      // Same authenticated account refreshed/re-emitted — keep loaded state intact and refresh identity
+      state.user = {
+        uid: incomingUid,
+        displayName: firebaseUser.displayName || state.user.displayName || "",
+        email: firebaseUser.email || state.user.email || "",
+        photoURL: firebaseUser.photoURL || state.user.photoURL || ""
+      };
+      state.guestMode = false;
+      saveState(true);
+      return { switchedAccount: false };
+    }
+
+    // Switching from guest or a different authenticated user: persist outgoing bucket then load clean user snapshot
+    persistCurrentBucketBeforeSwitch();
+    const accountSnap = loadAccountSnapshot(incomingUid);
+    applyStateObject(accountSnap || {}, { preserveTheme: !prevUid && !accountSnap });
+
     state.user = {
-      uid: firebaseUser.uid,
+      uid: incomingUid,
       displayName: firebaseUser.displayName || "",
       email: firebaseUser.email || "",
       photoURL: firebaseUser.photoURL || ""
     };
     state.guestMode = false;
+    state.onboarded = true;
+    try { window.localStorage.setItem(ONBOARDED_KEY, "true"); } catch (e) {}
 
-    const storedForUid = loadProfileForUid(firebaseUser.uid);
-    if (storedForUid && typeof storedForUid === "object") {
-      state.profile = Object.assign(cloneDefaultProfile(), storedForUid);
-      syncLegacyCountsAndSources();
-    }
-
-    // Pre-fill first household member name with user's Google name if empty
+    // Pre-fill first household member name with user's Google name only if empty in their own profile
     if (
       state.profile.members &&
       state.profile.members[0] &&
@@ -328,6 +463,19 @@
     if (!state.profile.householdName && firebaseUser.displayName) {
       state.profile.householdName = firebaseUser.displayName.split(" ")[0] + "'s Household";
     }
+    saveState(true);
+    return { switchedAccount };
+  }
+
+  function enterGuestMode() {
+    const hadAuthedUser = Boolean(state.user && state.user.uid);
+    persistCurrentBucketBeforeSwitch();
+    const guestSnap = loadGuestSnapshot();
+    applyStateObject(guestSnap || {}, { preserveTheme: !hadAuthedUser && !guestSnap });
+    state.user = null;
+    state.guestMode = true;
+    state.onboarded = true;
+    try { window.localStorage.setItem(ONBOARDED_KEY, "true"); } catch (e) {}
     saveState(true);
   }
 
@@ -362,16 +510,12 @@
   }
 
   function clearAuthenticatedUser() {
+    persistCurrentBucketBeforeSwitch();
     state.user = null;
     state.guestMode = false;
     state.onboarded = false;
     try { window.localStorage.removeItem(ONBOARDED_KEY); } catch (e) { }
-    state.profile = cloneDefaultProfile();
-    state.doneActionIds = [];
-    state.joinedPledgeIds = [];
-    state.customActions = [];
-    state.customPlans = [];
-    state.chatHistory = [];
+    applyStateObject({});
     saveState(true);
   }
 
@@ -396,64 +540,15 @@
 
   function applyCloudSnapshot(remote) {
     if (!remote || typeof remote !== "object") return;
-    let changed = false;
-    if ((remote.theme === "dark" || remote.theme === "light") && remote.theme !== state.theme) {
-      state.theme = remote.theme;
-      try { window.localStorage.setItem("vayuwise_theme", state.theme); } catch (e) { }
-      document.documentElement.classList.toggle("dark", state.theme === "dark");
-      changed = true;
+    // Enforce account match when remote specifies an authenticated uid
+    if (remote.uid && state.user && state.user.uid && remote.uid !== state.user.uid) {
+      return;
     }
-    if (remote.cityId && window.VAYU_DATA.CITIES[remote.cityId] && remote.cityId !== state.cityId) {
-      state.cityId = remote.cityId;
-      changed = true;
-    }
-    if (typeof remote.simulateSevereSmog === "boolean" && remote.simulateSevereSmog !== state.simulateSevereSmog) {
-      state.simulateSevereSmog = remote.simulateSevereSmog;
-      changed = true;
-    }
-    if (remote.profile && typeof remote.profile === "object") {
-      state.profile = Object.assign(cloneDefaultProfile(), remote.profile);
-      syncLegacyCountsAndSources();
-      changed = true;
-    }
-    if (remote.settings && typeof remote.settings === "object") {
-      state.settings = Object.assign({}, DEFAULT_SETTINGS, remote.settings);
-      changed = true;
-    }
-    if (Array.isArray(remote.doneActionIds)) {
-      state.doneActionIds = remote.doneActionIds;
-      changed = true;
-    }
-    if (Array.isArray(remote.joinedPledgeIds)) {
-      state.joinedPledgeIds = remote.joinedPledgeIds;
-      changed = true;
-    }
-    if (Array.isArray(remote.customActions)) {
-      state.customActions = remote.customActions;
-      changed = true;
-    }
-    if (Array.isArray(remote.customPlans)) {
-      state.customPlans = remote.customPlans;
-      changed = true;
-    }
-    if (typeof remote.simFamilies === "number") {
-      state.simFamilies = remote.simFamilies;
-      changed = true;
-    }
-    if (remote.simHabits && typeof remote.simHabits === "object") {
-      state.simHabits = Object.assign({}, state.simHabits, remote.simHabits);
-      changed = true;
-    }
-    if (Array.isArray(remote.chatHistory) && remote.chatHistory.length > 0) {
-      state.chatHistory = remote.chatHistory;
-      changed = true;
-    }
-    if (changed) {
-      saveState(true);
-      if (window.VayuApp && window.VayuApp.syncHeader && window.VayuApp.renderActiveRoute) {
-        window.VayuApp.syncHeader();
-        window.VayuApp.renderActiveRoute();
-      }
+    applyStateObject(remote);
+    saveState(true);
+    if (window.VayuApp && window.VayuApp.syncHeader && window.VayuApp.renderActiveRoute) {
+      window.VayuApp.syncHeader();
+      window.VayuApp.renderActiveRoute();
     }
   }
 
@@ -787,7 +882,10 @@
     isPersonalizedMode,
     hasSavedUserProfile,
     bindAuthenticatedUser,
+    enterGuestMode,
     clearAuthenticatedUser,
+    loadAccountSnapshot,
+    buildPersistableSnapshot,
     setHouseholdMemberCount,
     applyCloudSnapshot,
     getCity,

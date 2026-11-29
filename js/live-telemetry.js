@@ -163,14 +163,25 @@
       no2Ug: Math.round(no2Ug),
       coMg: (coUg / 1000).toFixed(2),
       windDispersionKmh: Number(windKmh).toFixed(1),
+      updatedAtText: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
       corridors
     };
   }
 
-  async function fetchTomTomForCity(city, key) {
-    if (!key || !city.trafficPoint) return null;
+  function classifyTrafficLevel(congestionPct, isTomTom) {
+    const severeAt = isTomTom ? 60 : 72;
+    const heavyAt = isTomTom ? 38 : 52;
+    const moderateAt = isTomTom ? 20 : 34;
+    if (congestionPct >= severeAt) return { level: "Severe Congestion", tone: "error" };
+    if (congestionPct >= heavyAt) return { level: "Heavy Traffic", tone: "tertiary" };
+    if (congestionPct >= moderateAt) return { level: "Moderate Flow", tone: "secondary" };
+    return { level: "Smooth", tone: "secondary" };
+  }
+
+  async function fetchTomTomFlowSegment(pointStr, key) {
+    if (!key || !pointStr) return null;
     try {
-      const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${encodeURIComponent(city.trafficPoint)}&unit=KMPH&key=${encodeURIComponent(key)}`;
+      const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${encodeURIComponent(pointStr)}&unit=KMPH&key=${encodeURIComponent(key)}`;
       const res = await fetch(url);
       if (!res.ok) return null;
       const data = await res.json();
@@ -178,34 +189,43 @@
       if (!seg || !seg.freeFlowSpeed) return null;
       const ratio = Math.max(0, Math.min(1, 1 - seg.currentSpeed / seg.freeFlowSpeed));
       const congestionPct = Math.round(ratio * 100);
-      let level = "Smooth";
-      let tone = "secondary";
-      if (congestionPct >= 60) { level = "Severe Congestion"; tone = "error"; }
-      else if (congestionPct >= 38) { level = "Heavy Traffic"; tone = "tertiary"; }
-      else if (congestionPct >= 20) { level = "Moderate Flow"; tone = "secondary"; }
-
+      const cls = classifyTrafficLevel(congestionPct, true);
       return {
-        mode: "tomtom-live",
-        sourceLabel: "TomTom Live Traffic Flow API",
         congestionPct,
-        level,
-        tone,
-        currentSpeedKmh: seg.currentSpeed,
-        freeFlowSpeedKmh: seg.freeFlowSpeed,
-        corridors: (city.corridors || []).map(function (c, i) {
-          const factor = i === 0 ? 1 : c.peakFactor || 1;
-          const pct = Math.min(96, Math.max(5, Math.round(congestionPct * factor)));
-          return {
-            name: c.name,
-            congestionPct: pct,
-            estSpeedKmh: Math.max(8, Math.round(seg.freeFlowSpeed * (1 - pct / 110))),
-            status: pct >= 55 ? "Heavy" : pct >= 30 ? "Moderate" : "Flowing"
-          };
-        })
+        level: cls.level,
+        tone: cls.tone,
+        currentSpeedKmh: Math.round(seg.currentSpeed),
+        freeFlowSpeedKmh: Math.round(seg.freeFlowSpeed)
       };
     } catch (e) {
       return null;
     }
+  }
+
+  async function fetchTomTomForCity(city, key) {
+    if (!key || !city.trafficPoint) return null;
+    const flow = await fetchTomTomFlowSegment(city.trafficPoint, key);
+    if (!flow) return null;
+    return {
+      mode: "tomtom-live",
+      sourceLabel: "TomTom Live Traffic Flow API",
+      congestionPct: flow.congestionPct,
+      level: flow.level,
+      tone: flow.tone,
+      currentSpeedKmh: flow.currentSpeedKmh,
+      freeFlowSpeedKmh: flow.freeFlowSpeedKmh,
+      updatedAtText: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      corridors: (city.corridors || []).map(function (c, i) {
+        const factor = i === 0 ? 1 : c.peakFactor || 1;
+        const pct = Math.min(96, Math.max(5, Math.round(flow.congestionPct * factor)));
+        return {
+          name: c.name,
+          congestionPct: pct,
+          estSpeedKmh: Math.max(8, Math.round(flow.freeFlowSpeedKmh * (1 - pct / 110))),
+          status: pct >= 55 ? "Heavy" : pct >= 30 ? "Moderate" : "Flowing"
+        };
+      })
+    };
   }
 
   function formatHourLabel(hr24) {
@@ -1068,11 +1088,162 @@
     });
   }
 
+  function parseLocationOrRouteInput(rawText) {
+    const clean = (rawText || "").trim();
+    if (!clean) return null;
+    const match = clean.match(/^(.+?)\s*(?:→|->|=>|\bto\b)\s*(.+)$/i);
+    if (match && match[1].trim() && match[2].trim()) {
+      return { isRoute: true, startText: match[1].trim(), endText: match[2].trim() };
+    }
+    return { isRoute: false, startText: clean, endText: "" };
+  }
+
+  async function refreshTrafficLive(cityId) {
+    const city = (cityId === "live" && window.VAYU_STATE && window.VAYU_STATE.state.liveLocation)
+      ? window.VAYU_STATE.state.liveLocation
+      : window.VAYU_DATA.CITIES[cityId];
+    if (!city) return null;
+    const hourlyRes = await fetchCityHourlyLive(cityId, true);
+    if (!liveTraffic[cityId]) {
+      const ttKey = getTomTomKey();
+      const base = window.VAYU_STATE ? window.VAYU_STATE.getTraffic(cityId) : null;
+      const tt = ttKey ? await fetchTomTomForCity(city, ttKey) : null;
+      if (tt) {
+        liveTraffic[cityId] = Object.assign({}, base || {}, tt);
+      }
+    }
+    if (liveTraffic[cityId]) {
+      liveTraffic[cityId].updatedAtText = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    return {
+      hourly: hourlyRes,
+      traffic: liveTraffic[cityId] || null,
+      telemetry: liveCities[cityId] || null,
+      updatedAtText: status.lastUpdatedText
+    };
+  }
+
+  async function checkTrafficForPlaceOrRoute(query, cityContext) {
+    const parsed = parseLocationOrRouteInput(query);
+    if (!parsed) {
+      return { ok: false, error: "Enter a road, area, or Start → End route to check traffic." };
+    }
+
+    const city = cityContext || (window.VAYU_STATE && window.VAYU_STATE.getCity ? window.VAYU_STATE.getCity() : null);
+    const startGeo = await forwardGeocodePlace(parsed.startText, city);
+    if (!startGeo) {
+      return { ok: false, error: `Could not find "${parsed.startText}". Try including the neighborhood or street name.` };
+    }
+
+    let endGeo = null;
+    if (parsed.isRoute && parsed.endText) {
+      endGeo = await forwardGeocodePlace(parsed.endText, city);
+      if (!endGeo) {
+        return { ok: false, error: `Found ${startGeo.shortName}, but could not locate "${parsed.endText}".` };
+      }
+    }
+
+    const points = [{ label: parsed.isRoute ? "Start" : "Location", shortName: startGeo.shortName, lat: startGeo.lat, lon: startGeo.lon, roadProfile: startGeo.roadProfile }];
+    let routeKm = null;
+    if (endGeo) {
+      routeKm = Number(distanceKm(startGeo.lat, startGeo.lon, endGeo.lat, endGeo.lon).toFixed(1));
+      const midLat = (startGeo.lat + endGeo.lat) / 2;
+      const midLon = (startGeo.lon + endGeo.lon) / 2;
+      const midProfile = (startGeo.roadProfile === "park" && endGeo.roadProfile === "park") ? "park" : "arterial";
+      points.push({ label: "Midpoint", shortName: `${startGeo.shortName}–${endGeo.shortName} corridor`, lat: midLat, lon: midLon, roadProfile: midProfile });
+      points.push({ label: "End", shortName: endGeo.shortName, lat: endGeo.lat, lon: endGeo.lon, roadProfile: endGeo.roadProfile });
+    }
+
+    const lats = points.map(function (p) { return Number(p.lat).toFixed(4); }).join(",");
+    const lons = points.map(function (p) { return Number(p.lon).toFixed(4); }).join(",");
+    const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&current=us_aqi,pm2_5,nitrogen_dioxide,carbon_monoxide&timezone=auto&forecast_days=1`;
+    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=wind_speed_10m&timezone=auto&forecast_days=1`;
+    const ttKey = getTomTomKey();
+
+    let aqList = [];
+    let wxList = [];
+    try {
+      const [aqRes, wxRes] = await Promise.all([fetch(aqUrl), fetch(wxUrl)]);
+      if (aqRes.ok) {
+        const aqJson = await aqRes.json();
+        aqList = Array.isArray(aqJson) ? aqJson : [aqJson];
+      }
+      if (wxRes.ok) {
+        const wxJson = await wxRes.json();
+        wxList = Array.isArray(wxJson) ? wxJson : [wxJson];
+      }
+    } catch (e) {}
+
+    const ttFlows = await Promise.all(
+      points.map(function (pt) {
+        return ttKey ? fetchTomTomFlowSegment(`${pt.lat.toFixed(4)},${pt.lon.toFixed(4)}`, ttKey) : Promise.resolve(null);
+      })
+    );
+
+    const anyTomTom = ttFlows.some(Boolean);
+    const segments = points.map(function (pt, idx) {
+      const aqCurr = (aqList[idx] && aqList[idx].current) || (aqList[0] && aqList[0].current) || {};
+      const wxCurr = (wxList[idx] && wxList[idx].current) || (wxList[0] && wxList[0].current) || {};
+      const proxy = computeTrafficProxy({ corridors: [] }, aqCurr, wxCurr);
+      const roadBoost = pt.roadProfile === "arterial" ? 1.14 : pt.roadProfile === "park" ? 0.68 : 0.94;
+      const ttFlow = ttFlows[idx];
+      const congestionPct = ttFlow
+        ? ttFlow.congestionPct
+        : Math.min(96, Math.max(12, Math.round(proxy.congestionPct * roadBoost)));
+      const estSpeedKmh = ttFlow
+        ? ttFlow.currentSpeedKmh
+        : Math.max(9, Math.round(52 * (1 - congestionPct / 115)));
+      const cls = classifyTrafficLevel(congestionPct, Boolean(ttFlow));
+      const no2Ug = Math.round((aqCurr.nitrogen_dioxide || 22) * (pt.roadProfile === "arterial" ? 1.25 : pt.roadProfile === "park" ? 0.78 : 1));
+      const aqi = aqCurr.us_aqi != null ? Math.round(aqCurr.us_aqi) : (computeUsAqiFromPm25(aqCurr.pm2_5) || 0);
+
+      return {
+        label: pt.label,
+        name: pt.shortName,
+        roadProfile: pt.roadProfile,
+        congestionPct,
+        estSpeedKmh,
+        freeFlowSpeedKmh: ttFlow ? ttFlow.freeFlowSpeedKmh : 50,
+        level: cls.level,
+        status: congestionPct >= 65 ? "Heavy" : congestionPct >= 38 ? "Moderate" : "Flowing",
+        aqi,
+        no2Ug,
+        source: ttFlow ? "TomTom Live Flow" : "Live NO₂/CO + Road Speed"
+      };
+    });
+
+    const avgCongestion = Math.round(segments.reduce(function (s, x) { return s + x.congestionPct; }, 0) / segments.length);
+    const avgSpeed = Math.round(segments.reduce(function (s, x) { return s + x.estSpeedKmh; }, 0) / segments.length);
+    const maxCongestion = Math.max.apply(null, segments.map(function (x) { return x.congestionPct; }));
+    const avgAqi = Math.round(segments.reduce(function (s, x) { return s + x.aqi; }, 0) / segments.length);
+    const maxNo2 = Math.max.apply(null, segments.map(function (x) { return x.no2Ug; }));
+    const overallCls = classifyTrafficLevel(maxCongestion, anyTomTom);
+
+    return {
+      ok: true,
+      isRoute: Boolean(endGeo),
+      title: endGeo ? `${startGeo.shortName} → ${endGeo.shortName}` : startGeo.shortName,
+      subtitle: endGeo && routeKm != null ? `${routeKm} km span · ${startGeo.displayName.split(",")[0]} to ${endGeo.displayName.split(",")[0]}` : startGeo.displayName,
+      congestionPct: avgCongestion,
+      peakCongestionPct: maxCongestion,
+      avgSpeedKmh: avgSpeed,
+      avgAqi,
+      maxNo2Ug: maxNo2,
+      level: overallCls.level,
+      tone: overallCls.tone,
+      sourceLabel: anyTomTom ? "TomTom Live Traffic Flow + Open-Meteo" : "Live NO₂/CO + OpenStreetMap Road Telemetry",
+      checkedAtText: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      segments
+    };
+  }
+
   window.VAYU_LIVE = {
     detectAndSyncUserLocation,
     maybeRefreshLiveInBackground,
     fetchAllCitiesLive,
     fetchCityHourlyLive,
+    refreshTrafficLive,
+    checkTrafficForPlaceOrRoute,
     getCityLiveTelemetry,
     getCityTraffic,
     getStatus,

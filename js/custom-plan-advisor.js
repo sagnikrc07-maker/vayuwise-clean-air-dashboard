@@ -549,6 +549,9 @@
               </span>
             </div>
             <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-gtask-plan="${esc(pl.id)}" class="cp-gtask-plan-btn px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/60 hover:border-secondary/60 font-label-sm text-[11px] font-semibold text-secondary transition-colors" title="Add reminder alert to Google Tasks">
+                + Task
+              </button>
               <button type="button" data-edit-plan="${esc(pl.id)}" class="cp-edit-plan-btn px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/60 hover:border-secondary/60 font-label-sm text-[11px] font-semibold text-on-surface transition-colors">
                 Edit
               </button>
@@ -803,6 +806,14 @@
               `;
             }).join("")}
           </div>
+          ${draft.id ? `
+            <div class="flex justify-end pt-1">
+              <button id="cp-add-route-gtask-btn" type="button" data-gtask-plan="${esc(draft.id)}" class="cp-gtask-plan-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-lowest/90 border border-outline-variant/60 hover:border-secondary/60 font-label-sm text-[11.5px] font-semibold text-on-surface transition-colors">
+                <span class="material-symbols-outlined text-[15px] text-secondary" aria-hidden="true">task_alt</span>
+                <span>Add Alert to Google Tasks</span>
+              </button>
+            </div>
+          ` : ""}
         </div>
       ` : "";
 
@@ -1059,6 +1070,42 @@
             combined: target.combined || null
           };
           errorMsg = "";
+          renderDialogBody(ctx);
+        });
+      });
+
+      ctx.bodyEl.querySelectorAll(".cp-gtask-plan-btn").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          const pid = btn.getAttribute("data-gtask-plan");
+          const target = getCustomPlans().find(function (p) { return p.id === pid; });
+          if (!target || !window.VAYU_TASKS) return;
+          btn.disabled = true;
+          if (!window.VAYU_TASKS.isConnected()) {
+            if (!window.VAYU_DB || !window.VAYU_DB.connectGoogleTasks) {
+              btn.disabled = false;
+              errorMsg = "Google Tasks authorization requires HTTP/HTTPS Firebase Auth hosting.";
+              renderDialogBody(ctx);
+              return;
+            }
+            const authRes = await window.VAYU_DB.connectGoogleTasks();
+            if (!authRes || !authRes.ok) {
+              btn.disabled = false;
+              errorMsg = (authRes && authRes.error) || "Google Tasks authorization failed.";
+              renderDialogBody(ctx);
+              return;
+            }
+          }
+          try {
+            const res = await window.VAYU_TASKS.createTaskForCustomPlan(target, getCity());
+            if (res.ok) {
+              window.VayuApp.showToast(res.skippedDuplicate ? "Plan alert already synced to Google Tasks" : "Added custom plan alert to Google Tasks");
+            } else {
+              errorMsg = res.error || "Unable to add task.";
+            }
+          } catch (err) {
+            errorMsg = err && err.message ? err.message : "Failed to push Google Task.";
+          }
+          btn.disabled = false;
           renderDialogBody(ctx);
         });
       });

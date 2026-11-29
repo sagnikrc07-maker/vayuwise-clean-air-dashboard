@@ -59,14 +59,14 @@
         <polyline class="text-error" fill="none" points="${outdoorPointsStr}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></polyline>
         <g class="fill-current text-error">
           ${outdoorCoords.map(function (p, idx) {
-            return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${rangeObj.xLabels[idx]} Outdoor: ${p.val} µg/m³</title></circle>`;
-          }).join("")}
+      return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${rangeObj.xLabels[idx]} Outdoor: ${p.val} µg/m³</title></circle>`;
+    }).join("")}
         </g>
         <polyline class="text-secondary" fill="none" points="${indoorPointsStr}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></polyline>
         <g class="fill-current text-secondary">
           ${indoorCoords.map(function (p, idx) {
-            return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${rangeObj.xLabels[idx]} Indoor: ${p.val} µg/m³</title></circle>`;
-          }).join("")}
+      return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${rangeObj.xLabels[idx]} Indoor: ${p.val} µg/m³</title></circle>`;
+    }).join("")}
         </g>
         ${annotationsHtml}
       </svg>
@@ -85,9 +85,9 @@
 
     const outdoorPts = hasLiveData
       ? meta.hourIndices.map(function (idx) {
-          const aqiPt = hourly[idx] ? hourly[idx].aqi : t.aqi;
-          return Math.max(8, Math.round(aqiPt * baseRatio));
-        })
+        const aqiPt = hourly[idx] ? hourly[idx].aqi : t.aqi;
+        return Math.max(8, Math.round(aqiPt * baseRatio));
+      })
       : [];
     const indoorPts = outdoorPts.map(function (outVal) {
       return Math.max(5, Math.round(outVal * indoorRatio));
@@ -143,22 +143,22 @@
     container.innerHTML = `
       <div class="max-w-[1040px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         ${window.VAYU_UI.renderSubScreenHeader({
-          parentHash: "#impact-tracker",
-          breadcrumbs: [
-            { label: "Impact", href: "#impact-tracker" },
-            { label: "Exposure Chart" }
-          ],
-          title: rangeData.chartTitle,
-          subtitle: "Daily average PM2.5 (µg/m³) outdoors vs. estimated household indoor exposure.",
-          rightHtml: `
+      parentHash: "#impact-tracker",
+      breadcrumbs: [
+        { label: "Impact", href: "#impact-tracker" },
+        { label: "Exposure Chart" }
+      ],
+      title: rangeData.chartTitle,
+      subtitle: "Daily average PM2.5 (µg/m³) outdoors vs. estimated household indoor exposure.",
+      rightHtml: `
             <div class="inline-flex items-center bg-surface-container-low p-1 rounded-full" role="tablist">
               ${rangeTabs.map(function (tab) {
-                const active = rangeKey === tab.id;
-                return `<button type="button" data-range="${tab.id}" class="range-btn px-3 py-1 rounded-full font-label-sm text-label-sm ${active ? "bg-secondary text-on-secondary font-semibold" : "text-on-surface-variant hover:text-on-surface"}">${tab.label}</button>`;
-              }).join("")}
+        const active = rangeKey === tab.id;
+        return `<button type="button" data-range="${tab.id}" class="range-btn px-3 py-1 rounded-full font-label-sm text-label-sm ${active ? "bg-secondary text-on-secondary font-semibold" : "text-on-surface-variant hover:text-on-surface"}">${tab.label}</button>`;
+      }).join("")}
             </div>
           `
-        })}
+    })}
 
         <section class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -200,7 +200,7 @@
   function renderLedgerSubScreen(container, ledgerRows, rangeKey) {
     const rowsHtml = ledgerRows.length > 0
       ? ledgerRows.map(function (row) {
-          return `
+        return `
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center px-4 py-3 rounded-xl bg-surface-container-low/60">
               <div class="sm:col-span-2 font-body-sm text-body-sm text-on-surface-variant">${row.date}</div>
               <div class="sm:col-span-5 font-body-sm text-body-sm font-medium text-on-surface">${row.action}</div>
@@ -208,7 +208,7 @@
               <div class="sm:col-span-3 sm:text-right"><span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] bg-secondary-container text-on-secondary-container">${row.impact}</span></div>
             </div>
           `;
-        }).join("")
+      }).join("")
       : `<div class="p-8 rounded-xl bg-surface-container-low/50 text-center flex flex-col items-center gap-3">
            <p class="font-body-sm text-body-sm text-on-surface-variant">No completed actions logged yet. Check off tasks on Today's Clean-Air Plan to log real impact here.</p>
            <a href="#action-plan" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold">Go to Action Plan →</a>
@@ -217,14 +217,14 @@
     container.innerHTML = `
       <div class="max-w-[980px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         ${window.VAYU_UI.renderSubScreenHeader({
-          parentHash: "#impact-tracker",
-          breadcrumbs: [
-            { label: "Impact", href: "#impact-tracker" },
-            { label: "Completed Actions Ledger" }
-          ],
-          title: "Completed Actions Ledger",
-          subtitle: `${ledgerRows.length} action${ledgerRows.length === 1 ? "" : "s"} logged for ${rangeKey === "today" ? "today" : rangeKey === "week" ? "this week" : "this month"}.`
-        })}
+      parentHash: "#impact-tracker",
+      breadcrumbs: [
+        { label: "Impact", href: "#impact-tracker" },
+        { label: "Completed Actions Ledger" }
+      ],
+      title: "Completed Actions Ledger",
+      subtitle: `${ledgerRows.length} action${ledgerRows.length === 1 ? "" : "s"} logged for ${rangeKey === "today" ? "today" : rangeKey === "week" ? "this week" : "this month"}.`
+    })}
 
         <section class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-2">
           ${rowsHtml}
@@ -325,13 +325,16 @@
     container.innerHTML = `
       <div class="max-w-[1200px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
-          <div class="flex flex-col gap-1">
-            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">
-              Your Direct Impact
-            </h1>
-            <p class="font-body-md text-body-md text-on-surface-variant">
-              See how daily actions cut indoor PM2.5 and neighborhood emissions.
-            </p>
+          <div class="flex items-start gap-3 min-w-0">
+            ${window.VAYU_UI.renderBackIconButton("#dashboard", "Back")}
+            <div class="flex flex-col gap-1 min-w-0">
+              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">
+                Your Direct Impact
+              </h1>
+              <p class="font-body-md text-body-md text-on-surface-variant">
+                See how daily actions cut indoor PM2.5 and neighborhood emissions.
+              </p>
+            </div>
           </div>
 
           <a href="#action-plan" class="inline-flex items-center justify-center gap-1.5 px-space-lg py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 transition-opacity self-start sm:self-auto shrink-0 shadow-xs">
@@ -342,13 +345,13 @@
 
         <div class="inline-flex items-center bg-surface-container-low p-1 rounded-full self-start" role="tablist" aria-label="Date range">
           ${[
-            { id: "today", label: "Today" },
-            { id: "week", label: "This Week" },
-            { id: "month", label: "This Month" }
-          ].map(function (tab) {
-            const active = rangeKey === tab.id;
-            return `<button type="button" data-range="${tab.id}" role="tab" aria-selected="${active}" class="range-btn px-3.5 py-1.5 rounded-full font-label-sm text-label-sm transition-colors ${active ? "bg-surface-container-lowest text-on-surface font-semibold shadow-xs" : "text-on-surface-variant hover:text-on-surface"}">${tab.label}</button>`;
-          }).join("")}
+        { id: "today", label: "Today" },
+        { id: "week", label: "This Week" },
+        { id: "month", label: "This Month" }
+      ].map(function (tab) {
+        const active = rangeKey === tab.id;
+        return `<button type="button" data-range="${tab.id}" role="tab" aria-selected="${active}" class="range-btn px-3.5 py-1.5 rounded-full font-label-sm text-label-sm transition-colors ${active ? "bg-surface-container-lowest text-on-surface font-semibold shadow-xs" : "text-on-surface-variant hover:text-on-surface"}">${tab.label}</button>`;
+      }).join("")}
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">${cardsHtml}</div>

@@ -4,10 +4,11 @@
   function openAlertsSettingsDialog(state, saveState, triggerEl, onDone) {
     if (!window.VAYU_UI) return;
     const s = state.settings;
+    const gtStatus = window.VAYU_TASKS ? window.VAYU_TASKS.getStatus() : { connected: false, email: "" };
 
     window.VAYU_UI.openDialog({
       title: "Alert Thresholds & Digests",
-      subtitle: "Configure smog warning triggers and schedule notices.",
+      subtitle: "Configure smog warning triggers, digests, and Google Tasks sync.",
       trackDirty: true,
       returnFocusTo: triggerEl,
       bodyHtml: `
@@ -38,6 +39,24 @@
             </div>
             <input id="settings-morning-brief" type="checkbox" ${s.morningBriefPush ? "checked" : ""} class="w-5 h-5 accent-secondary rounded cursor-pointer" />
           </label>
+
+          <div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/45 flex flex-col gap-2.5">
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <span class="font-label-md font-semibold text-on-surface block">Auto-Sync Alerts to Google Tasks</span>
+                <span class="font-body-sm text-[12px] text-on-surface-variant">Create tasks automatically in "VayuWise Alerts" when thresholds or digests fire</span>
+              </div>
+              <input id="settings-gtasks-auto" type="checkbox" ${s.googleTasksAutoSync ? "checked" : ""} class="w-5 h-5 accent-secondary rounded cursor-pointer" />
+            </label>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-surface-container">
+              <span id="settings-gtasks-status-txt" class="font-body-sm text-[12px] text-on-surface-variant">
+                ${gtStatus.connected ? `Connected${gtStatus.email ? " (" + gtStatus.email + ")" : ""}` : "Google Tasks not authorized yet"}
+              </span>
+              <button id="settings-connect-gtasks-btn" type="button" class="px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/60 hover:border-secondary/60 font-label-sm text-[11.5px] font-semibold text-on-surface">
+                ${gtStatus.connected ? "Sync Alerts Now" : "Connect Google Tasks"}
+              </button>
+            </div>
+          </div>
         </div>
       `,
       footerHtml: `<button id="dlg-save-alerts-btn" type="button" class="px-5 py-2 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90">Save Preferences</button>`,
@@ -49,15 +68,55 @@
             valEl.textContent = "AQI " + slider.value + "+";
           });
         }
+        const gBtn = document.getElementById("settings-connect-gtasks-btn");
+        const gTxt = document.getElementById("settings-gtasks-status-txt");
+        if (gBtn) {
+          gBtn.addEventListener("click", async function () {
+            gBtn.disabled = true;
+            if (window.VAYU_TASKS && window.VAYU_TASKS.isConnected()) {
+              const res = await window.VAYU_TASKS.syncEligibleSituationAlerts({ syncAll: true });
+              gBtn.disabled = false;
+              if (res.ok) {
+                window.VayuApp.showToast(res.createdCount > 0 ? `Synced ${res.createdCount} alert(s) to Google Tasks` : "Alerts already up to date in Google Tasks");
+              } else if (gTxt && res.error) {
+                gTxt.textContent = res.error;
+              }
+              return;
+            }
+            if (!window.VAYU_DB || !window.VAYU_DB.connectGoogleTasks) {
+              gBtn.disabled = false;
+              return;
+            }
+            const authRes = await window.VAYU_DB.connectGoogleTasks();
+            gBtn.disabled = false;
+            if (authRes && authRes.ok) {
+              const autoCb = document.getElementById("settings-gtasks-auto");
+              if (autoCb) autoCb.checked = true;
+              if (gTxt) gTxt.textContent = `Connected${authRes.email ? " (" + authRes.email + ")" : ""}`;
+              gBtn.textContent = "Sync Alerts Now";
+              if (window.VAYU_TASKS) {
+                await window.VAYU_TASKS.syncEligibleSituationAlerts();
+              }
+              window.VayuApp.showToast("Connected & synced alerts to Google Tasks");
+            } else if (gTxt && authRes && authRes.error) {
+              gTxt.textContent = authRes.error;
+            }
+          });
+        }
         const saveBtn = document.getElementById("dlg-save-alerts-btn");
         if (saveBtn) {
           saveBtn.addEventListener("click", function () {
             if (slider) s.aqiAlertThreshold = parseInt(slider.value, 10);
             const cEl = document.getElementById("settings-clean-alert");
             const mEl = document.getElementById("settings-morning-brief");
+            const gEl = document.getElementById("settings-gtasks-auto");
             if (cEl) s.cleanWindowAlerts = cEl.checked;
             if (mEl) s.morningBriefPush = mEl.checked;
+            if (gEl) s.googleTasksAutoSync = gEl.checked;
             saveState();
+            if (s.googleTasksAutoSync && window.VAYU_TASKS && window.VAYU_TASKS.isConnected()) {
+              window.VAYU_TASKS.syncEligibleSituationAlerts();
+            }
             ctx.markClean();
             ctx.close();
             if (onDone) onDone();
@@ -122,145 +181,19 @@
     });
   }
 
-  function renderAiEngineSubScreen(container) {
-    const aiStatus = window.VAYU_AI ? window.VAYU_AI.getStatus() : null;
-    const aiPrefs = aiStatus ? aiStatus.prefs : { preferredModel: "gemini-4-hydrogen", providerMode: "gemini-key", geminiApiKey: "" };
-    const keyBadge = aiStatus && aiStatus.hasCustomKey
-      ? "Browser Override Key Active"
-      : aiStatus && aiStatus.hasEnvGeminiKey
-        ? "Environment Key Active"
-        : "API Key Missing";
-
-    container.innerHTML = `
-      <div class="max-w-[880px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
-        ${window.VAYU_UI.renderSubScreenHeader({
-          parentHash: "#settings",
-          breadcrumbs: [
-            { label: "Settings", href: "#settings" },
-            { label: "AI Agent" }
-          ],
-          title: "AI Agent · Gemini 4 Hydrogen",
-          subtitle: "VayuWise uses Gemini 4 Hydrogen exclusively for live Copilot guidance, environmental briefs, and action planning.",
-          rightHtml: `<span class="px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold bg-secondary-container/60 text-on-secondary-container">${aiStatus && aiStatus.lastRun && aiStatus.lastRun.isLiveAi ? "Connected: Gemini 4 Hydrogen" : aiStatus && aiStatus.hasGeminiKey ? "Gemini 4 Hydrogen · Ready" : "API Key Required"}</span>`
-        })}
-
-        <section class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md">
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-container-low p-space-md rounded-xl border border-secondary/25">
-            <div class="flex flex-col gap-0.5">
-              <span class="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-bold">Exclusive Model Locked</span>
-              <span class="font-headline-sm text-headline-sm font-bold text-on-surface">Gemini 4 Hydrogen <span class="font-body-sm text-on-surface-variant font-normal">(gemini-4-hydrogen)</span></span>
-              <span class="font-body-sm text-[12px] text-on-surface-variant">All Copilot replies, air briefs &amp; tailored plans route directly to Gemini 4 Hydrogen.</span>
-            </div>
-            <span class="px-3 py-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${keyBadge}</span>
-          </div>
-
-          <div id="settings-gemini-key-box" class="flex flex-col gap-2 bg-surface-container-low p-space-md rounded-xl">
-            <label for="settings-gemini-key" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Optional Browser Key Override</label>
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input id="settings-gemini-key" type="password" value="${(aiPrefs.geminiApiKey || "").replace(/"/g, "&quot;")}" placeholder="${aiStatus && aiStatus.hasEnvGeminiKey ? "Environment key loaded automatically (leave blank or paste override)" : "Paste Gemini API key (AQ... / AIza...)"}" class="flex-1 bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
-              <button id="settings-clear-gemini-btn" type="button" class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-semibold">Reset to Env Key</button>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span id="settings-ai-feedback" class="font-body-sm text-body-sm text-on-surface-variant">
-              Test live Gemini 4 Hydrogen inference anytime.
-            </span>
-            <div class="flex items-center gap-2">
-              <button id="settings-save-ai-btn" type="button" class="px-4 py-2 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">Save Key</button>
-              <button id="settings-test-ai-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">
-                <span class="material-symbols-outlined text-[16px]">bolt</span>
-                <span>Test Gemini 4 Hydrogen</span>
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-    `;
-
-    window.VAYU_UI.bindSubScreenBackButtons(container, "#settings");
-
-    const geminiKeyEl = document.getElementById("settings-gemini-key");
-    const clearGeminiBtn = document.getElementById("settings-clear-gemini-btn");
-    const saveAiBtn = document.getElementById("settings-save-ai-btn");
-    const testAiBtn = document.getElementById("settings-test-ai-btn");
-    const aiFeedback = document.getElementById("settings-ai-feedback");
-
-    function persistAiForm() {
-      if (!window.VAYU_AI) return;
-      window.VAYU_AI.savePrefs({
-        geminiApiKey: geminiKeyEl ? geminiKeyEl.value.trim() : ""
-      });
-    }
-
-    if (clearGeminiBtn && geminiKeyEl) {
-      clearGeminiBtn.addEventListener("click", function () {
-        geminiKeyEl.value = "";
-        persistAiForm();
-        renderAiEngineSubScreen(container);
-        window.VayuApp.showToast("Using configured Gemini 4 Hydrogen environment key");
-      });
-    }
-    if (saveAiBtn) {
-      saveAiBtn.addEventListener("click", function () {
-        persistAiForm();
-        window.VayuApp.showToast("Gemini 4 Hydrogen key saved");
-      });
-    }
-    if (testAiBtn && window.VAYU_AI) {
-      testAiBtn.addEventListener("click", async function () {
-        persistAiForm();
-        testAiBtn.disabled = true;
-        if (aiFeedback) aiFeedback.textContent = "Testing live Gemini 4 Hydrogen inference...";
-        const res = await window.VAYU_AI.testConnection();
-        testAiBtn.disabled = false;
-        if (res.ok) {
-          renderAiEngineSubScreen(container);
-          const f = document.getElementById("settings-ai-feedback");
-          if (f) f.textContent = `Verified live inference via ${res.label} (${res.model}).`;
-          window.VayuApp.showToast("Connected to Gemini 4 Hydrogen");
-        } else {
-          if (aiFeedback) aiFeedback.textContent = res.error;
-          window.VayuApp.showToast("Gemini 4 Hydrogen test failed");
-        }
-      });
-    }
-  }
-
-  function render(subRoute) {
+  function render() {
     const container = document.getElementById("page-settings");
     if (!container) return;
 
     const { state, saveState } = window.VAYU_STATE;
     const s = state.settings;
-    const aiStatus = window.VAYU_AI ? window.VAYU_AI.getStatus() : null;
-
-    if (subRoute === "ai-engine") {
-      renderAiEngineSubScreen(container);
-      return;
-    }
-
-    const aiSummaryText = aiStatus && aiStatus.lastRun && aiStatus.lastRun.isLiveAi
-      ? `Connected via Gemini 4 Hydrogen`
-      : aiStatus && aiStatus.hasGeminiKey
-        ? `Gemini 4 Hydrogen · API Key active`
-        : `Gemini 4 Hydrogen · Configure Key`;
 
     const cardsHtml = [
-      window.VAYU_UI.renderSummaryCard({
-        tag: "Intelligence",
-        badge: "Gemini 4 Hydrogen",
-        badgeClass: "bg-secondary-container text-on-secondary-container",
-        title: "AI Agent & Engine",
-        summary: aiSummaryText,
-        href: "#settings/ai-engine",
-        actionLabel: "Manage Key & Test Agent"
-      }),
       window.VAYU_UI.renderSummaryCard({
         tag: "Notifications",
         badge: `AQI ${s.aqiAlertThreshold}+`,
         title: "Alert Thresholds & Digests",
-        summary: `${s.cleanWindowAlerts ? "Clean-window" : "Silent"} & ${s.morningBriefPush ? "Morning brief" : "Manual"} digests active.`,
+        summary: `${s.cleanWindowAlerts ? "Clean-window" : "Silent"} · ${s.morningBriefPush ? "Morning brief" : "Manual"} · Google Tasks ${s.googleTasksAutoSync ? "Auto-Sync" : "Ready"}.`,
         actionLabel: "Edit Alert Thresholds",
         attrs: 'id="settings-alerts-card"'
       }),
@@ -277,17 +210,16 @@
     container.innerHTML = `
       <div class="max-w-[1040px] w-full mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
-          <div class="flex flex-col gap-1">
-            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface font-bold tracking-tight">Settings</h1>
-            <p class="font-body-md text-body-md text-on-surface-variant">Configure AI models, alert thresholds, and display units.</p>
+          <div class="flex items-start gap-3 min-w-0">
+            ${window.VAYU_UI.renderBackIconButton("#dashboard", "Back")}
+            <div class="flex flex-col gap-1 min-w-0">
+              <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface font-bold tracking-tight">Settings</h1>
+              <p class="font-body-md text-body-md text-on-surface-variant">Configure alert thresholds, digests, and display units.</p>
+            </div>
           </div>
-          <a href="#settings/ai-engine" class="inline-flex items-center justify-center gap-1.5 px-space-lg py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 self-start sm:self-auto shrink-0 shadow-xs">
-            <span>Configure AI Model</span>
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
-          </a>
         </header>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-space-lg">${cardsHtml}</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">${cardsHtml}</div>
       </div>
     `;
 
