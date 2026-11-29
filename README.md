@@ -27,9 +27,9 @@ Urban air-quality tools typically stop at showing a single static AQI number. Va
    - Corridor congestion and speed combine live `NO₂`/`CO` pollutant ratios with IST rush-hour curves by default, upgrading automatically to live road flow telemetry when `/api/traffic` (TomTom) and `/api/geocode` (Google Maps) server proxies are enabled, with OpenStreetMap Nominatim and BigDataCloud fallbacks for zero-config reliability.
    - `forwardGeocodePlace` caches recent resolved queries (`<= 60` entries) and uses `8s` `AbortController` timeouts across all upstream requests.
 
-4. **Dual-Layer AI Guidance (`Gemini 4 Hydrogen` + Deterministic Telemetry Protocol):**
-   - `js/ai-engine.js` invokes `gemini-4-hydrogen` strictly through the same-origin `/api/gemini` serverless proxy when configured on the host, returning structured JSON advisories (`Smog Copilot`) and 3-category plans (`#action-plan/ai-suggestions`).
-   - Whenever offline, rate-limited, or hosted without server API keys, VayuWise falls back cleanly to its deterministic **Telemetry Protocol** grounded in live readings and user profile variables.
+4. **Dual-Layer AI Guidance (`Gemini` Server Proxy Cascade + Deterministic Telemetry Protocol):**
+   - `js/ai-engine.js` calls the same-origin `/api/gemini` serverless proxy, which invokes `gemini-4-hydrogen` (bounded low thinking budget) and automatically fails over to fast Gemini Flash-Lite models (`gemini-3.1-flash-lite`, `gemini-flash-lite-latest`) on transient high-demand `503`/`429`/timeout events, returning structured JSON advisories (`Smog Copilot`) and 3-category plans (`#action-plan/ai-suggestions`).
+   - Whenever offline, unconfigured, or on static hosts, VayuWise falls back cleanly to its deterministic **Telemetry Protocol** with time-slot parsing (`6:00 AM`, `5:00 PM`, etc.) and intent-specific guidance grounded in live hourly AQI readings and user profile variables.
 
 5. **Security & Isolation Model:**
    - **No Private Secrets in Browser Assets:** `GEMINI_API_KEY`, `TOMTOM_API_KEY`, and `GOOGLE_MAPS_API_KEY` stay strictly on the server inside `/api/*` proxies (`scripts/vercel-build.js` emits only public Firebase client config and non-secret boolean `VAYU_PROXY_CAPS` flags; Google Tasks OAuth bearer tokens live strictly in closure memory, never Web Storage).

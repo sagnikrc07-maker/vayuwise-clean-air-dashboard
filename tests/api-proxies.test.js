@@ -112,4 +112,80 @@ describe("API proxy handlers", () => {
       else process.env.GOOGLE_MAPS_API_KEY = prevGm;
     }
   });
+
+  it("falls back automatically across Gemini model cascade on transient 503", async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevFetch = globalThis.fetch;
+    const calledUrls = [];
+    process.env.GEMINI_API_KEY = "dummy-server-key";
+
+    globalThis.fetch = async (url, init) => {
+      calledUrls.push({ url: String(url), body: JSON.parse(init.body) });
+      if (calledUrls.length === 1) {
+        return {
+          ok: false,
+          status: 503,
+          text: async () => JSON.stringify({ error: { message: "High demand" } })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ badge: "Safe 6 AM" }) }] } }]
+        })
+      };
+    };
+
+    try {
+      const res = createMockRes();
+      await geminiHandler({
+        method: "POST",
+        headers: { host: "vayuwise.vercel.app", origin: "https://vayuwise.vercel.app" },
+        body: { systemInstruction: "Respond JSON", userPrompt: "is 6am park safe?" }
+      }, res);
+
+      assert.equal(res.statusCode, 200);
+      assert.equal(calledUrls.length, 2);
+      assert.equal(calledUrls[0].url.includes("gemini-4-hydrogen"), true);
+      assert.equal(calledUrls[0].body.generationConfig.thinkingConfig.thinkingLevel, "low");
+      assert.equal(calledUrls[1].url.includes("gemini-3.1-flash-lite"), true);
+      assert.equal(res.body.vayuModel, "gemini-3.1-flash-lite");
+    } finally {
+      globalThis.fetch = prevFetch;
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
+  it("does not cascade onto fallback models when upstream rejects with 400", async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevFetch = globalThis.fetch;
+    let callCount = 0;
+    process.env.GEMINI_API_KEY = "dummy-server-key";
+
+    globalThis.fetch = async () => {
+      callCount++;
+      return {
+        ok: false,
+        status: 400,
+        text: async () => JSON.stringify({ error: { message: "Invalid argument" } })
+      };
+    };
+
+    try {
+      const res = createMockRes();
+      await geminiHandler({
+        method: "POST",
+        headers: { host: "localhost" },
+        body: { systemInstruction: "sys", userPrompt: "question" }
+      }, res);
+      assert.equal(res.statusCode, 400);
+      assert.equal(callCount, 1);
+    } finally {
+      globalThis.fetch = prevFetch;
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
 });
