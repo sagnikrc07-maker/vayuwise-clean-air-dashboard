@@ -50,7 +50,7 @@
             </label>
             <div class="flex items-center justify-between gap-2 pt-1 border-t border-surface-container">
               <span id="settings-gtasks-status-txt" class="font-body-sm text-[12px] text-on-surface-variant">
-                ${gtStatus.connected ? `Connected${gtStatus.email ? " (" + gtStatus.email + ")" : ""}` : "Google Tasks not authorized yet"}
+                ${gtStatus.connected ? `Connected${gtStatus.email ? " (" + window.VAYU_UI.escapeHtml(gtStatus.email) + ")" : ""}` : "Google Tasks not authorized yet"}
               </span>
               <button id="settings-connect-gtasks-btn" type="button" class="px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/60 hover:border-secondary/60 font-label-sm text-[11.5px] font-semibold text-on-surface">
                 ${gtStatus.connected ? "Sync Alerts Now" : "Connect Google Tasks"}
@@ -140,12 +140,12 @@
             <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Theme Mode</span>
             <div class="flex gap-2">
               ${[
-                { id: "light", label: "Light" },
-                { id: "dark", label: "Dark" }
-              ].map(function (opt) {
-                const active = state.theme === opt.id;
-                return `<button type="button" data-theme-pick="${opt.id}" class="dlg-theme-btn flex-1 py-2 rounded-full font-label-md font-semibold ${active ? "bg-secondary text-on-secondary" : "bg-surface-container-low text-on-surface hover:bg-surface-container"}">${opt.label}</button>`;
-              }).join("")}
+          { id: "light", label: "Light" },
+          { id: "dark", label: "Dark" }
+        ].map(function (opt) {
+          const active = state.theme === opt.id;
+          return `<button type="button" data-theme-pick="${opt.id}" class="dlg-theme-btn flex-1 py-2 rounded-full font-label-md font-semibold ${active ? "bg-secondary text-on-secondary" : "bg-surface-container-low text-on-surface hover:bg-surface-container"}">${opt.label}</button>`;
+        }).join("")}
             </div>
           </div>
 
@@ -153,9 +153,9 @@
             <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Concentration Unit</span>
             <div class="flex gap-2">
               ${["µg/m³", "ppb eq."].map(function (unit) {
-                const active = state.settings.concentrationUnit === unit;
-                return `<button type="button" data-unit-pick="${unit}" class="dlg-unit-btn flex-1 py-2 rounded-full font-label-md font-semibold ${active ? "bg-secondary text-on-secondary" : "bg-surface-container-low text-on-surface hover:bg-surface-container"}">${unit}</button>`;
-              }).join("")}
+          const active = state.settings.concentrationUnit === unit;
+          return `<button type="button" data-unit-pick="${unit}" class="dlg-unit-btn flex-1 py-2 rounded-full font-label-md font-semibold ${active ? "bg-secondary text-on-secondary" : "bg-surface-container-low text-on-surface hover:bg-surface-container"}">${unit}</button>`;
+        }).join("")}
             </div>
           </div>
         </div>

@@ -77,9 +77,8 @@
           : "sm:max-w-lg";
 
     const titleId = "vayu-dialog-title-" + Date.now();
-    const subtitleHtml = options.subtitle
-      ? `<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${options.subtitle}</p>`
-      : "";
+    const safeTitle = escapeHtml(options.title || "");
+    const safeSubtitle = options.subtitle ? escapeHtml(options.subtitle) : "";
 
     root.innerHTML = `
       <div id="vayu-dialog-backdrop" class="vayu-dialog-backdrop-anim fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs sm:p-4" role="presentation">
@@ -95,8 +94,8 @@
           </div>
           <div class="flex items-start justify-between gap-3 px-5 pt-4 sm:pt-5 pb-3.5 border-b border-surface-container shrink-0">
             <div class="min-w-0">
-              <h2 id="${titleId}" class="font-headline-sm text-headline-sm font-bold text-on-surface leading-snug">${options.title || ""}</h2>
-              ${subtitleHtml ? `<p id="vayu-dialog-subtitle" class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${options.subtitle}</p>` : `<p id="vayu-dialog-subtitle" class="hidden font-body-sm text-body-sm text-on-surface-variant mt-0.5"></p>`}
+              <h2 id="${titleId}" class="font-headline-sm text-headline-sm font-bold text-on-surface leading-snug">${safeTitle}</h2>
+              ${safeSubtitle ? `<p id="vayu-dialog-subtitle" class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${safeSubtitle}</p>` : `<p id="vayu-dialog-subtitle" class="hidden font-body-sm text-body-sm text-on-surface-variant mt-0.5"></p>`}
             </div>
             <button
               id="vayu-dialog-close-btn"
@@ -248,21 +247,38 @@
    * Reusable minimalist summary card used consistently across main screens.
    * Shows at most tag/metric + concise title + 1-line summary + explicit trigger label.
    */
+  function safeImageUrl(url) {
+    if (typeof url !== "string") return "";
+    const trimmed = url.trim();
+    if (!trimmed) return "";
+    if (/^https:\/\//i.test(trimmed)) return trimmed;
+    if (/^assets\/[a-zA-Z0-9._\/-]+$/i.test(trimmed)) return trimmed;
+    return "";
+  }
+
+  function safeHashHref(href) {
+    if (typeof href !== "string") return "";
+    const trimmed = href.trim();
+    if (/^#[a-zA-Z0-9_\/-]*$/.test(trimmed)) return trimmed;
+    if (/^\/[a-zA-Z0-9_\/.-]*$/.test(trimmed)) return trimmed;
+    return "";
+  }
+
   function renderSummaryCard(opts) {
     const o = opts || {};
     const tagHtml = o.tag
-      ? `<span class="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">${o.tag}</span>`
+      ? `<span class="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">${escapeHtml(o.tag)}</span>`
       : "";
     const statusDot = o.dotClass
       ? `<span class="w-2 h-2 rounded-full ${o.dotClass} shrink-0" aria-hidden="true"></span>`
       : "";
     const badgeHtml = o.badge
-      ? `<span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-semibold ${o.badgeClass || "bg-surface-container text-on-surface-variant"} shrink-0">${o.badge}</span>`
+      ? `<span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-semibold ${o.badgeClass || "bg-surface-container text-on-surface-variant"} shrink-0">${escapeHtml(o.badge)}</span>`
       : "";
 
     const actionInner = o.actionLabel
       ? `<span class="inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary group-hover:underline mt-auto pt-2">
-           <span>${o.actionLabel}</span>
+           <span>${escapeHtml(o.actionLabel)}</span>
            <span class="vayu-arrow-cue material-symbols-outlined text-[15px]" aria-hidden="true">arrow_outward</span>
          </span>`
       : "";
@@ -277,13 +293,14 @@
         ${badgeHtml}
       </div>
       ${o.metricHtml ? `<div class="pt-0.5">${o.metricHtml}</div>` : ""}
-      <h2 class="vayu-invert-title font-headline-sm text-headline-sm font-bold text-on-surface leading-snug transition-colors">${o.title || ""}</h2>
-      ${o.summary ? `<p class="vayu-invert-sub font-body-sm text-body-sm text-on-surface-variant leading-relaxed line-clamp-2 transition-colors">${o.summary}</p>` : ""}
+      <h2 class="vayu-invert-title font-headline-sm text-headline-sm font-bold text-on-surface leading-snug transition-colors">${escapeHtml(o.title || "")}</h2>
+      ${o.summary ? `<p class="vayu-invert-sub font-body-sm text-body-sm text-on-surface-variant leading-relaxed line-clamp-2 transition-colors">${escapeHtml(o.summary)}</p>` : ""}
       ${actionInner}
     `;
 
-    if (o.href) {
-      return `<a href="${o.href}" class="${baseCls}" ${o.attrs || ""}>${inner}</a>`;
+    const safeHref = safeHashHref(o.href);
+    if (safeHref) {
+      return `<a href="${safeHref}" class="${baseCls}" ${o.attrs || ""}>${inner}</a>`;
     }
     if (o.isButton !== false) {
       return `<button type="button" class="${baseCls} w-full cursor-pointer" ${o.attrs || ""}>${inner}</button>`;
@@ -363,6 +380,8 @@
 
   window.VAYU_UI = {
     escapeHtml,
+    safeImageUrl,
+    safeHashHref,
     openDialog,
     closeDialog: forceCloseActiveDialog,
     attemptCloseDialog,

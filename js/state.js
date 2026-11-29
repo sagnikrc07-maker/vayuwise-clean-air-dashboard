@@ -50,6 +50,52 @@
     concentrationUnit: "µg/m³"
   };
 
+  const UNSAFE_OBJECT_KEYS = {
+    "__proto__": true,
+    "constructor": true,
+    "prototype": true
+  };
+
+  function stripUnsafeKeys(val, depth) {
+    const d = depth || 0;
+    if (d > 8 || val == null || typeof val !== "object") return val;
+    if (Array.isArray(val)) {
+      return val.map(function (item) { return stripUnsafeKeys(item, d + 1); });
+    }
+    const clean = {};
+    Object.keys(val).forEach(function (k) {
+      if (UNSAFE_OBJECT_KEYS[k]) return;
+      clean[k] = stripUnsafeKeys(val[k], d + 1);
+    });
+    return clean;
+  }
+
+  function safeJsonParse(raw, fallbackVal) {
+    try {
+      if (!raw || typeof raw !== "string") return fallbackVal;
+      const parsed = JSON.parse(raw);
+      return stripUnsafeKeys(parsed);
+    } catch (e) {
+      return fallbackVal;
+    }
+  }
+
+  function safePhotoUrl(url) {
+    if (typeof url !== "string") return "";
+    const trimmed = url.trim();
+    return /^https:\/\//i.test(trimmed) ? trimmed : "";
+  }
+
+  function sanitizeUserRecord(u) {
+    if (!u || typeof u !== "object" || !u.uid) return null;
+    return {
+      uid: String(u.uid).slice(0, 128),
+      displayName: typeof u.displayName === "string" ? u.displayName.slice(0, 120) : "",
+      email: typeof u.email === "string" ? u.email.slice(0, 160) : "",
+      photoURL: safePhotoUrl(u.photoURL)
+    };
+  }
+
   function getDefaultDoneIds() {
     return [];
   }
@@ -68,7 +114,8 @@
       });
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return {};
-      return JSON.parse(raw) || {};
+      const parsed = safeJsonParse(raw, {});
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch (e) {
       return {};
     }
@@ -80,8 +127,8 @@
     try {
       const raw = window.localStorage.getItem(LOCATION_CACHE_KEY);
       if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : null;
+      const parsed = safeJsonParse(raw, null);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
     } catch (e) {
       return null;
     }
@@ -146,7 +193,7 @@
 
   const state = {
     theme: getInitialTheme(),
-    user: saved.user || null, // { uid, displayName, email, photoURL }
+    user: sanitizeUserRecord(saved.user), // { uid, displayName, email, photoURL }
     guestMode: Boolean(saved.guestMode),
     onboarded: readOnboardedFlag(),
     liveLocation: resolvedLiveLoc,
@@ -155,26 +202,28 @@
     locationCachedAt: (locCache && locCache.updatedAt) || 0,
     cityId: initialCityId,
     simulateSevereSmog: typeof saved.simulateSevereSmog === "boolean" ? saved.simulateSevereSmog : false,
-    profile: Object.assign(cloneDefaultProfile(), saved.profile || {}),
-    settings: Object.assign({}, DEFAULT_SETTINGS, saved.settings || {}),
-    doneActionIds: Array.isArray(saved.doneActionIds) ? saved.doneActionIds : getDefaultDoneIds(),
-    joinedPledgeIds: Array.isArray(saved.joinedPledgeIds) ? saved.joinedPledgeIds : getDefaultJoinedPledges(),
-    customActions: Array.isArray(saved.customActions) ? saved.customActions : [],
-    customPlans: Array.isArray(saved.customPlans) ? saved.customPlans : [],
+    profile: Object.assign(cloneDefaultProfile(), stripUnsafeKeys(saved.profile) || {}),
+    settings: Object.assign({}, DEFAULT_SETTINGS, stripUnsafeKeys(saved.settings) || {}),
+    doneActionIds: Array.isArray(saved.doneActionIds) ? saved.doneActionIds.slice(0, 100) : getDefaultDoneIds(),
+    joinedPledgeIds: Array.isArray(saved.joinedPledgeIds) ? saved.joinedPledgeIds.slice(0, 100) : getDefaultJoinedPledges(),
+    customActions: Array.isArray(saved.customActions) ? stripUnsafeKeys(saved.customActions).slice(0, 50) : [],
+    customPlans: Array.isArray(saved.customPlans) ? stripUnsafeKeys(saved.customPlans).slice(0, 30) : [],
     impactRange: saved.impactRange || "week",
     actionTab: saved.actionTab || "all",
     actionCostFilter: saved.actionCostFilter || "All",
     pledgeCategoryFilter: saved.pledgeCategoryFilter || "All",
     selectedNeighborhood: saved.selectedNeighborhood || "All",
-    simFamilies: typeof saved.simFamilies === "number" ? saved.simFamilies : 500,
+    simFamilies: typeof saved.simFamilies === "number" ? Math.min(5000, Math.max(10, saved.simFamilies)) : 500,
     simHabits: Object.assign(
       { commute: true, burning: true, idling: true, cooking: false },
-      saved.simHabits || {}
+      stripUnsafeKeys(saved.simHabits) || {}
     ),
     selectedHourIdx: null,
     notificationsRead: false,
     onboardingStep: 1,
-    chatHistory: Array.isArray(saved.chatHistory) ? saved.chatHistory : [],
+    chatHistory: Array.isArray(saved.chatHistory)
+      ? stripUnsafeKeys(saved.chatHistory).filter(function (c) { return c && typeof c === "object" && typeof c.question === "string" && c.reply && typeof c.reply === "object"; }).slice(-20)
+      : [],
     updatedAtMs: typeof saved.updatedAtMs === "number" ? saved.updatedAtMs : 0
   };
 
@@ -187,8 +236,8 @@
     try {
       const raw = window.localStorage.getItem(getAccountSnapshotKey(uid));
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") return parsed;
+        const parsed = safeJsonParse(raw, null);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
       }
     } catch (e) {}
     const legacyProfile = loadProfileForUid(uid);
@@ -206,8 +255,8 @@
     try {
       const raw = window.localStorage.getItem(GUEST_SNAPSHOT_KEY);
       if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : null;
+      const parsed = safeJsonParse(raw, null);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
     } catch (e) {
       return null;
     }
@@ -250,7 +299,7 @@
 
   // Always reset all user-owned fields to fresh defaults before hydrating another account or guest session
   function applyStateObject(src, opts) {
-    const data = src && typeof src === "object" ? src : {};
+    const data = src && typeof src === "object" && !Array.isArray(src) ? stripUnsafeKeys(src) : {};
     const options = opts || {};
 
     if (data.theme === "dark" || data.theme === "light") {
@@ -261,7 +310,7 @@
     try { window.localStorage.setItem("vayuwise_theme", state.theme); } catch (e) {}
     document.documentElement.classList.toggle("dark", state.theme === "dark");
 
-    if (data.liveLocation && typeof data.liveLocation.lat === "number") {
+    if (data.liveLocation && typeof data.liveLocation.lat === "number" && typeof data.liveLocation.lon === "number") {
       state.liveLocation = data.liveLocation;
     }
     if (data.cityId && (window.VAYU_DATA.CITIES[data.cityId] || (data.cityId === "live" && state.liveLocation))) {
@@ -275,25 +324,27 @@
       state.locationMode = state.liveLocation ? "live" : "default";
     }
     state.simulateSevereSmog = typeof data.simulateSevereSmog === "boolean" ? data.simulateSevereSmog : false;
-    state.profile = Object.assign(cloneDefaultProfile(), data.profile || {});
-    state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
-    state.doneActionIds = Array.isArray(data.doneActionIds) ? data.doneActionIds.slice() : getDefaultDoneIds();
-    state.joinedPledgeIds = Array.isArray(data.joinedPledgeIds) ? data.joinedPledgeIds.slice() : getDefaultJoinedPledges();
-    state.customActions = Array.isArray(data.customActions) ? data.customActions.slice() : [];
-    state.customPlans = Array.isArray(data.customPlans) ? data.customPlans.slice() : [];
+    state.profile = Object.assign(cloneDefaultProfile(), data.profile && typeof data.profile === "object" ? data.profile : {});
+    state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings && typeof data.settings === "object" ? data.settings : {});
+    state.doneActionIds = Array.isArray(data.doneActionIds) ? data.doneActionIds.slice(0, 100) : getDefaultDoneIds();
+    state.joinedPledgeIds = Array.isArray(data.joinedPledgeIds) ? data.joinedPledgeIds.slice(0, 100) : getDefaultJoinedPledges();
+    state.customActions = Array.isArray(data.customActions) ? data.customActions.slice(0, 50) : [];
+    state.customPlans = Array.isArray(data.customPlans) ? data.customPlans.slice(0, 30) : [];
     state.impactRange = data.impactRange || "week";
     state.actionTab = data.actionTab || "all";
     state.actionCostFilter = data.actionCostFilter || "All";
     state.pledgeCategoryFilter = data.pledgeCategoryFilter || "All";
     state.selectedNeighborhood = data.selectedNeighborhood || "All";
-    state.simFamilies = typeof data.simFamilies === "number" ? data.simFamilies : 500;
+    state.simFamilies = typeof data.simFamilies === "number" ? Math.min(5000, Math.max(10, data.simFamilies)) : 500;
     state.simHabits = Object.assign(
       { commute: true, burning: true, idling: true, cooking: false },
-      data.simHabits || {}
+      data.simHabits && typeof data.simHabits === "object" ? data.simHabits : {}
     );
     state.selectedHourIdx = null;
     state.notificationsRead = false;
-    state.chatHistory = Array.isArray(data.chatHistory) ? data.chatHistory.slice() : [];
+    state.chatHistory = Array.isArray(data.chatHistory)
+      ? data.chatHistory.filter(function (c) { return c && typeof c === "object" && typeof c.question === "string" && c.reply && typeof c.reply === "object"; }).slice(-20)
+      : [];
     state.updatedAtMs = typeof data.updatedAtMs === "number" ? data.updatedAtMs : 0;
     syncLegacyCountsAndSources();
   }
@@ -301,7 +352,8 @@
   function loadUidProfiles() {
     try {
       const raw = window.localStorage.getItem(PROFILES_BY_UID_KEY);
-      return raw ? JSON.parse(raw) || {} : {};
+      const parsed = raw ? safeJsonParse(raw, {}) : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch (e) {
       return {};
     }
@@ -425,12 +477,12 @@
 
     if (prevUid === incomingUid) {
       // Same authenticated account refreshed/re-emitted — keep loaded state intact and refresh identity
-      state.user = {
+      state.user = sanitizeUserRecord({
         uid: incomingUid,
         displayName: firebaseUser.displayName || state.user.displayName || "",
         email: firebaseUser.email || state.user.email || "",
         photoURL: firebaseUser.photoURL || state.user.photoURL || ""
-      };
+      });
       state.guestMode = false;
       saveState(true);
       return { switchedAccount: false };
@@ -441,12 +493,12 @@
     const accountSnap = loadAccountSnapshot(incomingUid);
     applyStateObject(accountSnap || {}, { preserveTheme: !prevUid && !accountSnap });
 
-    state.user = {
+    state.user = sanitizeUserRecord({
       uid: incomingUid,
       displayName: firebaseUser.displayName || "",
       email: firebaseUser.email || "",
       photoURL: firebaseUser.photoURL || ""
-    };
+    });
     state.guestMode = false;
     state.onboarded = true;
     try { window.localStorage.setItem(ONBOARDED_KEY, "true"); } catch (e) {}
@@ -669,7 +721,7 @@
       return a.title.toLowerCase() === fullItem.title.toLowerCase();
     });
     if (!exists) {
-      state.customActions = [fullItem].concat(state.customActions || []);
+      state.customActions = [stripUnsafeKeys(fullItem)].concat(state.customActions || []).slice(0, 50);
       saveState();
     }
     return fullItem;
@@ -696,7 +748,7 @@
     } else {
       list.unshift(fullPlan);
     }
-    state.customPlans = list;
+    state.customPlans = list.map(function (item) { return stripUnsafeKeys(item); }).slice(0, 30);
     saveState();
     return fullPlan;
   }

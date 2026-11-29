@@ -2,9 +2,16 @@
   "use strict";
 
   const CACHE_KEY = "vayuwise_live_cache_v2";
-  const TOMTOM_KEY_STORAGE = "vayuwise_tomtom_key";
-  const GMAPS_KEY_STORAGE = "vayuwise_gmaps_key";
   const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+  const FETCH_TIMEOUT_MS = 8000;
+  const geocodeCache = {};
+  const geocodeCacheKeys = [];
+  const proxyDisabled = { traffic: false, geocode: false };
+
+  try {
+    window.localStorage.removeItem("vayuwise_tomtom_key");
+    window.localStorage.removeItem("vayuwise_gmaps_key");
+  } catch (e) { }
 
   // Compute US EPA PM2.5 AQI only when an API omits precomputed us_aqi
   function computeUsAqiFromPm25(pm) {
@@ -42,52 +49,28 @@
     error: null
   };
 
-  function getTomTomKey() {
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    const ms = timeoutMs || FETCH_TIMEOUT_MS;
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, ms);
     try {
-      const local = window.localStorage.getItem(TOMTOM_KEY_STORAGE);
-      if (local && local.trim()) return local.trim();
-    } catch (e) { }
-    if (window.VAYU_TOMTOM_KEY && window.VAYU_TOMTOM_KEY !== "YOUR_TOMTOM_KEY") {
-      return window.VAYU_TOMTOM_KEY;
+      const opts = Object.assign({}, options || {}, { signal: controller.signal });
+      return await fetch(url, opts);
+    } finally {
+      clearTimeout(timer);
     }
-    return null;
   }
 
-  function setTomTomKey(key) {
-    try {
-      const clean = (key || "").trim();
-      if (clean) {
-        window.localStorage.setItem(TOMTOM_KEY_STORAGE, clean);
-      } else {
-        window.localStorage.removeItem(TOMTOM_KEY_STORAGE);
-      }
-    } catch (e) { }
-  }
-
-  function getGoogleMapsKey() {
-    try {
-      const local = window.localStorage.getItem(GMAPS_KEY_STORAGE);
-      if (local && local.trim()) return local.trim();
-    } catch (e) { }
-    if (
-      window.VAYU_MAPS_API_KEY &&
-      window.VAYU_MAPS_API_KEY.trim() &&
-      window.VAYU_MAPS_API_KEY !== "YOUR_GOOGLE_MAPS_API_KEY"
-    ) {
-      return window.VAYU_MAPS_API_KEY.trim();
+  function canUseProxy(kind) {
+    if (typeof window !== "undefined" && window.location && window.location.protocol === "file:") {
+      return false;
     }
-    return null;
-  }
-
-  function setGoogleMapsKey(key) {
-    try {
-      const clean = (key || "").trim();
-      if (clean) {
-        window.localStorage.setItem(GMAPS_KEY_STORAGE, clean);
-      } else {
-        window.localStorage.removeItem(GMAPS_KEY_STORAGE);
-      }
-    } catch (e) { }
+    if (proxyDisabled[kind]) return false;
+    const caps = typeof window !== "undefined" ? window.VAYU_PROXY_CAPS : null;
+    if (caps && typeof caps[kind === "traffic" ? "tomtom" : "maps"] === "boolean") {
+      return Boolean(caps[kind === "traffic" ? "tomtom" : "maps"]);
+    }
+    return false;
   }
 
   function classifyAqi(aqi) {
@@ -178,13 +161,22 @@
     return { level: "Smooth", tone: "secondary" };
   }
 
-  async function fetchTomTomFlowSegment(pointStr, key) {
-    if (!key || !pointStr) return null;
+  async function fetchTomTomFlowSegment(pointStr) {
+    if (!pointStr || !canUseProxy("traffic")) return null;
     try {
-      const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${encodeURIComponent(pointStr)}&unit=KMPH&key=${encodeURIComponent(key)}`;
-      const res = await fetch(url);
-      if (!res.ok) return null;
+      const url = `/api/traffic?point=${encodeURIComponent(pointStr)}`;
+      const res = await fetchWithTimeout(url);
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 405 || res.status === 501) {
+          proxyDisabled.traffic = true;
+        }
+        return null;
+      }
       const data = await res.json();
+      if (data && data.configured === false) {
+        proxyDisabled.traffic = true;
+        return null;
+      }
       const seg = data && data.flowSegmentData;
       if (!seg || !seg.freeFlowSpeed) return null;
       const ratio = Math.max(0, Math.min(1, 1 - seg.currentSpeed / seg.freeFlowSpeed));
@@ -202,9 +194,9 @@
     }
   }
 
-  async function fetchTomTomForCity(city, key) {
-    if (!key || !city.trafficPoint) return null;
-    const flow = await fetchTomTomFlowSegment(city.trafficPoint, key);
+  async function fetchTomTomForCity(city) {
+    if (!city || !city.trafficPoint || !canUseProxy("traffic")) return null;
+    const flow = await fetchTomTomFlowSegment(city.trafficPoint);
     if (!flow) return null;
     return {
       mode: "tomtom-live",
@@ -395,7 +387,7 @@
     const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m&timezone=auto`;
 
     try {
-      const responses = await Promise.all([fetch(aqUrl), fetch(wxUrl)]);
+      const responses = await Promise.all([fetchWithTimeout(aqUrl), fetchWithTimeout(wxUrl)]);
       if (!responses[0].ok) throw new Error("AQ HTTP " + responses[0].status);
       const aqJson = await responses[0].json();
       const wxJson = responses[1].ok ? await responses[1].json() : [];
@@ -440,10 +432,9 @@
 
     const existing = liveHourly[cityId];
     if (!force && existing && Date.now() - existing.updatedAt < CACHE_TTL_MS) {
-      // Still check optional TomTom live traffic if key configured
-      const ttKey = getTomTomKey();
-      if (ttKey) {
-        const tt = await fetchTomTomForCity(city, ttKey);
+      // Still check optional TomTom live traffic if server proxy configured
+      if (canUseProxy("traffic")) {
+        const tt = await fetchTomTomForCity(city);
         if (tt) {
           liveTraffic[cityId] = Object.assign({}, liveTraffic[cityId] || {}, tt);
           status.trafficSource = "TomTom Live Traffic Flow API + Open-Meteo NO₂/CO";
@@ -456,7 +447,7 @@
     const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m&hourly=boundary_layer_height,wind_speed_10m&timezone=auto&forecast_days=1`;
 
     try {
-      const [aqRes, wxRes] = await Promise.all([fetch(aqUrl), fetch(wxUrl)]);
+      const [aqRes, wxRes] = await Promise.all([fetchWithTimeout(aqUrl), fetchWithTimeout(wxUrl)]);
       if (!aqRes.ok) throw new Error("Hourly AQ HTTP " + aqRes.status);
       const aqData = await aqRes.json();
       const wxData = wxRes.ok ? await wxRes.json() : null;
@@ -543,9 +534,8 @@
           liveCities[cityId] = builtCity;
         }
         const baseTraffic = computeTrafficProxy(city, aqData.current, wxCurr);
-        const ttKey = getTomTomKey();
-        if (ttKey) {
-          const tt = await fetchTomTomForCity(city, ttKey);
+        if (canUseProxy("traffic")) {
+          const tt = await fetchTomTomForCity(city);
           if (tt) {
             liveTraffic[cityId] = Object.assign({}, baseTraffic, tt);
             status.trafficSource = "TomTom Live Traffic Flow API + Open-Meteo NO₂/CO";
@@ -649,13 +639,22 @@
     });
   }
 
-  async function reverseGeocodeGoogleMaps(lat, lon, apiKey) {
-    if (!apiKey) return null;
+  async function reverseGeocodeGoogleMaps(lat, lon) {
+    if (!canUseProxy("geocode")) return null;
     try {
-      const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(lat)},${encodeURIComponent(lon)}&key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url);
-      if (!res.ok) return null;
+      const url = `/api/geocode?mode=reverse&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
+      const res = await fetchWithTimeout(url);
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 405 || res.status === 501) {
+          proxyDisabled.geocode = true;
+        }
+        return null;
+      }
       const data = await res.json();
+      if (data && data.configured === false) {
+        proxyDisabled.geocode = true;
+        return null;
+      }
       if (!data || data.status !== "OK" || !Array.isArray(data.results) || data.results.length === 0) {
         return null;
       }
@@ -668,7 +667,7 @@
   async function reverseGeocodeBigDataCloud(lat, lon) {
     try {
       const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=en`;
-      const res = await fetch(url);
+      const res = await fetchWithTimeout(url);
       if (!res.ok) return null;
       const g = await res.json();
       if (!g) return null;
@@ -687,7 +686,7 @@
   async function reverseGeocodeNominatim(lat, lon) {
     try {
       const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=14&accept-language=en`;
-      const res = await fetch(url);
+      const res = await fetchWithTimeout(url);
       if (!res.ok) return null;
       const d = await res.json();
       const addr = (d && d.address) || {};
@@ -704,9 +703,8 @@
   }
 
   async function reverseGeocodeCoords(lat, lon) {
-    const gmapsKey = getGoogleMapsKey();
-    if (gmapsKey) {
-      const gmapsMeta = await reverseGeocodeGoogleMaps(lat, lon, gmapsKey);
+    if (canUseProxy("geocode")) {
+      const gmapsMeta = await reverseGeocodeGoogleMaps(lat, lon);
       if (gmapsMeta && gmapsMeta.displayName) return gmapsMeta;
     }
     const bdcMeta = await reverseGeocodeBigDataCloud(lat, lon);
@@ -759,31 +757,53 @@
     }
 
     const cityHint = city.shortName || (city.name || "").split(",")[0] || "";
+    const cacheKey = `${city.id || cityHint}:${q.toLowerCase()}`;
+    if (geocodeCache[cacheKey]) {
+      return Object.assign({}, geocodeCache[cacheKey]);
+    }
+    function cacheGeoResult(hit) {
+      if (!hit) return null;
+      if (!geocodeCache[cacheKey]) {
+        geocodeCacheKeys.push(cacheKey);
+        if (geocodeCacheKeys.length > 60) {
+          const oldest = geocodeCacheKeys.shift();
+          if (oldest) delete geocodeCache[oldest];
+        }
+      }
+      geocodeCache[cacheKey] = hit;
+      return Object.assign({}, hit);
+    }
+
     const biasedQuery = cityHint && q.toLowerCase().indexOf(cityHint.toLowerCase()) < 0
       ? `${q}, ${cityHint}`
       : q;
 
-    // 1. Google Maps Geocoding API (when configured)
-    const gmapsKey = getGoogleMapsKey();
-    if (gmapsKey) {
+    // 1. Google Maps Geocoding API via server proxy (when configured)
+    if (canUseProxy("geocode")) {
       try {
         const bounds = `${(refLat - 0.35).toFixed(4)},${(refLon - 0.35).toFixed(4)}|${(refLat + 0.35).toFixed(4)},${(refLon + 0.35).toFixed(4)}`;
-        const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(biasedQuery)}&bounds=${encodeURIComponent(bounds)}&key=${encodeURIComponent(gmapsKey)}`;
-        const res = await fetch(url);
-        if (res.ok) {
+        const url = `/api/geocode?mode=forward&q=${encodeURIComponent(biasedQuery)}&bounds=${encodeURIComponent(bounds)}`;
+        const res = await fetchWithTimeout(url);
+        if (!res.ok) {
+          if (res.status === 404 || res.status === 405 || res.status === 501) {
+            proxyDisabled.geocode = true;
+          }
+        } else {
           const data = await res.json();
-          if (data && data.status === "OK" && Array.isArray(data.results) && data.results.length > 0) {
+          if (data && data.configured === false) {
+            proxyDisabled.geocode = true;
+          } else if (data && data.status === "OK" && Array.isArray(data.results) && data.results.length > 0) {
             const top = data.results[0];
             const loc = top.geometry && top.geometry.location;
             if (loc && typeof loc.lat === "number" && distanceKm(refLat, refLon, loc.lat, loc.lng) <= 120) {
-              return {
+              return cacheGeoResult({
                 lat: loc.lat,
                 lon: loc.lng,
                 displayName: top.formatted_address || q,
                 shortName: q,
                 roadProfile: classifyPlaceProfile(q, "", "", top.types),
                 source: "google-maps"
-              };
+              });
             }
           }
         }
@@ -797,7 +817,7 @@
           ? `&viewbox=${(refLon - 0.45).toFixed(4)},${(refLat + 0.45).toFixed(4)},${(refLon + 0.45).toFixed(4)},${(refLat - 0.45).toFixed(4)}`
           : "";
         const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(searchStr)}${vb}&limit=5&addressdetails=1`;
-        const res = await fetch(url);
+        const res = await fetchWithTimeout(url);
         if (!res.ok) return null;
         const list = await res.json();
         if (!Array.isArray(list) || list.length === 0) return null;
@@ -838,12 +858,12 @@
     }
 
     const firstHit = await tryNominatim(biasedQuery, true);
-    if (firstHit && (firstHit.distanceKm == null || firstHit.distanceKm <= 90)) return firstHit;
+    if (firstHit && (firstHit.distanceKm == null || firstHit.distanceKm <= 90)) return cacheGeoResult(firstHit);
     if (biasedQuery !== q) {
       const secondHit = await tryNominatim(q, true);
-      if (secondHit && (secondHit.distanceKm == null || secondHit.distanceKm <= 90)) return secondHit;
+      if (secondHit && (secondHit.distanceKm == null || secondHit.distanceKm <= 90)) return cacheGeoResult(secondHit);
     }
-    return firstHit || null;
+    return cacheGeoResult(firstHit || null);
   }
 
   async function fetchRouteAirQualitySample(points, startHour, durationMins) {
@@ -869,7 +889,7 @@
     }
 
     try {
-      const [aqRes, wxRes] = await Promise.all([fetch(aqUrl), fetch(wxUrl)]);
+      const [aqRes, wxRes] = await Promise.all([fetchWithTimeout(aqUrl), fetchWithTimeout(wxUrl)]);
       if (!aqRes.ok) return null;
       const aqJson = await aqRes.json();
       const wxJson = wxRes.ok ? await wxRes.json() : [];
@@ -1082,8 +1102,10 @@
 
   function getStatus() {
     return Object.assign({}, status, {
-      hasTomTomKey: Boolean(getTomTomKey()),
-      hasGoogleMapsKey: Boolean(getGoogleMapsKey()),
+      hasTomTomKey: canUseProxy("traffic"),
+      hasGoogleMapsKey: canUseProxy("geocode"),
+      hasTomTomProxy: canUseProxy("traffic"),
+      hasGoogleMapsProxy: canUseProxy("geocode"),
       citiesCount: Object.keys(window.VAYU_DATA.CITIES).length
     });
   }
@@ -1105,9 +1127,8 @@
     if (!city) return null;
     const hourlyRes = await fetchCityHourlyLive(cityId, true);
     if (!liveTraffic[cityId]) {
-      const ttKey = getTomTomKey();
       const base = window.VAYU_STATE ? window.VAYU_STATE.getTraffic(cityId) : null;
-      const tt = ttKey ? await fetchTomTomForCity(city, ttKey) : null;
+      const tt = canUseProxy("traffic") ? await fetchTomTomForCity(city) : null;
       if (tt) {
         liveTraffic[cityId] = Object.assign({}, base || {}, tt);
       }
@@ -1158,12 +1179,12 @@
     const lons = points.map(function (p) { return Number(p.lon).toFixed(4); }).join(",");
     const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&current=us_aqi,pm2_5,nitrogen_dioxide,carbon_monoxide&timezone=auto&forecast_days=1`;
     const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=wind_speed_10m&timezone=auto&forecast_days=1`;
-    const ttKey = getTomTomKey();
+    const useTrafficProxy = canUseProxy("traffic");
 
     let aqList = [];
     let wxList = [];
     try {
-      const [aqRes, wxRes] = await Promise.all([fetch(aqUrl), fetch(wxUrl)]);
+      const [aqRes, wxRes] = await Promise.all([fetchWithTimeout(aqUrl), fetchWithTimeout(wxUrl)]);
       if (aqRes.ok) {
         const aqJson = await aqRes.json();
         aqList = Array.isArray(aqJson) ? aqJson : [aqJson];
@@ -1176,7 +1197,7 @@
 
     const ttFlows = await Promise.all(
       points.map(function (pt) {
-        return ttKey ? fetchTomTomFlowSegment(`${pt.lat.toFixed(4)},${pt.lon.toFixed(4)}`, ttKey) : Promise.resolve(null);
+        return useTrafficProxy ? fetchTomTomFlowSegment(`${pt.lat.toFixed(4)},${pt.lon.toFixed(4)}`) : Promise.resolve(null);
       })
     );
 
@@ -1247,10 +1268,6 @@
     getCityLiveTelemetry,
     getCityTraffic,
     getStatus,
-    getTomTomKey,
-    setTomTomKey,
-    getGoogleMapsKey,
-    setGoogleMapsKey,
     reverseGeocodeCoords,
     forwardGeocodePlace,
     fetchRouteAirQualitySample

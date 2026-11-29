@@ -2,23 +2,40 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Authenticated users own their user_{uid} document; guest hh_* sessions remain isolated
+    // Strictly authenticate & isolate user records: only the owning Google account may read or write user_{uid}
     match /vayuwise_households/{householdId} {
-      allow read, write: if (request.auth != null && householdId == 'user_' + request.auth.uid)
-                         || (householdId.matches('hh_.*') && householdId.size() >= 6 && householdId.size() <= 64);
+      allow read: if request.auth != null && householdId == 'user_' + request.auth.uid;
+      allow create, update: if request.auth != null
+                            && householdId == 'user_' + request.auth.uid
+                            && request.resource.data.uid == request.auth.uid
+                            && request.resource.data.keys().size() <= 35;
+      allow delete: if false;
     }
 
-    // Community clean-air pledge counters
+    // Community clean-air pledge counters (public read, authenticated writes only)
     match /vayuwise_community/{clusterId} {
-      allow read, write: if clusterId.size() >= 3 && clusterId.size() <= 64;
+      allow read: if clusterId.size() >= 3 && clusterId.size() <= 64;
+      allow write: if request.auth != null && clusterId.size() >= 3 && clusterId.size() <= 64;
     }
 
-    // Monitoring station telemetry cache
+    // Monitoring station telemetry cache (strict allowlisted cities & keys)
     match /vayuwise_telemetry/{cityId} {
-      allow read, write: if cityId in [
+      allow read: if cityId in [
         'delhi', 'gurugram', 'mumbai', 'bengaluru', 'hyderabad',
         'chennai', 'kolkata', 'pune', 'ahmedabad', 'jaipur', 'lucknow'
       ];
+      allow write: if request.auth != null
+                   && cityId in [
+                     'delhi', 'gurugram', 'mumbai', 'bengaluru', 'hyderabad',
+                     'chennai', 'kolkata', 'pune', 'ahmedabad', 'jaipur', 'lucknow'
+                   ]
+                   && request.resource.data.keys().hasOnly([
+                     'cityId', 'name', 'station', 'liveAqi', 'pm25', 'pm10', 'updatedAtMs'
+                   ]);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

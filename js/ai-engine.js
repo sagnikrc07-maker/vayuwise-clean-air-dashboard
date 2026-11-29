@@ -21,8 +21,7 @@
 
   const DEFAULT_PREFS = {
     preferredModel: EXCLUSIVE_MODEL_ID,
-    providerMode: "gemini-key",
-    geminiApiKey: ""
+    providerMode: "server-proxy"
   };
 
   let lastRunStatus = {
@@ -36,6 +35,7 @@
 
   const briefCache = {};
   const briefInFlight = {};
+  let proxyDisabledReason = null;
 
   function escapeHtml(str) {
     return String(str == null ? "" : str)
@@ -49,53 +49,38 @@
   function loadPrefs() {
     try {
       const raw = window.localStorage.getItem(AI_PREFS_KEY);
-      const parsed = raw ? JSON.parse(raw) || {} : {};
-      return {
-        preferredModel: EXCLUSIVE_MODEL_ID,
-        providerMode: "gemini-key",
-        geminiApiKey: typeof parsed.geminiApiKey === "string" ? parsed.geminiApiKey : ""
-      };
-    } catch (e) {
-      return Object.assign({}, DEFAULT_PREFS);
-    }
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Object.prototype.hasOwnProperty.call(parsed, "geminiApiKey")) {
+          // Scrub any legacy client-side secret from browser storage
+          window.localStorage.setItem(AI_PREFS_KEY, JSON.stringify(DEFAULT_PREFS));
+        }
+      }
+    } catch (e) { }
+    return Object.assign({}, DEFAULT_PREFS);
   }
 
-  function savePrefs(patch) {
-    const cur = loadPrefs();
-    const next = {
-      preferredModel: EXCLUSIVE_MODEL_ID,
-      providerMode: "gemini-key",
-      geminiApiKey: patch && typeof patch.geminiApiKey === "string" ? patch.geminiApiKey.trim() : cur.geminiApiKey
-    };
+  function savePrefs() {
+    const next = Object.assign({}, DEFAULT_PREFS);
     try {
       window.localStorage.setItem(AI_PREFS_KEY, JSON.stringify(next));
     } catch (e) { }
     return next;
   }
 
-  function getEnvGeminiKey() {
-    const envCfg = window.VAYU_AI_CONFIG;
-    if (
-      envCfg &&
-      envCfg.geminiApiKey &&
-      envCfg.geminiApiKey !== "YOUR_GEMINI_API_KEY" &&
-      envCfg.geminiApiKey.trim()
-    ) {
-      return envCfg.geminiApiKey.trim();
+  function isProxyConfigured() {
+    if (typeof window !== "undefined" && window.location && window.location.protocol === "file:") {
+      return false;
     }
-    return "";
-  }
-
-  function getGeminiKey() {
-    const prefs = loadPrefs();
-    if (prefs.geminiApiKey && prefs.geminiApiKey.trim()) {
-      return prefs.geminiApiKey.trim();
+    const caps = typeof window !== "undefined" ? window.VAYU_PROXY_CAPS : null;
+    if (caps && typeof caps.gemini === "boolean") {
+      return caps.gemini;
     }
-    return getEnvGeminiKey();
+    return false;
   }
 
   function hasLiveCredentials() {
-    return Boolean(getGeminiKey());
+    return isProxyConfigured() && !proxyDisabledReason;
   }
 
   function extractJson(rawText) {
@@ -164,35 +149,16 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
-  async function callGeminiHydrogenSingle(apiKey, systemInstruction, userPrompt) {
+  async function callGeminiHydrogenSingle(systemInstruction, userPrompt) {
     const controller = new AbortController();
     const timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
 
     try {
-      const endpoint =
-        `https://generativelanguage.googleapis.com/v1beta/models/${EXCLUSIVE_MODEL_ID}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const body = {
-        systemInstruction: {
-          parts: [{ text: systemInstruction }]
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: userPrompt }]
-          }
-        ],
-        generationConfig: {
-          temperature: 0.45,
-          maxOutputTokens: 4096,
-          responseMimeType: "application/json"
-        }
-      };
-
-      const res = await fetch(endpoint, {
+      const res = await fetch("/api/gemini", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify(body)
+        body: JSON.stringify({ systemInstruction, userPrompt })
       });
 
       if (!res.ok) {
@@ -200,13 +166,15 @@
         let cleanMsg = errText.slice(0, 180);
         try {
           const parsedErr = JSON.parse(errText);
-          if (parsedErr && parsedErr.error && parsedErr.error.message) {
-            cleanMsg = parsedErr.error.message.split("\n")[0].trim();
+          if (parsedErr && parsedErr.error) {
+            cleanMsg = typeof parsedErr.error === "string"
+              ? parsedErr.error
+              : (parsedErr.error.message || "").split("\n")[0].trim();
           }
         } catch (e) { }
-        const err = new Error(`Gemini 4 Hydrogen HTTP ${res.status}: ${cleanMsg}`);
+        const err = new Error(`Gemini 4 Hydrogen HTTP ${res.status}: ${cleanMsg || "Unavailable"}`);
         err.status = res.status;
-        if (res.status === 429 && /PerDay|per day/i.test(errText)) {
+        if (res.status === 404 || res.status === 405 || res.status === 501 || res.status === 503 || (res.status === 429 && /PerDay|per day/i.test(errText))) {
           err.noRetry = true;
         }
         throw err;
@@ -229,18 +197,19 @@
     }
   }
 
-  async function runAiJson(systemInstruction, userPrompt) {
-    const geminiKey = getGeminiKey();
-    if (!geminiKey) {
-      throw new Error("Missing Gemini API key for Gemini 4 Hydrogen.");
+  async function runAiJson(systemInstruction, userPrompt, opts) {
+    const allowProbe = opts && opts.allowProbe;
+    if (!allowProbe && !hasLiveCredentials()) {
+      throw new Error("Gemini server proxy is not configured for this host.");
     }
 
     let lastErr = null;
     for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
       try {
-        const parsed = await callGeminiHydrogenSingle(geminiKey, systemInstruction, userPrompt);
+        const parsed = await callGeminiHydrogenSingle(systemInstruction, userPrompt);
+        proxyDisabledReason = null;
         lastRunStatus = {
-          source: "gemini-key",
+          source: "server-proxy",
           model: EXCLUSIVE_MODEL_ID,
           label: EXCLUSIVE_MODEL_LABEL,
           isLiveAi: true,
@@ -251,11 +220,14 @@
           parsed,
           model: EXCLUSIVE_MODEL_ID,
           label: EXCLUSIVE_MODEL_LABEL,
-          source: "gemini-key"
+          source: "server-proxy"
         };
       } catch (err) {
         lastErr = err;
         const st = err && err.status;
+        if (st === 404 || st === 405 || st === 501 || st === 503) {
+          proxyDisabledReason = "proxy-unavailable";
+        }
         const retryable = !(err && err.noRetry) && (st === 429 || st === 500 || st === 502 || st === 503 || st === 504 || (err && err.name === "AbortError"));
         if (!retryable || attempt === MAX_RETRY_ATTEMPTS) {
           break;
@@ -265,7 +237,7 @@
     }
 
     lastRunStatus = {
-      source: "gemini-key",
+      source: "server-proxy",
       model: EXCLUSIVE_MODEL_ID,
       label: EXCLUSIVE_MODEL_LABEL,
       isLiveAi: false,
@@ -288,8 +260,8 @@
       .slice(0, 4)
       .map(function (s) {
         return {
-          title: escapeHtml(s.title || "Action Step"),
-          desc: escapeHtml(s.desc || "")
+          title: String(s.title || "Action Step"),
+          desc: String(s.desc || "")
         };
       });
 
@@ -313,11 +285,11 @@
     };
 
     return {
-      badge: escapeHtml(r.badge || "Tailored Air Protocol"),
+      badge: String(r.badge || "Tailored Air Protocol"),
       badgeTone: validTone,
       intro: escapeHtml(r.intro || (fallbackReply && fallbackReply.intro) || ""),
       steps,
-      impact: escapeHtml(r.impact || (fallbackReply && fallbackReply.impact) || ""),
+      impact: String(r.impact || (fallbackReply && fallbackReply.impact) || ""),
       routineTask,
       aiMeta: meta
     };
@@ -463,12 +435,12 @@
           timeBlock: allowedBlocks.indexOf(item.timeBlock) >= 0 ? item.timeBlock : idx === 0 ? "evening" : idx === 1 ? "midday" : "morning",
           category: cat,
           cost: allowedCosts.indexOf(item.cost) >= 0 ? item.cost : "Free",
-          topic: escapeHtml(item.topic || (cat === "indoor" ? "AI Indoor Hack" : cat === "routines" ? "AI Low-Emission Routine" : "AI Sustainable Swap")),
-          title: escapeHtml(item.title || (fallback[idx] && fallback[idx].title) || "Tailored clean-air step"),
-          why: escapeHtml(item.why || ""),
-          directImpactHeadline: escapeHtml(item.directImpactHeadline || "Reduces indoor particulates and emissions"),
-          directImpactDetail: escapeHtml(item.directImpactDetail || ""),
-          impactBadge: escapeHtml(String(item.impactBadge || "Measured gain").slice(0, 42)),
+          topic: String(item.topic || (cat === "indoor" ? "AI Indoor Hack" : cat === "routines" ? "AI Low-Emission Routine" : "AI Sustainable Swap")),
+          title: String(item.title || (fallback[idx] && fallback[idx].title) || "Tailored clean-air step"),
+          why: String(item.why || ""),
+          directImpactHeadline: String(item.directImpactHeadline || "Reduces indoor particulates and emissions"),
+          directImpactDetail: String(item.directImpactDetail || ""),
+          impactBadge: String(item.impactBadge || "Measured gain").slice(0, 42),
           impactIcon: cat === "indoor" ? "air" : cat === "routines" ? "schedule" : "eco",
           co2Kg: Number.isFinite(Number(item.co2Kg)) ? Math.max(0.1, Math.min(10, Number(item.co2Kg))) : 0.6,
           pm25ReductionPct: Number.isFinite(Number(item.pm25ReductionPct)) ? Math.max(4, Math.min(60, Math.round(Number(item.pm25ReductionPct)))) : 14,
@@ -545,11 +517,11 @@
         const d = res.parsed || {};
         if (!d.briefText) return null;
         const result = {
-          briefText: escapeHtml(d.briefText),
-          infiltrationRisk: escapeHtml(d.infiltrationRisk || t.infiltrationRisk),
-          infiltrationDesc: escapeHtml(d.infiltrationDesc || t.infiltrationDesc),
-          nextShiftTitle: escapeHtml(d.nextShiftTitle || t.nextShiftTitle),
-          nextShiftDesc: escapeHtml(d.nextShiftDesc || t.nextShiftDesc),
+          briefText: String(d.briefText),
+          infiltrationRisk: String(d.infiltrationRisk || t.infiltrationRisk),
+          infiltrationDesc: String(d.infiltrationDesc || t.infiltrationDesc),
+          nextShiftTitle: String(d.nextShiftTitle || t.nextShiftTitle),
+          nextShiftDesc: String(d.nextShiftDesc || t.nextShiftDesc),
           model: EXCLUSIVE_MODEL_ID,
           label: EXCLUSIVE_MODEL_LABEL,
           source: res.source
@@ -568,10 +540,31 @@
   }
 
   async function testConnection() {
+    if (typeof window !== "undefined" && window.location && window.location.protocol === "file:") {
+      return {
+        ok: false,
+        error: "Server Gemini proxy requires HTTP/HTTPS hosting (Vercel)."
+      };
+    }
     const sys = 'Return STRICT JSON: {"status":"ok","agent":"gemini-4-hydrogen"}';
     const usr = 'Reply strictly with {"status":"ok","agent":"gemini-4-hydrogen"}';
     try {
-      const res = await runAiJson(sys, usr);
+      const checkRes = await fetch("/api/gemini?check=1");
+      if (!checkRes.ok) {
+        proxyDisabledReason = "proxy-unavailable";
+        return {
+          ok: false,
+          error: `Server AI proxy unavailable on this host (HTTP ${checkRes.status}).`
+        };
+      }
+      const checkData = await checkRes.json().catch(function () { return {}; });
+      if (!checkData || !checkData.configured) {
+        return {
+          ok: false,
+          error: "Gemini API key is not configured on the server."
+        };
+      }
+      const res = await runAiJson(sys, usr, { allowProbe: true });
       return {
         ok: true,
         model: res.model,
@@ -588,16 +581,16 @@
 
   function getStatus() {
     const prefs = loadPrefs();
-    const envKey = getEnvGeminiKey();
-    const customKey = (prefs.geminiApiKey || "").trim();
-    const activeKey = customKey || envKey;
+    const proxyConfigured = isProxyConfigured();
+    const liveReady = hasLiveCredentials();
     return {
       prefs,
       catalog: MODEL_CATALOG,
-      hasGeminiKey: Boolean(activeKey),
-      hasEnvGeminiKey: Boolean(envKey),
-      hasCustomKey: Boolean(customKey),
-      hasLivePath: hasLiveCredentials(),
+      hasGeminiKey: liveReady,
+      hasProxyGemini: proxyConfigured,
+      hasEnvGeminiKey: proxyConfigured,
+      hasCustomKey: false,
+      hasLivePath: liveReady,
       lastRun: Object.assign({}, lastRunStatus),
       activeTargetLabel: EXCLUSIVE_MODEL_LABEL,
       modelId: EXCLUSIVE_MODEL_ID

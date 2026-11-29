@@ -1,0 +1,115 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+
+const utils = require("../api/_utils");
+const geminiHandler = require("../api/gemini");
+const trafficHandler = require("../api/traffic");
+const geocodeHandler = require("../api/geocode");
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: null,
+    setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; }
+  };
+}
+
+describe("Serverless API proxy security utilities", () => {
+  it("enforces same-host Origin and Referer checks", () => {
+    assert.equal(utils.isAllowedOrigin({ headers: { host: "vayuwise.vercel.app", origin: "https://vayuwise.vercel.app" } }), true);
+    assert.equal(utils.isAllowedOrigin({ headers: { host: "vayuwise.vercel.app", origin: "https://evil.example.com" } }), false);
+    assert.equal(utils.isAllowedOrigin({ headers: { host: "vayuwise.vercel.app", referer: "https://evil.example.com/attack" } }), false);
+    assert.equal(utils.isAllowedOrigin({ headers: { host: "vayuwise.vercel.app", origin: "not a url" } }), false);
+  });
+
+  it("validates geographic coordinates strictly within WGS84 bounds", () => {
+    assert.equal(utils.isValidCoords(28.6139, 77.2090), true);
+    assert.equal(utils.isValidCoords(-90, 180), true);
+    assert.equal(utils.isValidCoords(91, 77), false);
+    assert.equal(utils.isValidCoords(28, 181), false);
+    assert.equal(utils.isValidCoords(NaN, 77), false);
+  });
+
+  it("strips ASCII control characters and limits length in text queries", () => {
+    assert.equal(utils.sanitizeTextInput("  hello\u0000world\u0007  ", 20), "helloworld");
+    assert.equal(utils.sanitizeTextInput("abcdef", 3), "abc");
+  });
+});
+
+describe("API proxy handlers", () => {
+  it("blocks cross-origin requests with 403 across all handlers", async () => {
+    for (const handler of [geminiHandler, trafficHandler, geocodeHandler]) {
+      const res = createMockRes();
+      await handler({ method: "GET", headers: { host: "vayuwise.vercel.app", origin: "https://attacker.tld" }, query: {} }, res);
+      assert.equal(res.statusCode, 403);
+      assert.equal(res.headers["cache-control"], "no-store");
+      assert.equal(res.headers["x-content-type-options"], "nosniff");
+      assert.equal(res.headers["x-frame-options"], "DENY");
+    }
+  });
+
+  it("rejects disallowed HTTP methods cleanly", async () => {
+    const resGemini = createMockRes();
+    await geminiHandler({ method: "DELETE", headers: { host: "localhost" } }, resGemini);
+    assert.equal(resGemini.statusCode, 405);
+
+    const resTraffic = createMockRes();
+    await trafficHandler({ method: "POST", headers: { host: "localhost" }, query: {} }, resTraffic);
+    assert.equal(resTraffic.statusCode, 405);
+
+    const resGeocode = createMockRes();
+    await geocodeHandler({ method: "POST", headers: { host: "localhost" }, query: {} }, resGeocode);
+    assert.equal(resGeocode.statusCode, 405);
+  });
+
+  it("validates Gemini payload bounds and unconfigured server state", async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const resGet = createMockRes();
+      await geminiHandler({ method: "GET", headers: { host: "localhost" } }, resGet);
+      assert.equal(resGet.statusCode, 200);
+      assert.equal(resGet.body.configured, false);
+
+      process.env.GEMINI_API_KEY = "dummy-server-key";
+      const resBad = createMockRes();
+      await geminiHandler({
+        method: "POST",
+        headers: { host: "localhost" },
+        body: { systemInstruction: "sys", userPrompt: "x".repeat(20001) }
+      }, resBad);
+      assert.equal(resBad.statusCode, 400);
+    } finally {
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
+  it("validates Traffic & Geocode coordinates cleanly", async () => {
+    const prevTt = process.env.TOMTOM_API_KEY;
+    const prevGm = process.env.GOOGLE_MAPS_API_KEY;
+    process.env.TOMTOM_API_KEY = "dummy-tt";
+    process.env.GOOGLE_MAPS_API_KEY = "dummy-gm";
+    try {
+      const resBadPoint = createMockRes();
+      await trafficHandler({ method: "GET", headers: { host: "localhost" }, query: { point: "95.0,77.0" } }, resBadPoint);
+      assert.equal(resBadPoint.statusCode, 400);
+
+      const resBadGeo = createMockRes();
+      await geocodeHandler({ method: "GET", headers: { host: "localhost" }, query: { mode: "reverse", lat: "200", lon: "77" } }, resBadGeo);
+      assert.equal(resBadGeo.statusCode, 400);
+
+      const resBadMode = createMockRes();
+      await geocodeHandler({ method: "GET", headers: { host: "localhost" }, query: { mode: "admin" } }, resBadMode);
+      assert.equal(resBadMode.statusCode, 400);
+    } finally {
+      if (prevTt === undefined) delete process.env.TOMTOM_API_KEY;
+      else process.env.TOMTOM_API_KEY = prevTt;
+      if (prevGm === undefined) delete process.env.GOOGLE_MAPS_API_KEY;
+      else process.env.GOOGLE_MAPS_API_KEY = prevGm;
+    }
+  });
+});

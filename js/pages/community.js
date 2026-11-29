@@ -143,13 +143,24 @@
     ctx.closePath();
   }
 
+  function esc(str) {
+    return window.VAYU_UI && window.VAYU_UI.escapeHtml
+      ? window.VAYU_UI.escapeHtml(str)
+      : String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+  }
+
   function openNeighborhoodDialog(city, state, triggerEl, onUpdated) {
     if (!window.VAYU_UI) return;
     const { saveState } = window.VAYU_STATE;
     const listHtml = city.neighborhoods
       .map(function (nb) {
         const active = (state.selectedNeighborhood || "All") === nb;
-        return `<button type="button" data-nb="${nb}" class="dlg-nb-btn w-full text-left px-4 py-2.5 rounded-xl font-body-md text-body-md transition-colors ${active ? "bg-secondary-container text-on-secondary-container font-semibold" : "bg-surface-container-low/70 hover:bg-surface-container-low text-on-surface"}">${nb}</button>`;
+        return `<button type="button" data-nb="${esc(nb)}" class="dlg-nb-btn w-full text-left px-4 py-2.5 rounded-xl font-body-md text-body-md transition-colors ${active ? "bg-secondary-container text-on-secondary-container font-semibold" : "bg-surface-container-low/70 hover:bg-surface-container-low text-on-surface"}">${esc(nb)}</button>`;
       })
       .join("");
 
@@ -182,15 +193,15 @@
       subtitle: `${pledge.location} · ${pledge.badge}`,
       returnFocusTo: triggerEl,
       bodyHtml: `
-        <p class="font-body-md text-body-md text-on-surface leading-relaxed">${pledge.description}</p>
+        <p class="font-body-md text-body-md text-on-surface leading-relaxed">${esc(pledge.description)}</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div class="p-3.5 rounded-xl bg-surface-container-low">
             <span class="font-label-sm text-[11px] text-on-surface-variant block">Expected Impact</span>
-            <strong class="font-label-md text-secondary">${pledge.impactText}</strong>
+            <strong class="font-label-md text-secondary">${esc(pledge.impactText)}</strong>
           </div>
           <div class="p-3.5 rounded-xl bg-surface-container-low">
             <span class="font-label-sm text-[11px] text-on-surface-variant block">Community Goal</span>
-            <strong class="font-label-md text-on-surface">${pledge.target}</strong>
+            <strong class="font-label-md text-on-surface">${esc(pledge.target)}</strong>
           </div>
         </div>
       `,
@@ -219,22 +230,22 @@
       <div class="bg-surface rounded-xl p-5 flex flex-col gap-3 border border-outline-variant/50">
         <div class="flex items-center justify-between">
           <span class="font-label-sm text-[11px] uppercase tracking-wider font-extrabold text-secondary">VAYUWISE • SMOG BRIEF</span>
-          <span class="font-label-sm text-label-sm text-on-surface-variant">${city.shortName} · Today</span>
+          <span class="font-label-sm text-label-sm text-on-surface-variant">${esc(city.shortName)} · Today</span>
         </div>
         <div class="bg-surface-container-lowest p-4 rounded-xl">
-          <span class="font-label-sm text-[11px] uppercase font-bold text-secondary block">${t.alertTag}</span>
+          <span class="font-label-sm text-[11px] uppercase font-bold text-secondary block">${esc(t.alertTag)}</span>
           <div class="flex items-baseline gap-2 mt-1">
-            <span class="font-headline-lg text-[2rem] font-extrabold text-on-surface tabular-nums">AQI ${t.aqi != null ? t.aqi : "—"}</span>
-            <span class="font-label-md font-bold text-on-surface-variant uppercase">${t.category}</span>
+            <span class="font-headline-lg text-[2rem] font-extrabold text-on-surface tabular-nums">AQI ${t.aqi != null ? esc(t.aqi) : "—"}</span>
+            <span class="font-label-md font-bold text-on-surface-variant uppercase">${esc(t.category)}</span>
           </div>
-          <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">${t.categoryDesc}</p>
+          <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">${esc(t.categoryDesc)}</p>
         </div>
         <div class="bg-secondary-container/35 p-3.5 rounded-xl">
           <span class="font-label-sm text-[11px] font-bold text-on-secondary-container uppercase block">Safest Outdoor Window</span>
-          <span class="font-headline-sm font-bold text-on-surface tabular-nums">${t.cleanWindowRange} (AQI ${t.cleanWindowAqi})</span>
+          <span class="font-headline-sm font-bold text-on-surface tabular-nums">${esc(t.cleanWindowRange)} (AQI ${esc(t.cleanWindowAqi)})</span>
         </div>
         <div class="text-body-sm text-on-surface space-y-1.5 pt-1">
-          <div>1. Keep windows sealed until ${t.cleanWindowRange.split("–")[0].trim()}.</div>
+          <div>1. Keep windows sealed until ${esc(t.cleanWindowRange.split("–")[0].trim())}.</div>
           <div>2. Wet-mop living areas; avoid dry sweeping &amp; incense burning.</div>
           <div>3. Mandatory N95 for morning commutes &amp; school runs.</div>
         </div>
@@ -470,14 +481,14 @@
         return `
           <div class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-sm justify-between">
             <div class="flex items-start justify-between gap-2">
-              <span class="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">${p.category}</span>
-              <button type="button" data-pledge-id="${p.id}" class="join-pledge-btn px-3 py-1 rounded-full font-label-sm text-[11px] font-semibold transition-colors ${joined ? "bg-secondary text-on-secondary" : "bg-surface-container-low text-on-surface hover:bg-surface-container"}">
+              <span class="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">${esc(p.category)}</span>
+              <button type="button" data-pledge-id="${esc(p.id)}" class="join-pledge-btn px-3 py-1 rounded-full font-label-sm text-[11px] font-semibold transition-colors ${joined ? "bg-secondary text-on-secondary" : "bg-surface-container-low text-on-surface hover:bg-surface-container"}">
                 ${joined ? "Joined ✓" : "+ Join"}
               </button>
             </div>
-            <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface leading-snug">${p.title}</h2>
-            <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">${p.impactText} · ${p.target}</p>
-            <button type="button" data-pledge-detail="${p.id}" class="pledge-detail-btn inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary hover:underline mt-auto pt-1 self-start">
+            <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface leading-snug">${esc(p.title)}</h2>
+            <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">${esc(p.impactText)} · ${esc(p.target)}</p>
+            <button type="button" data-pledge-detail="${esc(p.id)}" class="pledge-detail-btn inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary hover:underline mt-auto pt-1 self-start">
               <span>View Campaign Details</span>
               <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
             </button>
@@ -496,7 +507,7 @@
                 Community Clean-Air
               </h1>
               <p class="font-body-md text-body-md text-on-surface-variant">
-                ${userJoinedCount} joined pledge${userJoinedCount === 1 ? "" : "s"} · ${city.shortName} local mitigation campaigns
+                ${userJoinedCount} joined pledge${userJoinedCount === 1 ? "" : "s"} · ${esc(city.shortName)} local mitigation campaigns
               </p>
             </div>
           </div>
@@ -517,7 +528,7 @@
 
           <button id="community-neighborhood-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 font-label-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-low">
             <span class="material-symbols-outlined text-[16px] text-secondary">location_on</span>
-            <span>${selectedNeighborhoodLabel}</span>
+            <span>${esc(selectedNeighborhoodLabel)}</span>
           </button>
         </div>
 

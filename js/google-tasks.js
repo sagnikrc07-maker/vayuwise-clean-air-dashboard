@@ -2,12 +2,19 @@
   "use strict";
 
   const TASKS_BASE = "https://tasks.googleapis.com/tasks/v1";
-  const TOKEN_SESSION_KEY = "vayuwise_gtasks_token_v1";
+  const LEGACY_TOKEN_SESSION_KEY = "vayuwise_gtasks_token_v1";
   const SYNC_CACHE_KEY = "vayuwise_gtasks_synced_v1";
   const TASKLIST_ID_KEY = "vayuwise_gtasks_listid_v1";
   const DEFAULT_LIST_TITLE = "VayuWise Alerts";
+  const REQUEST_TIMEOUT_MS = 8000;
 
   let autoSyncInFlight = false;
+  // Keep OAuth bearer token strictly in memory (never persisted in localStorage/sessionStorage)
+  let memoryToken = null;
+
+  try {
+    window.sessionStorage.removeItem(LEGACY_TOKEN_SESSION_KEY);
+  } catch (e) {}
 
   function todayDateKey() {
     const d = new Date();
@@ -22,31 +29,21 @@
   }
 
   function loadTokenObj() {
-    try {
-      const raw = window.sessionStorage.getItem(TOKEN_SESSION_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.accessToken) return null;
-      if (parsed.expiresAt && Date.now() >= parsed.expiresAt) {
-        window.sessionStorage.removeItem(TOKEN_SESSION_KEY);
-        return null;
-      }
-      return parsed;
-    } catch (e) {
+    if (!memoryToken || !memoryToken.accessToken) return null;
+    if (memoryToken.expiresAt && Date.now() >= memoryToken.expiresAt) {
+      memoryToken = null;
       return null;
     }
+    return memoryToken;
   }
 
   function setSessionToken(accessToken, email, ttlMs) {
     if (!accessToken || !String(accessToken).trim()) return false;
-    const obj = {
+    memoryToken = {
       accessToken: String(accessToken).trim(),
       email: email || "",
       expiresAt: Date.now() + (ttlMs || 50 * 60 * 1000)
     };
-    try {
-      window.sessionStorage.setItem(TOKEN_SESSION_KEY, JSON.stringify(obj));
-    } catch (e) {}
     return true;
   }
 
@@ -69,7 +66,8 @@
   function clearSessionToken() {
     try {
       const scopedListKey = getScopedTaskListKey();
-      window.sessionStorage.removeItem(TOKEN_SESSION_KEY);
+      memoryToken = null;
+      window.sessionStorage.removeItem(LEGACY_TOKEN_SESSION_KEY);
       window.localStorage.removeItem(TASKLIST_ID_KEY);
       window.localStorage.removeItem(scopedListKey);
     } catch (e) {}
@@ -149,22 +147,29 @@
       throw err;
     }
 
-    const res = await fetch(`${TASKS_BASE}${path}`, {
-      method: method || "GET",
-      headers: Object.assign(
-        { Authorization: `Bearer ${token}` },
-        bodyObj ? { "Content-Type": "application/json" } : {}
-      ),
-      body: bodyObj ? JSON.stringify(bodyObj) : undefined
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${TASKS_BASE}${path}`, {
+        method: method || "GET",
+        signal: controller.signal,
+        headers: Object.assign(
+          { Authorization: `Bearer ${token}` },
+          bodyObj ? { "Content-Type": "application/json" } : {}
+        ),
+        body: bodyObj ? JSON.stringify(bodyObj) : undefined
+      });
 
-    const text = await res.text().catch(function () { return ""; });
-    if (!res.ok) {
-      const err = new Error(formatApiError(res.status, text));
-      err.status = res.status;
-      throw err;
+      const text = await res.text().catch(function () { return ""; });
+      if (!res.ok) {
+        const err = new Error(formatApiError(res.status, text));
+        err.status = res.status;
+        throw err;
+      }
+      return text ? JSON.parse(text) : {};
+    } finally {
+      clearTimeout(timer);
     }
-    return text ? JSON.parse(text) : {};
   }
 
   async function ensureVayuTaskList() {

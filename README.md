@@ -1,56 +1,105 @@
 # VayuWise — Atmospheric Intelligence & Clean-Air Dashboard
 
-VayuWise is a minimalist, progressive-disclosure air quality intelligence web application built around live hyper-local telemetry, conversational smog guidance powered by **Gemini 4 Hydrogen**, and personalized daily clean-air planning.
+VayuWise is an atmospheric intelligence and personal clean-air decision support web application designed for urban households experiencing seasonal smog, high particulate loads (`PM2.5`, `PM10`, `NO₂`), and diurnal temperature inversions.
 
 ---
 
-## How It Works
+## Chosen Vertical
 
-1. **First-Visit Detection & Live Location Resolution:**
-   - On first launch, VayuWise presents the Welcome Gate (`#auth`) over an ambient drifting-sky canvas while requesting browser geolocation in the background (`navigator.geolocation.getCurrentPosition`).
-   - Coordinates are reverse-geocoded (Google Maps Geocoding API when configured, with BigDataCloud and OpenStreetMap Nominatim fallbacks) to fetch live air quality and meteorological telemetry from **Open-Meteo** (`us_aqi`, `PM2.5`, `PM10`, `NO₂`, `CO`, `O₃`, `SO₂`, wind speed, temperature, humidity, boundary-layer height, and 24-hour hourly forecasts).
-   - If location access is denied or unavailable, VayuWise falls back seamlessly to **New Delhi** (or lets users switch across 11 preset Indian metro stations at any time). Returning visitors skip the gate and load straight into `#dashboard`.
+**Environmental HealthTech, Urban Climate Resilience & Personal Exposure Intelligence**
 
-2. **Guest Mode vs. Google Personalization Branching:**
-   - **Continue as Guest:** Routes immediately to the minimal dashboard with general city-wide air advisories, standard US AQI / WHO thresholds, and zero login friction.
-   - **Sign in with Google (`Firebase Auth`):** Loads an existing cloud profile directly to `#dashboard`, or walks first-time users through a 4-step **Personalization Wizard** (`#onboarding`) covering:
-     1. Household size, children `<12` / seniors `60+`, daily electricity tier, and high-load appliances.
-     2. Fuel consumption, fuel types, commute modes, and commute time windows.
-     3. Regular outdoor routines and preferred outdoor time window.
-     4. Respiratory & smog sensitivities (`Asthma / Wheezing`, allergies, `Sinusitis`, `COPD`, etc.).
-
-3. **Progressive-Disclosure Architecture & Sync:**
-   - Primary screens surface only essential status signals and clear actions, moving detailed breakdowns into responsive desktop dialogs / mobile bottom sheets and sub-screens with breadcrumbs and browser Back-button history support.
-   - State (`localStorage` + Cloud Firestore sync when signed in) persists settings, completed habits, chat transcripts, joined pledges, and saved custom plans—automatically re-evaluating active plans whenever you switch cities or refresh telemetry.
+Urban air-quality tools typically stop at showing a single static AQI number. VayuWise operates specifically in the preventive environmental-health vertical—translating live pollutant concentrations, planetary boundary-layer mixing, corridor traffic emissions, and individual household sensitivities into concrete scheduling, route selection, and indoor mitigation actions.
 
 ---
 
-## Features
+## Approach and Logic
 
-### 1. Minimalist Dashboard (`#dashboard`)
-- **Persistent Capsule Navigation Bar:** Always anchored cleanly at the top of every app window with three capsule links—**Impact Tracker** (`#impact-tracker`), **Suggestive Routines & Hacks** (`#action-plan`), and **My Footprint & Profile** (`#household-profile`)—paired with a top-right **Settings** gear button next to the menu drawer and a floating bottom-right VayuWise icon button launching **Smog Copilot** (`#ai-assistant`).
-- **Color-Coded Live AQI Hero Card:** Displays the live US AQI readout, category severity badge, single-line neighborhood advisory, and 0–500 segmented scale pointer layered over tier-matched atmospheric CSS/SVG animations (*Good*, *Moderate*, *Sensitive*, *Unhealthy*, *Very Unhealthy*, and *Hazardous*).
-- **Full-Content Telemetry Sections Directly Below the Hero (`#dashboard`):**
-  - **24h Forecast (Landscape):** Full-width interactive hourly dispersion chart highlighting the cleanest 3-hour outdoor window and clickable hour-by-hour AQI inspection (`#dashboard/forecast` expanded view included).
-  - **Traffic & Details (Side-by-Side):** Tracks real-time congestion, speed, and tailpipe `NO₂/CO` corridor metrics with an instant **Reload** icon button, 11-city live comparison modal, and an inline **Location or Route (`Start → End`)** checker powered by TomTom Live Traffic Flow / OpenStreetMap Nominatim + Open-Meteo.
-  - **Pollutant Details (Side-by-Side):** Displays live `PM2.5`, `PM10`, `NO₂`, `CO`, `O₃`, `SO₂`, wind, temperature/humidity, indoor infiltration risk, and an automated **Gemini 4 Hydrogen** plain-English air brief.
+1. **Diurnal Dispersion & Clean-Window Logic:**
+   - Rather than treating an entire day as uniformly unsafe or safe, VayuWise pulls 24-hour hourly Open-Meteo `us_aqi`, `PM2.5`, boundary-layer height, and wind speed series (`js/live-telemetry.js`).
+   - It scans daytime thermal-mixing hours (9 AM – 5 PM) to isolate the lowest-AQI 3-hour contiguous clean-air pocket for cross-ventilation, errands, and exercise.
+   - Where an hourly feed omits `us_aqi`, `computeUsAqiFromPm25` derives AQI deterministically using official US EPA 7-tier PM2.5 concentration breakpoints.
 
-### 2. Custom Plan & Route AQI Advisor
-- **Compact Main-Screen Trigger:** Houses only a **`+ Add Custom Plan`** pill button (and a single color-coded status chip once saved, such as `Evening Walk · 6:00 PM · Avoid Both`) directly below the hero card.
-- **Stage 1 — Timing & Air Check:** Quick-fill activity chips (`Evening Walk`, `Morning Run`, `Cycling`, `Commute`, `Kids Park`), free-text input, start time picker, and duration pills evaluate forecasted hourly AQI (`PM2.5`, `PM10`, `NO₂`, wind dispersion) and return a plain-English verdict (`Breathable`, `Caution`, or `Dense Pollution — Avoid This Time`) naming cleaner windows when needed.
-- **Stage 2 — Route Breathability Check:** Inline follow-up prompts for a park, road, landmark, or `Start → End` route, geocodes points via Google Maps or OpenStreetMap Nominatim, batch-samples AQI and roadside `NO₂` exposure across Start/Midpoint/End segments, and advises explicitly whether to **avoid the route**, **avoid the timing**, or **avoid both** (with indoor-swap or N95 guidance).
-- **Sensitivity & Plan Management:** Tightens avoidance thresholds from `AQI 150+` down to `AQI 100+` for signed-in profiles with saved respiratory conditions, children `<12`, or seniors `60+`, and lets users edit, re-check, or delete today's plans inside the modal.
+2. **Household Sensitivity Calibration (`js/recommendations.js`, `js/custom-plan-advisor.js`):**
+   - Authenticated users complete a 4-step household footprint profile (`#onboarding`) capturing family size, children `<12`, seniors `60+`, electricity/fuel consumption, commute modes, outdoor routines, and respiratory conditions (`Asthma`, `COPD`, allergies, `Sinusitis`).
+   - Outdoor timing and route avoidance logic tightens alert thresholds dynamically from `AQI 150+` down to `AQI 100+` when sensitive age groups or respiratory conditions are saved, while calculating PM2.5 and `CO₂e` savings based on actual appliance/commute mix.
 
-### 3. Gemini 4 Hydrogen AI Engine (`#ai-assistant` & `#action-plan/ai-suggestions`)
-- Exclusively integrates **`gemini-4-hydrogen`** (`Gemini 4 Hydrogen`) with structured JSON parsing, automatic transient-error retries, and deterministic telemetry fallbacks when offline or rate-limited:
-  - **Smog Copilot (`#ai-assistant`):** Environmental Q&A grounded in live AQI telemetry and user context (viewable via *View Sent Context*), returning 3-step protocols, quantified direct impact, copy-to-clipboard, and 1-click `+ Add to Today's Plan`.
-  - **AI Suggestion Plans (`#action-plan/ai-suggestions`):** Generates 3 custom household actions (*Indoor Hack*, *Low-Emission Routine*, and *Clean Alternative*) tailored to an optional user focus query.
+3. **Multi-Source Traffic & Route Breathability Telemetry:**
+   - Corridor congestion and speed combine live `NO₂`/`CO` pollutant ratios with IST rush-hour curves by default, upgrading automatically to live road flow telemetry when `/api/traffic` (TomTom) and `/api/geocode` (Google Maps) server proxies are enabled, with OpenStreetMap Nominatim and BigDataCloud fallbacks for zero-config reliability.
+   - `forwardGeocodePlace` caches recent resolved queries (`<= 60` entries) and uses `8s` `AbortController` timeouts across all upstream requests.
 
-### 4. Action Plan (`#action-plan`), Impact Tracker (`#impact-tracker`) & Community Hub (`#community`)
-- **Suggestive Routines & Hacks (`#action-plan`):** Time-blocked daily tasks (`#action-plan/schedule`), category filters (*All*, *Indoor Hacks*, *Routines*, *Alternatives*), custom plan creation, completion ring, and curated **Articles & Guides** with an interactive guide reader directly underneath.
-- **Impact Tracker (`#impact-tracker`):** Date-range filters (*Today*, *This Week*, *This Month*), CO₂e and petrol-km offset KPIs, **Outdoor vs. Indoor Exposure SVG Chart** (`#impact-tracker/chart`), **Completed Actions Ledger** (`#impact-tracker/ledger`), and EPA/WHO calculation methodology dialog.
-- **Community Clean-Air (`#community`):** Locality campaign filters, joinable mitigation pledges, **Collective Impact Simulator** (`#community/simulator`), and downloadable 900×1120 shareable **PNG Smog Brief** export.
+4. **Dual-Layer AI Guidance (`Gemini 4 Hydrogen` + Deterministic Telemetry Protocol):**
+   - `js/ai-engine.js` invokes `gemini-4-hydrogen` strictly through the same-origin `/api/gemini` serverless proxy when configured on the host, returning structured JSON advisories (`Smog Copilot`) and 3-category plans (`#action-plan/ai-suggestions`).
+   - Whenever offline, rate-limited, or hosted without server API keys, VayuWise falls back cleanly to its deterministic **Telemetry Protocol** grounded in live readings and user profile variables.
 
-### 5. Adaptive UI, Motion & Settings (`#settings`)
-- **Editorial Motion & Surface Design:** Drifting atmospheric mist canvas, hollow outline watermark headers on hero & sub-screens, dark obsidian hover curtain sweeps with cursor-tracked radial spotlighting, and diagonal `↗` micro-motion (respecting `prefers-reduced-motion: reduce`).
-- **Light / Dark Theme & Controls (`#settings`):** Instant theme switching (`Neutral Light` and `Dark Charcoal`), unit preferences (`µg/m³`), customizable AQI alert thresholds (`AQI 100+` to `400+`), Severe Winter Smog simulation toggle, and **Google Tasks API (`tasks.googleapis.com`) Notification Sync** for smog threshold alerts, clean-window reminders, morning digests, and custom plan advisories (`VayuWise Alerts` task list).
+5. **Security & Isolation Model:**
+   - **No Private Secrets in Browser Assets:** `GEMINI_API_KEY`, `TOMTOM_API_KEY`, and `GOOGLE_MAPS_API_KEY` stay strictly on the server inside `/api/*` proxies (`scripts/vercel-build.js` emits only public Firebase client config and non-secret boolean `VAYU_PROXY_CAPS` flags; Google Tasks OAuth bearer tokens live strictly in closure memory, never Web Storage).
+   - **Per-Account Cloud & Local Isolation:** Cloud Firestore (`firestore.rules`) restricts `vayuwise_households/{householdId}` read/write access strictly to `request.auth != null && householdId == 'user_' + request.auth.uid`, backed by local UID-scoped snapshot buckets in `js/state.js`.
+   - **XSS & Prototype-Pollution Defense:** All user/external strings pass through `VAYU_UI.escapeHtml`, image/link URLs pass strict protocol allowlists (`https:` / `assets/` / `#`), JSON hydration strips `__proto__` / `constructor` / `prototype` keys and bounds stored arrays, and `vercel.json` enforces strict CSP (no inline scripts) and transport/frame security headers.
+
+---
+
+## How the Solution Works
+
+```text
+Browser Client (index.html + modular css/ & js/)
+  ├── Boot & Pre-Paint Theme Guard (js/boot.js, css/styles.css)
+  ├── Telemetry Layer (js/live-telemetry.js) ──> Open-Meteo AQ/Weather + Nominatim
+  │                                            └── Optional same-origin /api/traffic & /api/geocode
+  ├── AI Engine (js/ai-engine.js) ─────────────> /api/gemini (Gemini 4 Hydrogen) or Telemetry Protocol
+  ├── State & Sync (js/state.js, js/firebase-db.js) ──> Per-UID Local Snapshots + Cloud Firestore
+  └── Feature Views (js/pages/*) ──────────────> Dashboard, Custom Plan & Route Advisor, Routines,
+                                                 Impact Tracker, Smog Copilot, Community Hub, Settings
+```
+
+1. **First-Visit Detection & Auth/Guest Branching (`#auth`, `#onboarding`):**
+   - Requests browser geolocation in the background (falling back gracefully to New Delhi / 11 metro stations) while letting first-time visitors either **Continue as Guest** or **Sign in with Google** (`Firebase Auth`) for the 4-step household wizard and cross-device Firestore sync.
+2. **Core Command Center (`#dashboard`):**
+   - Displays the color-coded live **AQI Hero Card** over atmospheric condition animations, compact `+ Add Custom Plan` advisor pill, full-width **24h Forecast** dispersion chart highlighting the clean window, side-by-side **Traffic & Details** (with instant reload and `Start → End` corridor route checker) and **Pollutant Details** (`PM2.5`, `PM10`, `NO₂`, `CO`, `O₃`, `SO₂`, wind, infiltration risk, AI plain-English brief).
+3. **Custom Plan & Route AQI Advisor (`js/custom-plan-advisor.js`):**
+   - Evaluates an activity's start time and duration against hourly pollution forecasts, optionally geocodes and samples Start/Midpoint/End points along a user route, and outputs an explicit verdict (`Breathable`, `Caution`, `Avoid Timing`, `Avoid Route`, or `Avoid Both`).
+4. **Actionable Mitigation & Tracking (`#action-plan`, `#impact-tracker`, `#community`, `#ai-assistant`, `#settings`):**
+   - **Suggestive Routines & Hacks (`#action-plan`):** Priority time-blocked tasks, AI plan generator, custom tasks, and tailored **Articles & Guides**.
+   - **Impact Tracker (`#impact-tracker`):** Daily/weekly/monthly `PM2.5`, `CO₂e`, and petrol-offset KPIs backed by an `O(1)` completion ledger and Outdoor vs. Indoor exposure SVG trend chart.
+   - **Smog Copilot (`#ai-assistant`):** Context-aware Q&A with transparent *View Sent Context*, 3-step mitigation protocols, and 1-click plan insertion.
+   - **Community & Notifications (`#community`, `#settings`):** Neighborhood impact simulator, 9:16 PNG smog brief export, custom AQI alert thresholds, and optional Google Tasks alert sync.
+
+---
+
+## Assumptions Made
+
+- **Regional Focus & Preset Stations:** Built-in fallback monitoring stations and corridor emission curves are calibrated primarily for 11 major Indian metropolitan areas (Delhi NCR, Gurugram, Mumbai, Bengaluru, Hyderabad, Chennai, Kolkata, Pune, Ahmedabad, Jaipur, Lucknow), though GPS detection and route checking operate globally where Open-Meteo/Nominatim coverage exists.
+- **US EPA AQI Scale:** All AQI scores and category bands standardize on the US EPA `0–500` AQI breakpoints so cross-city and hourly forecasts remain comparable across sources.
+- **Traffic Proxy Estimation Without Paid Flow Keys:** When `TOMTOM_API_KEY` is not configured in Vercel environment variables, arterial speeds and congestion indices are estimated from live Open-Meteo roadside `NO₂`/`CO` concentrations weighted by IST peak hours and OSM road classes (`arterial`, `local`, `park`).
+- **WHO/EPA Impact Constants:** Estimated indoor PM2.5 reduction percentages, `CO₂e` savings, and fuel-equivalent offsets use generalized residential exposure and transport baseline factors calibrated to household appliances and commute choices rather than physical indoor air sensors.
+- **Telemetry Freshness & Caching:** City-level air quality and weather telemetry assume a `10-minute` freshness window (`CACHE_TTL_MS`), balancing live responsiveness with upstream rate limits.
+- **Hosting Runtime Capabilities:** Static-only hosts (such as GitHub Pages or `file://`) run client-side Open-Meteo, Nominatim, Firebase Auth/Firestore, and the deterministic Telemetry Protocol, while `/api/gemini`, `/api/traffic`, and `/api/geocode` require Node/Vercel serverless execution with environment variables configured (`GEMINI_API_KEY`, `TOMTOM_API_KEY`, `GOOGLE_MAPS_API_KEY`).
+
+---
+
+## Project Structure & Testing
+
+```text
+├── api/                     # Vercel serverless proxies (_utils.js, gemini.js, traffic.js, geocode.js)
+├── assets/                  # App icons & favicon
+├── css/                     # Extracted design-system stylesheets (styles.css)
+├── js/                      # Client boot, Tailwind config, state, telemetry, AI, UI & route modules
+├── scripts/                 # Vercel build config generator (vercel-build.js)
+├── tests/                   # Automated syntax, security, API proxy & unit test suite
+├── .github/workflows/       # GitHub Actions CI tests & Pages deploy workflows
+├── firestore.rules          # Strict per-UID Firebase Firestore access control rules
+├── vercel.json              # Static headers + Content-Security-Policy (no unsafe-inline scripts)
+└── package.json             # Zero-dependency test & build scripts
+```
+
+### Running Tests Locally / CI
+
+```bash
+# Run syntax checks and all unit/security tests (Node.js >= 18)
+npm test
+```
+
+### Deploying to Vercel
+
+1. Set server-only keys in **Vercel Project Environment Variables**: `GEMINI_API_KEY`, `TOMTOM_API_KEY`, `GOOGLE_MAPS_API_KEY`.
+2. Set public Firebase client config variables: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`, `FIREBASE_MEASUREMENT_ID`.
+3. Deploy `firestore.rules` to Firebase (`firebase deploy --only firestore:rules`). `scripts/vercel-build.js` automatically generates `js/firebase-config.local.js` at build time without exposing server secrets.

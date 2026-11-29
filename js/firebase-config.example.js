@@ -9,7 +9,8 @@ window.VAYU_FIREBASE_CONFIG = {
   appId: "YOUR_APP_ID",
   measurementId: "YOUR_MEASUREMENT_ID"
 };
-window.VAYU_MAPS_API_KEY = "";
-window.VAYU_AI_CONFIG = {
-  geminiApiKey: ""
+window.VAYU_PROXY_CAPS = {
+  gemini: false,
+  maps: false,
+  tomtom: false
 };

@@ -54,18 +54,23 @@
           <text x="38" y="196">50</text>
         </g>
         <g class="fill-current text-on-surface-variant font-label-sm text-label-sm" text-anchor="middle">
-          ${rangeObj.xLabels.map(function (lbl, idx) { return `<text x="${xs[idx]}" y="232">${lbl}</text>`; }).join("")}
+          ${rangeObj.xLabels.map(function (lbl, idx) {
+            const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
+            return `<text x="${xs[idx]}" y="232">${esc(lbl)}</text>`;
+          }).join("")}
         </g>
         <polyline class="text-error" fill="none" points="${outdoorPointsStr}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></polyline>
         <g class="fill-current text-error">
           ${outdoorCoords.map(function (p, idx) {
-      return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${rangeObj.xLabels[idx]} Outdoor: ${p.val} µg/m³</title></circle>`;
+      const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
+      return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${esc(rangeObj.xLabels[idx])} Outdoor: ${p.val} µg/m³</title></circle>`;
     }).join("")}
         </g>
         <polyline class="text-secondary" fill="none" points="${indoorPointsStr}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></polyline>
         <g class="fill-current text-secondary">
           ${indoorCoords.map(function (p, idx) {
-      return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${rangeObj.xLabels[idx]} Indoor: ${p.val} µg/m³</title></circle>`;
+      const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
+      return `<circle class="impact-pt cursor-pointer" data-idx="${idx}" cx="${p.x}" cy="${p.y}" r="4.5"><title>${esc(rangeObj.xLabels[idx])} Indoor: ${p.val} µg/m³</title></circle>`;
     }).join("")}
         </g>
         ${annotationsHtml}
@@ -198,14 +203,15 @@
   }
 
   function renderLedgerSubScreen(container, ledgerRows, rangeKey) {
+    const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
     const rowsHtml = ledgerRows.length > 0
       ? ledgerRows.map(function (row) {
         return `
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center px-4 py-3 rounded-xl bg-surface-container-low/60">
-              <div class="sm:col-span-2 font-body-sm text-body-sm text-on-surface-variant">${row.date}</div>
-              <div class="sm:col-span-5 font-body-sm text-body-sm font-medium text-on-surface">${row.action}</div>
-              <div class="sm:col-span-2"><span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] bg-surface-container text-on-surface-variant">${row.category}</span></div>
-              <div class="sm:col-span-3 sm:text-right"><span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] bg-secondary-container text-on-secondary-container">${row.impact}</span></div>
+              <div class="sm:col-span-2 font-body-sm text-body-sm text-on-surface-variant">${esc(row.date)}</div>
+              <div class="sm:col-span-5 font-body-sm text-body-sm font-medium text-on-surface">${esc(row.action)}</div>
+              <div class="sm:col-span-2"><span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] bg-surface-container text-on-surface-variant">${esc(row.category)}</span></div>
+              <div class="sm:col-span-3 sm:text-right"><span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] bg-secondary-container text-on-secondary-container">${esc(row.impact)}</span></div>
             </div>
           `;
       }).join("")
@@ -238,7 +244,7 @@
     const container = document.getElementById("page-impact-tracker");
     if (!container) return;
 
-    const { state, getCity, getTelemetry, isActionDone, saveState } = window.VAYU_STATE;
+    const { state, getCity, getTelemetry, saveState } = window.VAYU_STATE;
     const city = getCity();
     const t = getTelemetry();
     const rangeKey = state.impactRange || "today";
@@ -246,7 +252,8 @@
       ? window.VAYU_RECO.getTailoredActions(city, t, state.profile)
       : window.VAYU_DATA.ACTION_PLAN_ITEMS;
     const allItems = baseItems.concat(state.customActions || []);
-    const doneItems = allItems.filter(function (item) { return isActionDone(item.id); });
+    const doneSet = new Set(Array.isArray(state.doneActionIds) ? state.doneActionIds : []);
+    const doneItems = allItems.filter(function (item) { return doneSet.has(item.id); });
 
     const ledgerRows = doneItems.map(function (item) {
       return {

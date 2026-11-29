@@ -15,6 +15,7 @@
 
   function openActionDetailsDialog(item, city, triggerEl, onMutate) {
     if (!window.VAYU_UI) return;
+    const esc = window.VAYU_UI.escapeHtml || function (x) { return String(x || ""); };
     const { isActionDone, toggleActionDone, removeCustomAction } = window.VAYU_STATE;
     const checked = isActionDone(item.id);
     const directImpact =
@@ -23,19 +24,19 @@
 
     const bodyHtml = `
       <div class="flex flex-wrap items-center gap-2">
-        <span class="px-2.5 py-0.5 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-[11px] font-semibold">${categoryTagLabel(item.category)}</span>
-        <span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-medium">${item.cost}</span>
-        <span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-medium capitalize">${item.timeBlock}</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-[11px] font-semibold">${esc(categoryTagLabel(item.category))}</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-medium">${esc(item.cost)}</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-medium capitalize">${esc(item.timeBlock)}</span>
       </div>
 
       <p class="font-body-md text-body-md text-on-surface leading-relaxed">
-        <strong class="text-on-surface">Why for ${city.shortName}:</strong> ${item.why}
+        <strong class="text-on-surface">Why for ${esc(city.shortName)}:</strong> ${esc(item.why)}
       </p>
 
       <div class="p-3.5 rounded-xl bg-secondary-container/25 border border-secondary/20 flex flex-col gap-1">
         <span class="font-label-md text-label-md font-bold text-on-secondary-container">Direct Impact of Your Choice</span>
-        <span class="font-body-sm text-body-sm text-on-surface">${directImpact}</span>
-        ${item.directImpactDetail ? `<span class="font-body-sm text-[12px] text-on-surface-variant">${item.directImpactDetail}</span>` : ""}
+        <span class="font-body-sm text-body-sm text-on-surface">${esc(directImpact)}</span>
+        ${item.directImpactDetail ? `<span class="font-body-sm text-[12px] text-on-surface-variant">${esc(item.directImpactDetail)}</span>` : ""}
       </div>
     `;
 
@@ -257,18 +258,19 @@
             </div>
             <div class="flex flex-col gap-2.5">
               ${list.map(function (item) {
+                const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
                 const done = isActionDone(item.id);
                 return `
                   <div class="bg-surface-container-lowest rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex items-start gap-3 min-w-0">
-                      <input type="checkbox" ${done ? "checked" : ""} data-action-id="${item.id}" class="action-toggle-cb mt-1 w-5 h-5 accent-secondary rounded cursor-pointer shrink-0" />
+                      <input type="checkbox" ${done ? "checked" : ""} data-action-id="${esc(item.id)}" class="action-toggle-cb mt-1 w-5 h-5 accent-secondary rounded cursor-pointer shrink-0" />
                       <div class="flex flex-col gap-0.5 min-w-0">
-                        <span class="font-label-sm text-[11px] text-secondary font-semibold">${categoryTagLabel(item.category)} · ${item.cost}</span>
-                        <span class="font-headline-sm text-headline-sm font-semibold ${done ? "line-through text-on-surface-variant" : "text-on-surface"}">${item.title}</span>
-                        <span class="font-body-sm text-body-sm text-on-surface-variant">${item.directImpactHeadline || item.impactBadge}</span>
+                        <span class="font-label-sm text-[11px] text-secondary font-semibold">${esc(categoryTagLabel(item.category))} · ${esc(item.cost)}</span>
+                        <span class="font-headline-sm text-headline-sm font-semibold ${done ? "line-through text-on-surface-variant" : "text-on-surface"}">${esc(item.title)}</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">${esc(item.directImpactHeadline || item.impactBadge)}</span>
                       </div>
                     </div>
-                    <button type="button" data-detail-id="${item.id}" class="action-detail-btn shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-low text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container">
+                    <button type="button" data-detail-id="${esc(item.id)}" class="action-detail-btn shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-low text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container">
                       View Details
                     </button>
                   </div>
@@ -332,6 +334,7 @@
 
   function renderAiSuggestionsSubScreen(container, city, t, state) {
     const { addCustomAction } = window.VAYU_STATE;
+    const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
     const aiStatus = window.VAYU_AI ? window.VAYU_AI.getStatus() : null;
     const modelLabel = lastAiPlanMeta ? lastAiPlanMeta.label : (aiStatus ? aiStatus.activeTargetLabel : "Telemetry");
 
@@ -373,20 +376,20 @@
             { label: "AI Suggestion Plans" }
           ],
           title: "AI Suggestion Plans",
-          subtitle: `Generate tailored Indoor Hacks, Low-Emission Routines & Alternatives for ${city.shortName} (${t.aqi != null ? "AQI " + t.aqi : "Live"}).`,
-          rightHtml: `<span class="px-3 py-1 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm font-semibold">${modelLabel}</span>`
+          subtitle: `Generate tailored Indoor Hacks, Low-Emission Routines & Alternatives for ${esc(city.shortName)} (${t.aqi != null ? "AQI " + t.aqi : "Live"}).`,
+          rightHtml: `<span class="px-3 py-1 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm font-semibold">${esc(modelLabel)}</span>`
         })}
 
         <section class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md">
           <div class="flex flex-col sm:flex-row gap-2">
-            <input id="ap-ai-focus" type="text" value="${aiFocusQuery.replace(/"/g, "&quot;")}" placeholder="Optional focus (e.g. evening cooking, bedroom sleep, school run)..." class="flex-1 bg-surface-container-low border border-outline-variant/60 rounded-full px-4 py-2.5 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
+            <input id="ap-ai-focus" type="text" value="${esc(aiFocusQuery)}" placeholder="Optional focus (e.g. evening cooking, bedroom sleep, school run)..." class="flex-1 bg-surface-container-low border border-outline-variant/60 rounded-full px-4 py-2.5 font-body-sm text-body-sm text-on-surface outline-none focus:border-secondary" />
             <button id="ap-ai-gen-btn" type="button" ${isGeneratingAiPlans ? "disabled" : ""} class="px-5 py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90 disabled:opacity-60 shrink-0">
               ${isGeneratingAiPlans ? "Generating..." : "Generate 3 Plans"}
             </button>
           </div>
 
           ${isGeneratingAiPlans
-            ? `<div class="p-4 rounded-xl bg-surface-container-low flex items-center gap-3 text-on-surface-variant font-body-sm"><span class="material-symbols-outlined text-secondary animate-spin">progress_activity</span><span>Crafting tailored plans with ${modelLabel}...</span></div>`
+            ? `<div class="p-4 rounded-xl bg-surface-container-low flex items-center gap-3 text-on-surface-variant font-body-sm"><span class="material-symbols-outlined text-secondary animate-spin">progress_activity</span><span>Crafting tailored plans with ${esc(modelLabel)}...</span></div>`
             : pendingAiSuggestions.length > 0
               ? `
                 <div class="flex flex-col gap-2.5">
@@ -398,9 +401,9 @@
                     return `
                       <div class="p-4 rounded-xl bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="flex flex-col gap-0.5 min-w-0">
-                          <span class="font-label-sm text-[11px] font-bold text-secondary">${categoryTagLabel(sg.category)}</span>
-                          <span class="font-headline-sm text-headline-sm font-semibold text-on-surface">${sg.title}</span>
-                          <span class="font-body-sm text-body-sm text-on-surface-variant">${sg.directImpactHeadline}</span>
+                          <span class="font-label-sm text-[11px] font-bold text-secondary">${esc(categoryTagLabel(sg.category))}</span>
+                          <span class="font-headline-sm text-headline-sm font-semibold text-on-surface">${esc(sg.title)}</span>
+                          <span class="font-body-sm text-body-sm text-on-surface-variant">${esc(sg.directImpactHeadline)}</span>
                         </div>
                         <button type="button" data-ai-idx="${idx}" class="ap-add-ai-item-btn shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-on-surface font-label-sm text-label-sm font-semibold hover:bg-secondary hover:text-on-secondary transition-colors">
                           + Add Plan
@@ -520,24 +523,24 @@
       .map(function (item) {
         const checked = isActionDone(item.id);
         return `
-          <div class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-sm justify-between" data-card-id="${item.id}">
+          <div class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-sm justify-between" data-card-id="${esc(item.id)}">
             <div class="flex items-start justify-between gap-2">
-              <span class="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">${categoryTagLabel(item.category)}</span>
+              <span class="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">${esc(categoryTagLabel(item.category))}</span>
               <input
                 type="checkbox"
                 ${checked ? "checked" : ""}
-                aria-label="Mark ${item.title} done"
-                data-action-id="${item.id}"
+                aria-label="Mark ${esc(item.title)} done"
+                data-action-id="${esc(item.id)}"
                 class="action-toggle-cb w-5 h-5 accent-secondary rounded cursor-pointer shrink-0"
               />
             </div>
             <h2 class="font-headline-sm text-headline-sm font-bold leading-snug ${checked ? "line-through text-on-surface-variant opacity-70" : "text-on-surface"}">
-              ${item.title}
+              ${esc(item.title)}
             </h2>
             <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
-              ${item.directImpactHeadline || item.impactBadge}
+              ${esc(item.directImpactHeadline || item.impactBadge)}
             </p>
-            <button type="button" data-detail-id="${item.id}" class="action-detail-btn inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary hover:underline mt-auto pt-1 self-start">
+            <button type="button" data-detail-id="${esc(item.id)}" class="action-detail-btn inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary hover:underline mt-auto pt-1 self-start">
               <span>View Why &amp; Impact</span>
               <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
             </button>

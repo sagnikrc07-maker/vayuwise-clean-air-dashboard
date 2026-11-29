@@ -158,14 +158,19 @@
     const authDotEl = document.getElementById("header-auth-dot");
     const signedIn = Boolean(state.user);
     const initials = getUserInitials();
+    const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
+    const safePhotoUrl = (signedIn && window.VAYU_UI && window.VAYU_UI.safeImageUrl)
+      ? window.VAYU_UI.safeImageUrl(state.user.photoURL)
+      : "";
 
     if (authDotEl) authDotEl.classList.toggle("hidden", !signedIn);
     if (userPhotoEl && userInitEl) {
-      if (signedIn && state.user.photoURL) {
-        userPhotoEl.src = state.user.photoURL;
+      if (signedIn && safePhotoUrl) {
+        userPhotoEl.src = safePhotoUrl;
         userPhotoEl.classList.remove("hidden");
         userInitEl.classList.add("hidden");
       } else {
+        userPhotoEl.removeAttribute("src");
         userPhotoEl.classList.add("hidden");
         userInitEl.classList.remove("hidden");
         userInitEl.textContent = initials;
@@ -174,10 +179,10 @@
 
     const standaloneBadge = document.getElementById("standalone-avatar-badge");
     if (standaloneBadge) {
-      if (signedIn && state.user.photoURL) {
-        standaloneBadge.innerHTML = `<img src="${state.user.photoURL}" alt="User" class="w-8 h-8 rounded-full object-cover" />`;
+      if (signedIn && safePhotoUrl) {
+        standaloneBadge.innerHTML = `<img src="${esc(safePhotoUrl)}" alt="User" class="w-8 h-8 rounded-full object-cover" />`;
       } else if (signedIn) {
-        standaloneBadge.innerHTML = `<span class="font-label-sm font-bold text-on-primary">${initials}</span>`;
+        standaloneBadge.innerHTML = `<span class="font-label-sm font-bold text-on-primary">${esc(initials)}</span>`;
       } else {
         standaloneBadge.innerHTML = '<span class="material-symbols-outlined text-on-primary text-[18px]">person</span>';
       }
@@ -337,7 +342,7 @@
             : "bg-secondary-container/70 text-on-secondary-container";
           return `
             <div class="flex items-start justify-between gap-2.5 p-3 rounded-xl bg-surface-container-low/75 border border-outline-variant/35">
-              <a href="${n.href}" class="dlg-alert-link flex items-start gap-2.5 min-w-0 flex-1">
+              <a href="${(window.VAYU_UI && window.VAYU_UI.safeHashHref && window.VAYU_UI.safeHashHref(n.href)) || "#dashboard"}" class="dlg-alert-link flex items-start gap-2.5 min-w-0 flex-1">
                 <span class="material-symbols-outlined text-[20px] ${n.severity === "high" ? "text-error" : "text-secondary"} mt-0.5 shrink-0">${n.icon}</span>
                 <div class="flex flex-col gap-0.5 min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
@@ -593,16 +598,20 @@
         </button>
       `;
 
+    const escMenu = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
+    const safeMenuPhoto = (signedIn && window.VAYU_UI && window.VAYU_UI.safeImageUrl)
+      ? window.VAYU_UI.safeImageUrl(state.user.photoURL)
+      : "";
     const bodyHtml = `
       <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low">
         <div class="flex items-center gap-3 min-w-0">
-          ${signedIn && state.user.photoURL
-        ? `<img src="${state.user.photoURL}" alt="${getUserDisplayLabel()}" class="w-10 h-10 rounded-full object-cover shrink-0" />`
-        : `<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md font-bold shrink-0">${initials}</div>`
+          ${signedIn && safeMenuPhoto
+        ? `<img src="${escMenu(safeMenuPhoto)}" alt="${escMenu(getUserDisplayLabel())}" class="w-10 h-10 rounded-full object-cover shrink-0" />`
+        : `<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md font-bold shrink-0">${escMenu(initials)}</div>`
       }
           <div class="flex flex-col min-w-0">
-            <span class="font-label-md font-bold text-on-surface truncate">${getUserDisplayLabel()}</span>
-            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${signedIn ? `${state.user.email || "Google Account"} · DB: user_${String(state.user.uid || "").slice(0, 8)}` : "Guest Mode · Isolated Browser Session"}</span>
+            <span class="font-label-md font-bold text-on-surface truncate">${escMenu(getUserDisplayLabel())}</span>
+            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${signedIn ? `${escMenu(state.user.email || "Google Account")} · DB: user_${escMenu(String(state.user.uid || "").slice(0, 8))}` : "Guest Mode · Isolated Browser Session"}</span>
           </div>
         </div>
         <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold ${signedIn ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container text-on-surface-variant"}">${signedIn ? "Personalized" : "Guest"}</span>

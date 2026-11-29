@@ -50,13 +50,16 @@
       ? `
         <div class="flex flex-col gap-3 bg-surface-container-low/80 rounded-2xl p-4">
           <div class="flex items-center gap-3">
-            ${user.photoURL
-              ? `<img src="${user.photoURL}" alt="${user.displayName || "User"}" class="w-11 h-11 rounded-full object-cover shadow-xs" />`
-              : `<div class="w-11 h-11 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-headline-sm font-bold">${window.VAYU_STATE.getUserInitials()}</div>`
-            }
+            ${(function () {
+              const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
+              const safePic = (window.VAYU_UI && window.VAYU_UI.safeImageUrl) ? window.VAYU_UI.safeImageUrl(user.photoURL) : "";
+              return safePic
+                ? `<img src="${esc(safePic)}" alt="${esc(user.displayName || "User")}" class="w-11 h-11 rounded-full object-cover shadow-xs" />`
+                : `<div class="w-11 h-11 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-headline-sm font-bold">${esc(window.VAYU_STATE.getUserInitials())}</div>`;
+            })()}
             <div class="flex flex-col min-w-0 text-left">
-              <span class="font-label-md font-bold text-on-surface truncate">${user.displayName || "Signed-in User"}</span>
-              <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${user.email || ""}</span>
+              <span class="font-label-md font-bold text-on-surface truncate">${((window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); })(user.displayName || "Signed-in User")}</span>
+              <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${((window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); })(user.email || "")}</span>
             </div>
           </div>
           <div class="flex flex-col gap-2 pt-1">

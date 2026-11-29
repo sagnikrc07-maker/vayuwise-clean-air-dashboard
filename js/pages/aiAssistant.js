@@ -19,17 +19,22 @@
     const hasPurifier = (profile.filtration || []).includes("HEPA Purifier");
     const homeType = profile.homeType || "Apartment";
     const cleanWin = t.cleanWindowRange;
+    const safeCityName = escapeText(city.name);
+    const safeCityShort = escapeText(city.shortName);
+    const safeCleanWin = escapeText(cleanWin);
+    const safeSensitivity = escapeText(profile.sensitivity || "");
 
     if (q.includes("park") || q.includes("5 pm") || q.includes("outdoor") || q.includes("walk")) {
       const hour5 = (t.hourly && t.hourly[17]) || { aqi: t.aqi };
       const h5Aqi = hour5 && hour5.aqi != null ? hour5.aqi : "—";
+      const safeH5Aqi = escapeText(h5Aqi);
       const isSafe = typeof h5Aqi === "number" && h5Aqi < 150;
       return {
         badge: isSafe ? "Outdoor Clearance" : "Evening Inversion",
         badgeTone: isSafe ? "bg-secondary-container/60 text-on-secondary-container" : "bg-error-container/50 text-error",
         intro: isSafe
-          ? `At 5:00 PM in ${city.name}, projected AQI is <strong class="text-secondary font-semibold">${h5Aqi}</strong>, making short park visits acceptable for your household.`
-          : `At 5:00 PM in ${city.name}, AQI is projected around <strong class="text-error font-semibold">${h5Aqi}</strong> as sunset cooling re-locks the ground inversion layer. Here is the safest adjustment:`,
+          ? `At 5:00 PM in ${safeCityName}, projected AQI is <strong class="text-secondary font-semibold">${safeH5Aqi}</strong>, making short park visits acceptable for your household.`
+          : `At 5:00 PM in ${safeCityName}, AQI is projected around <strong class="text-error font-semibold">${safeH5Aqi}</strong> as sunset cooling re-locks the ground inversion layer. Here is the safest adjustment:`,
         steps: [
           {
             title: `Shift park time into the ${cleanWin} clean pocket`,
@@ -61,7 +66,7 @@
       return {
         badge: "Low-Emission Errands",
         badgeTone: "bg-secondary-container/50 text-on-secondary-container",
-        intro: `For ${city.name} (live AQI <strong class="font-semibold">${t.aqi}</strong>), chaining errands reduces cold-start exhaust and cuts household commute exposure:`,
+        intro: `For ${safeCityName} (live AQI <strong class="font-semibold">${escapeText(t.aqi)}</strong>), chaining errands reduces cold-start exhaust and cuts household commute exposure:`,
         steps: [
           {
             title: `Combine grocery & pharmacy trips inside ${cleanWin}`,
@@ -93,7 +98,7 @@
       return {
         badge: "Atmospheric Physics",
         badgeTone: "bg-surface-container-high text-on-surface",
-        intro: `Winter smog spikes sharply after sunset in ${city.name} because of <strong class="font-semibold">radiative temperature inversion</strong>:`,
+        intro: `Winter smog spikes sharply after sunset in ${safeCityName} because of <strong class="font-semibold">radiative temperature inversion</strong>:`,
         steps: [
           {
             title: "Ground cools faster than air aloft after 4:30 PM",
@@ -125,7 +130,7 @@
       return {
         badge: "School Shield",
         badgeTone: "bg-secondary-container/50 text-on-secondary-container",
-        intro: `At AQI <strong class="font-semibold">${t.aqi}</strong>, filtration efficiency and facial seal matter more than brand price:`,
+        intro: `At AQI <strong class="font-semibold">${escapeText(t.aqi)}</strong>, filtration efficiency and facial seal matter more than brand price:`,
         steps: [
           {
             title: "Choose ISI / BIS certified N95 or KN95 (₹35–₹80 reusable 4–5 days)",
@@ -161,7 +166,7 @@
     return {
       badge: "Location & Lifestyle",
       badgeTone: t.aqi != null && t.aqi > 200 ? "bg-error-container/50 text-error" : "bg-secondary-container/50 text-on-secondary-container",
-      intro: `Grounded in ${city.name} telemetry (AQI <strong class="font-semibold">${aqiDisp}</strong>, PM2.5 ${pmDisp} µg/m³), your ${homeType.toLowerCase()} (${hasPurifier ? "HEPA equipped" : "no purifier"}), and ${profile.ventilationHabit || "clean-window venting"}:`,
+      intro: `Grounded in ${safeCityName} telemetry (AQI <strong class="font-semibold">${escapeText(aqiDisp)}</strong>, PM2.5 ${escapeText(pmDisp)} µg/m³), your ${escapeText(homeType.toLowerCase())} (${hasPurifier ? "HEPA equipped" : "no purifier"}), and ${escapeText(profile.ventilationHabit || "clean-window venting")}:`,
       steps: [
         {
           title: hasPurifier ? "Indoor Air Shield: Run HEPA Auto/Sleep with doors shut" : "Indoor Air Shield: Seal door gaps & flush rooms during clean window",
@@ -180,7 +185,7 @@
       ],
       impact: `Lowers overnight indoor PM2.5 by ~28–38% and avoids ~1.5 kg CO₂e today.`,
       routineTask: {
-        title: `Apply ${cleanWin} indoor shield & low-emission routine (${city.shortName})`,
+        title: `Apply ${cleanWin} indoor shield & low-emission routine (${safeCityShort})`,
         topic: "AI Tailored Routine",
         cost: "Free",
         timeBlock: "midday",
@@ -205,28 +210,28 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col gap-1">
             <span class="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-semibold">Live Telemetry</span>
-            <strong class="font-headline-sm text-on-surface">${city.shortName} · AQI ${t.aqi != null ? t.aqi : "—"}</strong>
-            <span class="font-body-sm text-[12px] text-on-surface-variant">PM2.5: ${t.pm25 != null ? t.pm25 : "—"} µg/m³ · ${t.category}</span>
+            <strong class="font-headline-sm text-on-surface">${escapeText(city.shortName)} · AQI ${t.aqi != null ? escapeText(t.aqi) : "—"}</strong>
+            <span class="font-body-sm text-[12px] text-on-surface-variant">PM2.5: ${t.pm25 != null ? escapeText(t.pm25) : "—"} µg/m³ · ${escapeText(t.category)}</span>
           </div>
           <div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col gap-1">
             <span class="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-semibold">Safe Aeration Window</span>
-            <strong class="font-headline-sm text-on-surface">${t.cleanWindowRange}</strong>
-            <span class="font-body-sm text-[12px] text-on-surface-variant">Expected ~${t.cleanWindowAqi} AQI</span>
+            <strong class="font-headline-sm text-on-surface">${escapeText(t.cleanWindowRange)}</strong>
+            <span class="font-body-sm text-[12px] text-on-surface-variant">Expected ~${escapeText(t.cleanWindowAqi)} AQI</span>
           </div>
           <div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col gap-1">
             <span class="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-semibold">Household Profile</span>
-            <strong class="font-headline-sm text-on-surface">${getHouseholdSummaryText()}</strong>
-            <span class="font-body-sm text-[12px] text-on-surface-variant">${profile.sensitivity}</span>
+            <strong class="font-headline-sm text-on-surface">${escapeText(getHouseholdSummaryText())}</strong>
+            <span class="font-body-sm text-[12px] text-on-surface-variant">${escapeText(profile.sensitivity)}</span>
           </div>
           <div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col gap-1">
             <span class="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-semibold">Energy &amp; Home Setup</span>
-            <strong class="font-headline-sm text-on-surface">${profile.homeType} · ${filtrationLabel}</strong>
-            <span class="font-body-sm text-[12px] text-on-surface-variant">${routines.length > 0 ? routines.slice(0, 3).join(", ") : "No routines logged yet"}</span>
+            <strong class="font-headline-sm text-on-surface">${escapeText(profile.homeType)} · ${escapeText(filtrationLabel)}</strong>
+            <span class="font-body-sm text-[12px] text-on-surface-variant">${routines.length > 0 ? escapeText(routines.slice(0, 3).join(", ")) : "No routines logged yet"}</span>
           </div>
         </div>
         <div class="p-3.5 rounded-xl bg-secondary-container/25 border border-secondary/20 flex items-center justify-between gap-2">
           <span class="font-body-sm text-body-sm text-on-surface">Model Confidence</span>
-          <strong class="font-label-sm text-label-sm text-on-secondary-container">99% Grounded (${t.alertTag})</strong>
+          <strong class="font-label-sm text-label-sm text-on-secondary-container">99% Grounded (${escapeText(t.alertTag)})</strong>
         </div>
       `,
       footerHtml: `<a href="#household-profile" id="dlg-ai-edit-hh" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">Edit Household Profile →</a>`,
@@ -257,7 +262,7 @@
             <span class="px-2.5 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${isConnected ? "Active" : "No Key"}</span>
           </div>
           <p id="dlg-ai-test-msg" class="font-body-sm text-[12px] text-on-surface-variant leading-relaxed">
-            ${status.hasEnvGeminiKey ? "Configured environment key is active for live Q&A and air quality advisories." : isConnected ? "Browser override Gemini key active." : "Environment Gemini API key is not configured; using deterministic AQI telemetry guidance."}
+            ${status.hasProxyGemini || isConnected ? "Server-side Gemini 4 Hydrogen proxy is active for live Q&A and air quality advisories." : "Gemini proxy is not configured on this host; using deterministic AQI telemetry guidance."}
           </p>
         </div>
       `,
@@ -289,19 +294,25 @@
   }
 
   function renderAiArticle(msg, idx) {
+    if (!msg || typeof msg !== "object" || !msg.reply || typeof msg.reply !== "object") {
+      return "";
+    }
     const r = msg.reply;
     const initials = window.VAYU_STATE ? window.VAYU_STATE.getUserInitials() : "VW";
     const modelBadge = r.aiMeta && r.aiMeta.label ? r.aiMeta.label : "Telemetry Protocol";
     const isLiveModel = Boolean(r.aiMeta && r.aiMeta.isLiveAi);
+    const safeBadgeTone = typeof r.badgeTone === "string" && /^[a-zA-Z0-9\s\/_-]+$/.test(r.badgeTone)
+      ? r.badgeTone
+      : "bg-secondary-container/50 text-on-secondary-container";
 
-    const stepsHtml = r.steps
+    const stepsHtml = (Array.isArray(r.steps) ? r.steps : [])
       .map(function (st, sIdx) {
         return `
           <div class="flex items-start gap-space-sm">
             <div class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center font-label-sm text-label-sm font-bold shrink-0 mt-0.5">${sIdx + 1}</div>
             <div class="flex flex-col gap-0.5">
-              <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">${st.title}</h2>
-              <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">${st.desc}</p>
+              <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">${escapeText(st.title)}</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">${escapeText(st.desc)}</p>
             </div>
           </div>
         `;
@@ -314,10 +325,10 @@
           <div class="bg-surface-container-low border border-outline-variant/60 text-on-surface rounded-2xl rounded-tr-sm px-4 py-3">
             <p class="font-body-md text-body-md leading-relaxed text-on-surface font-medium">${escapeText(msg.question)}</p>
           </div>
-          <span class="font-label-sm text-label-sm text-on-surface-variant pr-1">${msg.time}</span>
+          <span class="font-label-sm text-label-sm text-on-surface-variant pr-1">${escapeText(msg.time || "")}</span>
         </div>
         <div class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center shrink-0 mb-5">
-          <span class="font-label-sm text-[11px] font-bold text-on-surface">${initials}</span>
+          <span class="font-label-sm text-[11px] font-bold text-on-surface">${escapeText(initials)}</span>
         </div>
       </div>
 
@@ -333,7 +344,7 @@
                 ${escapeText(modelBadge)}
               </span>
             </div>
-            <span class="font-label-sm text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${r.badgeTone}">${r.badge}</span>
+            <span class="font-label-sm text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${safeBadgeTone}">${escapeText(r.badge)}</span>
           </div>
 
           <p class="font-body-md text-body-md text-on-surface leading-relaxed">${r.intro}</p>
@@ -343,7 +354,7 @@
             <span class="material-symbols-outlined text-secondary text-[20px] shrink-0 mt-0.5">eco</span>
             <div class="flex flex-col gap-0.5">
               <span class="font-label-md text-label-md font-bold text-on-secondary-container">Direct Impact of Your Choice</span>
-              <p class="font-body-sm text-body-sm text-on-surface">${r.impact}</p>
+              <p class="font-body-sm text-body-sm text-on-surface">${escapeText(r.impact)}</p>
             </div>
           </div>
 
@@ -425,7 +436,7 @@
                   Smog Copilot
                 </h1>
                 <p class="font-body-sm text-body-sm text-on-surface-variant">
-                  ${city.shortName} · Live AQI ${t.aqi != null ? t.aqi : "Syncing"} · Cleanest window ${t.cleanWindowRange}
+                  ${escapeText(city.shortName)} · Live AQI ${t.aqi != null ? escapeText(t.aqi) : "Syncing"} · Cleanest window ${escapeText(t.cleanWindowRange)}
                 </p>
               </div>
             </div>

@@ -18,7 +18,7 @@ Get-Content $envPath | ForEach-Object {
 }
 
 $content = @"
-// Auto-generated from .env (gitignored; do not commit)
+// Auto-generated from .env (gitignored; Firebase public web config only — do not expose private keys)
 window.VAYU_FIREBASE_CONFIG = {
   apiKey: "$($vars['FIREBASE_API_KEY'])",
   authDomain: "$($vars['FIREBASE_AUTH_DOMAIN'])",
@@ -28,10 +28,10 @@ window.VAYU_FIREBASE_CONFIG = {
   appId: "$($vars['FIREBASE_APP_ID'])",
   measurementId: "$($vars['FIREBASE_MEASUREMENT_ID'])"
 };
-window.VAYU_TOMTOM_KEY = "$($vars['TOMTOM_API_KEY'])";
-window.VAYU_MAPS_API_KEY = "$($vars['GOOGLE_MAPS_API_KEY'])";
-window.VAYU_AI_CONFIG = {
-  geminiApiKey: "$($vars['GEMINI_API_KEY'])"
+window.VAYU_PROXY_CAPS = {
+  gemini: false,
+  maps: false,
+  tomtom: false
 };
 "@
 

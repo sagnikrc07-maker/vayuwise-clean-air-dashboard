@@ -1,0 +1,15 @@
+{
+  "name": "vayuwise-clean-air-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VayuWise — Atmospheric Intelligence & Clean-Air Decision Support Web Application",
+  "scripts": {
+    "build": "node scripts/vercel-build.js",
+    "test:syntax": "node tests/syntax-check.js",
+    "test:unit": "node --test tests/*.test.js",
+    "test": "node tests/syntax-check.js && node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

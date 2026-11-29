@@ -453,8 +453,9 @@
         subRoute === "members"
           ? `${buildStep1Html(p)}<div class="pt-4 border-t border-surface-container">${buildStep4Html(p)}</div>`
           : `${buildStep2Html(p)}<div class="pt-4 border-t border-surface-container">${buildStep3Html(p)}</div>`;
+      const esc = (window.VAYU_UI && window.VAYU_UI.escapeHtml) || function (x) { return String(x || ""); };
       const meta = {
-        location: { crumb: "Location", title: "Monitoring Location", html: `<p class="font-body-sm text-body-sm text-on-surface-variant">Active monitoring station: <strong>${city.name}</strong>. Use the top location pill or button below to change stations.</p><button id="hh-open-station-btn" type="button" class="self-start px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-md font-semibold">Choose Monitoring Station</button>` },
+        location: { crumb: "Location", title: "Monitoring Location", html: `<p class="font-body-sm text-body-sm text-on-surface-variant">Active monitoring station: <strong>${esc(city.name)}</strong>. Use the top location pill or button below to change stations.</p><button id="hh-open-station-btn" type="button" class="self-start px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-md font-semibold">Choose Monitoring Station</button>` },
         members: { crumb: "Household & Sensitivity", title: "Household & Health Sensitivity", html: content },
         routines: { crumb: "Fuel, Commute & Outdoor", title: "Fuel, Commute & Outdoor Routines", html: content }
       }[subRoute];

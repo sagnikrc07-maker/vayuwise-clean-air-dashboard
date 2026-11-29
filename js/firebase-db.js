@@ -348,7 +348,7 @@
   }
 
   async function hydrateFromCloud(opts) {
-    if (!initialized || !db || !fs) return { isNewUser: false };
+    if (!initialized || !db || !fs || !currentUser) return { isNewUser: false };
     const options = opts || {};
     const targetDocId = options.docId || getDocIdForUser(currentUser);
     const targetUid = options.uid !== undefined ? options.uid : (currentUser ? currentUser.uid : null);
@@ -437,7 +437,7 @@
   }
 
   async function pushStateImmediate(opts) {
-    if (!initialized || !db || !fs || !window.VAYU_STATE) return;
+    if (!initialized || !db || !fs || !window.VAYU_STATE || !currentUser) return;
     const options = opts || {};
     const expectedDocId = options.docId || getDocIdForUser(currentUser);
     const expectedUid = options.uid !== undefined ? options.uid : (currentUser ? currentUser.uid : null);
@@ -466,7 +466,9 @@
           storageScope: currentUser ? "authenticated-user" : "guest-session",
           userEmail: currentUser ? currentUser.email : null,
           userName: currentUser ? currentUser.displayName : null,
-          userPhotoURL: currentUser ? currentUser.photoURL : null,
+          userPhotoURL: (currentUser && window.VAYU_UI && window.VAYU_UI.safeImageUrl)
+            ? (window.VAYU_UI.safeImageUrl(currentUser.photoURL) || null)
+            : (currentUser && /^https:\/\//i.test(String(currentUser.photoURL || "")) ? currentUser.photoURL : null),
           createdAtMs: createdAtByDoc[expectedDocId],
           lastSignInAtMs: currentUser ? nowMs : null,
           theme: s.theme,

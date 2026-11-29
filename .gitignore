@@ -3,6 +3,12 @@
 .env.*
 !.env.example
 js/firebase-config.local.js
+*.pem
+*.key
+*service-account*.json
+*firebase-adminsdk*.json
+.vercel
+node_modules/
 
 # OS and editor artifacts
 .DS_Store
