@@ -28,7 +28,7 @@ Urban air-quality tools typically stop at showing a single static AQI number. Va
    - `forwardGeocodePlace` caches recent resolved queries (`<= 60` entries) and uses `8s` `AbortController` timeouts across all upstream requests.
 
 4. **Dual-Layer AI Guidance (`Gemini` Server Proxy Cascade + Deterministic Telemetry Protocol):**
-   - `js/ai-engine.js` calls the same-origin `/api/gemini` serverless proxy, which invokes `gemini-4-hydrogen` (bounded low thinking budget) and automatically fails over to fast Gemini Flash-Lite models (`gemini-3.1-flash-lite`, `gemini-flash-lite-latest`) on transient high-demand `503`/`429`/timeout events, returning structured JSON advisories (`Smog Copilot`) and 3-category plans (`#action-plan/ai-suggestions`).
+   - `js/ai-engine.js` calls the same-origin `/api/gemini` serverless proxy, routing through a fast multi-model Gemini cascade (`gemini-3.1-flash-lite` → `gemini-flash-lite-latest` → `gemini-4-hydrogen` with bounded `low` thinking) so questions return distinct, low-latency (~2–4s) JSON advisories (`Smog Copilot`) and 3-category plans (`#action-plan/ai-suggestions`) even during single-model demand spikes.
    - Whenever offline, unconfigured, or on static hosts, VayuWise falls back cleanly to its deterministic **Telemetry Protocol** with time-slot parsing (`6:00 AM`, `5:00 PM`, etc.) and intent-specific guidance grounded in live hourly AQI readings and user profile variables.
 
 5. **Security & Isolation Model:**

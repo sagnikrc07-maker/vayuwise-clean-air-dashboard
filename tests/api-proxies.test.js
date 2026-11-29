@@ -147,10 +147,12 @@ describe("API proxy handlers", () => {
 
       assert.equal(res.statusCode, 200);
       assert.equal(calledUrls.length, 2);
-      assert.equal(calledUrls[0].url.includes("gemini-4-hydrogen"), true);
-      assert.equal(calledUrls[0].body.generationConfig.thinkingConfig.thinkingLevel, "low");
-      assert.equal(calledUrls[1].url.includes("gemini-3.1-flash-lite"), true);
-      assert.equal(res.body.vayuModel, "gemini-3.1-flash-lite");
+      assert.equal(calledUrls[0].url.includes("gemini-3.1-flash-lite"), true);
+      assert.equal(calledUrls[1].url.includes("gemini-flash-lite-latest"), true);
+      assert.equal(res.body.vayuModel, "gemini-flash-lite-latest");
+
+      const h2Spec = geminiHandler.MODEL_CASCADE.find((m) => m.id === "gemini-4-hydrogen");
+      assert.equal(Boolean(h2Spec && h2Spec.thinkingConfig && h2Spec.thinkingConfig.thinkingLevel === "low"), true);
     } finally {
       globalThis.fetch = prevFetch;
       if (prevKey === undefined) delete process.env.GEMINI_API_KEY;

@@ -2,8 +2,8 @@
   "use strict";
 
   const AI_PREFS_KEY = "vayuwise_ai_prefs_v1";
-  const EXCLUSIVE_MODEL_ID = "gemini-4-hydrogen";
-  const EXCLUSIVE_MODEL_LABEL = "Gemini 4 Hydrogen";
+  const EXCLUSIVE_MODEL_ID = "gemini-3.1-flash-lite";
+  const EXCLUSIVE_MODEL_LABEL = "Gemini AI";
   const REQUEST_TIMEOUT_MS = 24000;
   const MAX_RETRY_ATTEMPTS = 2;
 
@@ -12,12 +12,12 @@
       id: EXCLUSIVE_MODEL_ID,
       label: EXCLUSIVE_MODEL_LABEL,
       shortLabel: EXCLUSIVE_MODEL_LABEL,
-      tier: "Exclusive AI Agent",
-      desc: "Dedicated Gemini 4 Hydrogen AI agent powering VayuWise air briefs, Copilot Q&A & clean-air planning."
+      tier: "Live Server Proxy Cascade",
+      desc: "Multi-model Gemini AI cascade (3.1 Flash-Lite, Flash-Lite, and 4 Hydrogen) powering VayuWise air briefs, Copilot Q&A & clean-air planning."
     }
   ];
 
-  const CASCADE_MODELS = [EXCLUSIVE_MODEL_ID];
+  const CASCADE_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-4-hydrogen"];
 
   const DEFAULT_PREFS = {
     preferredModel: EXCLUSIVE_MODEL_ID,

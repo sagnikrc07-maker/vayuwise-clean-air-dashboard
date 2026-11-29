@@ -68,7 +68,7 @@ describe("VAYU_RECO and VAYU_CUSTOM_PLAN logic", () => {
 
     assert.equal(suggestions.length, 3);
     assert.deepEqual(
-      suggestions.map((s) => s.category),
+      Array.from(suggestions, (s) => s.category),
       ["indoor", "routines", "alternatives"]
     );
   });

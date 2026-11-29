@@ -3,22 +3,22 @@ const { applySecurityHeaders, isAllowedOrigin, sanitizeTextInput } = require("./
 
 const MODEL_CASCADE = [
   {
-    id: "gemini-4-hydrogen",
-    label: "Gemini 4 Hydrogen",
-    timeoutMs: 8500,
-    thinkingConfig: { thinkingLevel: "low" }
-  },
-  {
     id: "gemini-3.1-flash-lite",
     label: "Gemini 3.1 Flash-Lite",
-    timeoutMs: 7500,
+    timeoutMs: 6500,
     thinkingConfig: null
   },
   {
     id: "gemini-flash-lite-latest",
     label: "Gemini Flash-Lite",
-    timeoutMs: 7500,
+    timeoutMs: 6500,
     thinkingConfig: null
+  },
+  {
+    id: "gemini-4-hydrogen",
+    label: "Gemini 4 Hydrogen",
+    timeoutMs: 7000,
+    thinkingConfig: { thinkingLevel: "low" }
   }
 ];
 

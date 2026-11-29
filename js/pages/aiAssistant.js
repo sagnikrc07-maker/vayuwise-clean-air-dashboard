@@ -2,6 +2,7 @@
   "use strict";
 
   let pendingQuestion = null;
+  let draftInputText = "";
 
   function escapeText(str) {
     if (window.VAYU_AI && window.VAYU_AI.escapeHtml) {
@@ -486,21 +487,21 @@
     const isConnected = Boolean(status.hasGeminiKey);
 
     window.VAYU_UI.openDialog({
-      title: "AI Agent · Gemini 4 Hydrogen",
-      subtitle: "Exclusive VayuWise AI agent (gemini-4-hydrogen)",
+      title: "AI Engine · Gemini Cascade",
+      subtitle: "Server-proxied VayuWise intelligence",
       size: "sm",
       returnFocusTo: triggerEl,
       bodyHtml: `
         <div class="flex flex-col gap-3">
           <div class="p-3.5 rounded-xl bg-secondary-container/40 border border-secondary/25 flex items-center justify-between gap-2">
             <div class="flex flex-col">
-              <span class="font-label-md font-bold text-on-surface">Gemini 4 Hydrogen</span>
-              <span class="font-body-sm text-[12px] text-on-surface-variant">High-efficiency Gemini 4 reasoning engine</span>
+              <span class="font-label-md font-bold text-on-surface">${escapeText(status.lastRun && status.lastRun.isLiveAi ? status.lastRun.label : "Gemini AI")}</span>
+              <span class="font-body-sm text-[12px] text-on-surface-variant">Cascade: 3.1 Flash-Lite → Flash-Lite → 4 Hydrogen</span>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${isConnected ? "Active" : "No Key"}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold shrink-0">${isConnected ? "Active" : "Standby"}</span>
           </div>
           <p id="dlg-ai-test-msg" class="font-body-sm text-[12px] text-on-surface-variant leading-relaxed">
-            ${status.hasProxyGemini || isConnected ? "Server-side Gemini 4 Hydrogen proxy is active for live Q&A and air quality advisories." : "Gemini proxy is not configured on this host; using deterministic AQI telemetry guidance."}
+            ${status.hasProxyGemini || isConnected ? "Server-side Gemini proxy cascade is active for fast Q&A and air quality advisories." : "Gemini proxy is not configured on this host; using deterministic AQI telemetry guidance."}
           </p>
         </div>
       `,
@@ -630,7 +631,9 @@
     const t = getTelemetry();
     const profile = state.profile;
     const aiStatus = window.VAYU_AI ? window.VAYU_AI.getStatus() : null;
-    const activeModelShort = aiStatus ? aiStatus.activeTargetLabel : "Gemini 4 Hydrogen";
+    const activeModelShort = aiStatus && aiStatus.lastRun && aiStatus.lastRun.isLiveAi
+      ? aiStatus.lastRun.label
+      : (aiStatus ? aiStatus.activeTargetLabel : "Gemini AI");
 
     const emptyChatHtml = `
       <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 flex flex-col gap-2">
@@ -705,6 +708,7 @@
           <form id="ai-chat-form" class="bg-surface-container-lowest border border-outline-variant/80 rounded-2xl p-2 pl-4 flex items-center justify-between focus-within:border-secondary transition-colors">
             <input
               id="ai-chat-input"
+              value="${escapeText(draftInputText)}"
               class="w-full bg-transparent border-none outline-none font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/70 mr-2"
               placeholder="Ask about indoor air hacks, evening ventilation, or commutes..."
               type="text"
@@ -733,12 +737,14 @@
       if (pendingQuestion) return;
       const cleaned = (text || "").trim();
       if (!cleaned) return;
+      draftInputText = "";
       const now = new Date();
       const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
       if (!window.VAYU_AI) {
         const reply = buildCopilotReply(cleaned, city, t, profile);
         state.chatHistory.push({ question: cleaned, time: timeStr, addedToRoutine: false, feedback: null, reply });
+        if (state.chatHistory.length > 20) state.chatHistory = state.chatHistory.slice(-20);
         saveState();
         render();
         return;
@@ -750,6 +756,7 @@
       try {
         const reply = await window.VAYU_AI.askCopilot(cleaned, city, t, profile, state.chatHistory, buildCopilotReply);
         state.chatHistory.push({ question: cleaned, time: timeStr, addedToRoutine: false, feedback: null, reply });
+        if (state.chatHistory.length > 20) state.chatHistory = state.chatHistory.slice(-20);
         saveState();
       } finally {
         pendingQuestion = null;
@@ -784,6 +791,9 @@
     const form = document.getElementById("ai-chat-form");
     const input = document.getElementById("ai-chat-input");
     if (form && input) {
+      input.addEventListener("input", function () {
+        draftInputText = input.value;
+      });
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         submitQuestion(input.value);
@@ -794,6 +804,7 @@
     if (attachBtn && input) {
       attachBtn.addEventListener("click", function () {
         input.value = `Given ${city.name} ${t.aqi != null ? "AQI " + t.aqi : "live air quality"} and ${profile.homeType}, what should I change tonight?`;
+        draftInputText = input.value;
         input.focus();
       });
     }
@@ -801,6 +812,7 @@
     if (voiceBtn && input) {
       voiceBtn.addEventListener("click", function () {
         input.value = "When is the safest 20-minute window to air out our living room?";
+        draftInputText = input.value;
         input.focus();
       });
     }
