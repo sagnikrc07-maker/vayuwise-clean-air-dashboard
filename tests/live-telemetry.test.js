@@ -34,17 +34,17 @@ describe("Live telemetry calculations, EPA breakpoints & route parsing", () => {
 
   it("parses single places vs multi-segment start-to-end corridor queries", () => {
     assert.equal(live.parseLocationOrRouteInput("   "), null);
-    assert.deepEqual(live.parseLocationOrRouteInput("Ballygunge"), {
+    assert.deepEqual(Object.assign({}, live.parseLocationOrRouteInput("Ballygunge")), {
       isRoute: false,
       startText: "Ballygunge",
       endText: ""
     });
-    assert.deepEqual(live.parseLocationOrRouteInput("Salt Lake -> Sector V"), {
+    assert.deepEqual(Object.assign({}, live.parseLocationOrRouteInput("Salt Lake -> Sector V")), {
       isRoute: true,
       startText: "Salt Lake",
       endText: "Sector V"
     });
-    assert.deepEqual(live.parseLocationOrRouteInput("Park Street to Esplanade"), {
+    assert.deepEqual(Object.assign({}, live.parseLocationOrRouteInput("Park Street to Esplanade")), {
       isRoute: true,
       startText: "Park Street",
       endText: "Esplanade"

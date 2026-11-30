@@ -40,10 +40,10 @@ describe("Shared VAYU_UTILS primitives", () => {
   });
 
   it("formats 12-hour clock windows and hour labels accurately", () => {
-    assert.deepEqual(U.parseTimeStr("06:30"), { hr: 6, min: 30, floatHour: 6.5, inputVal: "06:30" });
+    assert.deepEqual(Object.assign({}, U.parseTimeStr("06:30")), { hr: 6, min: 30, floatHour: 6.5, inputVal: "06:30" });
     assert.equal(U.formatTime12h(0, 5), "12:05 AM");
     assert.equal(U.formatTime12h(13, 0), "1:00 PM");
     assert.equal(U.formatEndTime12h(23, 30, 60), "12:30 AM");
-    assert.deepEqual(U.formatHourLabel(14), { short: "2P", full: "2:00 PM" });
+    assert.deepEqual(Object.assign({}, U.formatHourLabel(14)), { short: "2P", full: "2:00 PM" });
   });
 });
