@@ -24,6 +24,7 @@
 </head>
 
 <body class="bg-surface font-body-md text-on-surface antialiased min-h-screen vayu-booting">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm font-bold shadow-md">Skip to main content</a>
 
   <!-- ==================== DASHBOARD SHELL ==================== -->
   <div id="dashboard-shell" class="relative min-h-screen bg-surface text-on-surface overflow-x-hidden">
@@ -97,7 +98,7 @@
     </header>
 
     <!-- Main Route View Container -->
-    <main class="relative z-10 pt-16 pb-10 min-h-screen w-full">
+    <main id="main-content" class="relative z-10 pt-16 pb-10 min-h-screen w-full" tabindex="-1">
       <!-- Persistent Global Capsule Bar at the Top of Every Window -->
       <div id="vayu-workspace-bar-wrap" class="w-full sm:sticky sm:top-16 z-30 bg-surface/75 backdrop-blur-md">
         <div class="max-w-[920px] mx-auto px-space-sm sm:px-space-lg py-2.5 sm:py-3">
@@ -192,7 +193,7 @@
         <div class="flex items-center gap-space-md sm:gap-space-lg">
           <button id="onboarding-theme-toggle-btn" type="button" aria-label="Toggle dark mode"
             class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low shadow-xs transition-colors">
-            <span id="onboarding-theme-toggle-icon" class="material-symbols-outlined text-[18px]">dark_mode</span>
+            <span id="onboarding-theme-toggle-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
             <span id="onboarding-theme-toggle-text"
               class="font-label-sm text-label-sm font-semibold hidden sm:inline">Dark</span>
           </button>
@@ -200,7 +201,7 @@
             class="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Dashboard</a>
           <div id="standalone-avatar-badge"
             class="w-8 h-8 rounded-full bg-primary flex items-center justify-center overflow-hidden">
-            <span class="material-symbols-outlined text-on-primary text-[18px]">person</span>
+            <span class="material-symbols-outlined text-on-primary text-[18px]" aria-hidden="true">person</span>
           </div>
         </div>
       </div>
@@ -223,13 +224,15 @@
 
   <!-- Global Toast Notification -->
   <div id="vayu-toast"
+    role="status" aria-live="polite"
     class="fixed bottom-24 right-4 sm:right-6 z-[100] hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-on-surface text-surface-container-lowest shadow-lg font-label-md text-label-md transition-all">
-    <span id="vayu-toast-icon" class="material-symbols-outlined text-[18px] text-secondary-fixed">check_circle</span>
+    <span id="vayu-toast-icon" class="material-symbols-outlined text-[18px] text-secondary-fixed" aria-hidden="true">check_circle</span>
     <span id="vayu-toast-msg">Updated</span>
   </div>
 
-  <!-- Application Config (gitignored local config), Data, Live Telemetry, Firebase DB, State, Pages, and Router -->
+  <!-- Application Config (gitignored local config), Shared Utils, Data, Live Telemetry, Firebase DB, State, Pages, and Router -->
   <script defer src="js/firebase-config.local.js"></script>
+  <script defer src="js/utils.js"></script>
   <script defer src="js/data.js"></script>
   <script defer src="js/live-telemetry.js"></script>
   <script defer src="js/recommendations.js"></script>

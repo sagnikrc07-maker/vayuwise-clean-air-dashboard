@@ -1,6 +1,7 @@
 (function (window) {
   "use strict";
 
+  const U = window.VAYU_UTILS;
   const STORAGE_KEY = "vayuwise_state_v3";
   const ACCOUNT_SNAPSHOT_PREFIX = "vayuwise_account_v1_";
   const GUEST_SNAPSHOT_KEY = "vayuwise_guest_state_v1";
@@ -50,41 +51,9 @@
     concentrationUnit: "µg/m³"
   };
 
-  const UNSAFE_OBJECT_KEYS = {
-    "__proto__": true,
-    "constructor": true,
-    "prototype": true
-  };
-
-  function stripUnsafeKeys(val, depth) {
-    const d = depth || 0;
-    if (d > 8 || val == null || typeof val !== "object") return val;
-    if (Array.isArray(val)) {
-      return val.map(function (item) { return stripUnsafeKeys(item, d + 1); });
-    }
-    const clean = {};
-    Object.keys(val).forEach(function (k) {
-      if (UNSAFE_OBJECT_KEYS[k]) return;
-      clean[k] = stripUnsafeKeys(val[k], d + 1);
-    });
-    return clean;
-  }
-
-  function safeJsonParse(raw, fallbackVal) {
-    try {
-      if (!raw || typeof raw !== "string") return fallbackVal;
-      const parsed = JSON.parse(raw);
-      return stripUnsafeKeys(parsed);
-    } catch (e) {
-      return fallbackVal;
-    }
-  }
-
-  function safePhotoUrl(url) {
-    if (typeof url !== "string") return "";
-    const trimmed = url.trim();
-    return /^https:\/\//i.test(trimmed) ? trimmed : "";
-  }
+  const stripUnsafeKeys = U.stripUnsafeKeys;
+  const safeJsonParse = U.safeJsonParse;
+  const safePhotoUrl = U.safeImageUrl;
 
   function sanitizeUserRecord(u) {
     if (!u || typeof u !== "object" || !u.uid) return null;
@@ -105,49 +74,35 @@
   }
 
   function loadPersisted() {
-    try {
-      // Remove legacy storage versions containing pre-seeded user defaults
-      ["vayuwise_state_v1", "vayuwise_state_v2"].forEach(function (oldKey) {
-        if (window.localStorage.getItem(oldKey)) {
-          window.localStorage.removeItem(oldKey);
-        }
-      });
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return {};
-      const parsed = safeJsonParse(raw, {});
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch (e) {
-      return {};
-    }
+    // Remove legacy storage versions containing pre-seeded user defaults
+    ["vayuwise_state_v1", "vayuwise_state_v2"].forEach(function (oldKey) {
+      U.removeStorage(window.localStorage, oldKey);
+    });
+    const raw = U.readStorage(window.localStorage, STORAGE_KEY, null);
+    if (!raw) return {};
+    const parsed = safeJsonParse(raw, {});
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   }
 
   const saved = loadPersisted();
 
   function loadLocationCache() {
-    try {
-      const raw = window.localStorage.getItem(LOCATION_CACHE_KEY);
-      if (!raw) return null;
-      const parsed = safeJsonParse(raw, null);
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-    } catch (e) {
-      return null;
-    }
+    const raw = U.readStorage(window.localStorage, LOCATION_CACHE_KEY, null);
+    if (!raw) return null;
+    const parsed = safeJsonParse(raw, null);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
   }
 
   function saveLocationCache(entry) {
-    try {
-      if (!entry) {
-        window.localStorage.removeItem(LOCATION_CACHE_KEY);
-        return;
-      }
-      window.localStorage.setItem(LOCATION_CACHE_KEY, JSON.stringify(entry));
-    } catch (e) { }
+    if (!entry) {
+      U.removeStorage(window.localStorage, LOCATION_CACHE_KEY);
+      return;
+    }
+    U.writeStorage(window.localStorage, LOCATION_CACHE_KEY, JSON.stringify(entry));
   }
 
   function readOnboardedFlag() {
-    try {
-      if (window.localStorage.getItem(ONBOARDED_KEY) === "true") return true;
-    } catch (e) { }
+    if (U.readStorage(window.localStorage, ONBOARDED_KEY, null) === "true") return true;
     return Boolean(saved.onboarded || saved.user || saved.guestMode);
   }
 
@@ -179,11 +134,9 @@
   }
 
   function getInitialTheme() {
-    try {
-      var direct = window.localStorage.getItem("vayuwise_theme");
-      if (direct === "dark" || direct === "light") return direct;
-      if (saved.theme === "dark" || saved.theme === "light") return saved.theme;
-    } catch (e) { }
+    const direct = U.readStorage(window.localStorage, "vayuwise_theme", null);
+    if (direct === "dark" || direct === "light") return direct;
+    if (saved.theme === "dark" || saved.theme === "light") return saved.theme;
     return "light";
   }
 
@@ -233,40 +186,30 @@
 
   function loadAccountSnapshot(uid) {
     if (!uid) return null;
-    try {
-      const raw = window.localStorage.getItem(getAccountSnapshotKey(uid));
-      if (raw) {
-        const parsed = safeJsonParse(raw, null);
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) {}
+    const raw = U.readStorage(window.localStorage, getAccountSnapshotKey(uid), null);
+    if (raw) {
+      const parsed = safeJsonParse(raw, null);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    }
     const legacyProfile = loadProfileForUid(uid);
     return legacyProfile ? { profile: legacyProfile } : null;
   }
 
   function saveAccountSnapshot(uid, snapshotObj) {
     if (!uid || !snapshotObj) return;
-    try {
-      window.localStorage.setItem(getAccountSnapshotKey(uid), JSON.stringify(snapshotObj));
-    } catch (e) {}
+    U.writeStorage(window.localStorage, getAccountSnapshotKey(uid), JSON.stringify(snapshotObj));
   }
 
   function loadGuestSnapshot() {
-    try {
-      const raw = window.localStorage.getItem(GUEST_SNAPSHOT_KEY);
-      if (!raw) return null;
-      const parsed = safeJsonParse(raw, null);
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-    } catch (e) {
-      return null;
-    }
+    const raw = U.readStorage(window.localStorage, GUEST_SNAPSHOT_KEY, null);
+    if (!raw) return null;
+    const parsed = safeJsonParse(raw, null);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
   }
 
   function saveGuestSnapshot(snapshotObj) {
     if (!snapshotObj) return;
-    try {
-      window.localStorage.setItem(GUEST_SNAPSHOT_KEY, JSON.stringify(snapshotObj));
-    } catch (e) {}
+    U.writeStorage(window.localStorage, GUEST_SNAPSHOT_KEY, JSON.stringify(snapshotObj));
   }
 
   function buildPersistableSnapshot() {
@@ -307,7 +250,7 @@
     } else if (!options.preserveTheme) {
       state.theme = "light";
     }
-    try { window.localStorage.setItem("vayuwise_theme", state.theme); } catch (e) {}
+    U.writeStorage(window.localStorage, "vayuwise_theme", state.theme);
     document.documentElement.classList.toggle("dark", state.theme === "dark");
 
     if (data.liveLocation && typeof data.liveLocation.lat === "number" && typeof data.liveLocation.lon === "number") {
@@ -350,22 +293,16 @@
   }
 
   function loadUidProfiles() {
-    try {
-      const raw = window.localStorage.getItem(PROFILES_BY_UID_KEY);
-      const parsed = raw ? safeJsonParse(raw, {}) : {};
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch (e) {
-      return {};
-    }
+    const raw = U.readStorage(window.localStorage, PROFILES_BY_UID_KEY, null);
+    const parsed = raw ? safeJsonParse(raw, {}) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   }
 
   function saveProfileForUid(uid, profileObj) {
     if (!uid || !profileObj) return;
-    try {
-      const map = loadUidProfiles();
-      map[uid] = JSON.parse(JSON.stringify(profileObj));
-      window.localStorage.setItem(PROFILES_BY_UID_KEY, JSON.stringify(map));
-    } catch (e) { }
+    const map = loadUidProfiles();
+    map[uid] = JSON.parse(JSON.stringify(profileObj));
+    U.writeStorage(window.localStorage, PROFILES_BY_UID_KEY, JSON.stringify(map));
   }
 
   function loadProfileForUid(uid) {
@@ -444,16 +381,14 @@
     if (!skipCloudSync) {
       state.updatedAtMs = Date.now();
     }
-    try {
-      const toPersist = buildPersistableSnapshot();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
-      if (state.user && state.user.uid) {
-        saveAccountSnapshot(state.user.uid, toPersist);
-        saveProfileForUid(state.user.uid, state.profile);
-      } else if (state.guestMode) {
-        saveGuestSnapshot(toPersist);
-      }
-    } catch (e) { }
+    const toPersist = buildPersistableSnapshot();
+    U.writeStorage(window.localStorage, STORAGE_KEY, JSON.stringify(toPersist));
+    if (state.user && state.user.uid) {
+      saveAccountSnapshot(state.user.uid, toPersist);
+      saveProfileForUid(state.user.uid, state.profile);
+    } else if (state.guestMode) {
+      saveGuestSnapshot(toPersist);
+    }
     if (!skipCloudSync && window.VAYU_DB && window.VAYU_DB.scheduleSync) {
       window.VAYU_DB.scheduleSync();
     }
@@ -501,7 +436,7 @@
     });
     state.guestMode = false;
     state.onboarded = true;
-    try { window.localStorage.setItem(ONBOARDED_KEY, "true"); } catch (e) {}
+    U.writeStorage(window.localStorage, ONBOARDED_KEY, "true");
 
     // Pre-fill first household member name with user's Google name only if empty in their own profile
     if (
@@ -527,7 +462,7 @@
     state.user = null;
     state.guestMode = true;
     state.onboarded = true;
-    try { window.localStorage.setItem(ONBOARDED_KEY, "true"); } catch (e) {}
+    U.writeStorage(window.localStorage, ONBOARDED_KEY, "true");
     saveState(true);
   }
 
@@ -544,20 +479,16 @@
 
   function setOnboarded(flag) {
     state.onboarded = Boolean(flag);
-    try {
-      if (state.onboarded) {
-        window.localStorage.setItem(ONBOARDED_KEY, "true");
-      } else {
-        window.localStorage.removeItem(ONBOARDED_KEY);
-      }
-    } catch (e) { }
+    if (state.onboarded) {
+      U.writeStorage(window.localStorage, ONBOARDED_KEY, "true");
+    } else {
+      U.removeStorage(window.localStorage, ONBOARDED_KEY);
+    }
     saveState();
   }
 
   function isOnboarded() {
-    try {
-      if (window.localStorage.getItem(ONBOARDED_KEY) === "true") return true;
-    } catch (e) { }
+    if (U.readStorage(window.localStorage, ONBOARDED_KEY, null) === "true") return true;
     return Boolean(state.onboarded || state.user || state.guestMode);
   }
 
@@ -566,7 +497,7 @@
     state.user = null;
     state.guestMode = false;
     state.onboarded = false;
-    try { window.localStorage.removeItem(ONBOARDED_KEY); } catch (e) { }
+    U.removeStorage(window.localStorage, ONBOARDED_KEY);
     applyStateObject({});
     saveState(true);
   }
@@ -894,11 +825,9 @@
   }
 
   function resetAll() {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-      window.localStorage.removeItem(ONBOARDED_KEY);
-      window.localStorage.removeItem(LOCATION_CACHE_KEY);
-    } catch (e) { }
+    U.removeStorage(window.localStorage, STORAGE_KEY);
+    U.removeStorage(window.localStorage, ONBOARDED_KEY);
+    U.removeStorage(window.localStorage, LOCATION_CACHE_KEY);
     state.user = null;
     state.guestMode = false;
     state.onboarded = false;

@@ -103,7 +103,12 @@ function createBrowserSandbox(options) {
 
 function loadScriptsInSandbox(relPaths, options) {
   const sandbox = createBrowserSandbox(options);
-  for (const rel of relPaths) {
+  const pathsToLoad = relPaths.slice();
+  const utilsRel = "js/utils.js";
+  if (!pathsToLoad.includes(utilsRel) && fs.existsSync(path.join(ROOT, utilsRel))) {
+    pathsToLoad.unshift(utilsRel);
+  }
+  for (const rel of pathsToLoad) {
     const code = fs.readFileSync(path.join(ROOT, rel), "utf8");
     vm.runInNewContext(code, sandbox, { filename: rel });
   }

@@ -1,19 +1,21 @@
-name: CI Security & Automated Tests
+name: VayuWise CI
 
 on:
   push:
-    branches: [ main ]
+    branches: ["main"]
   pull_request:
-    branches: [ main ]
+    branches: ["main"]
 
 jobs:
-  test-and-security-audit:
+  test-and-security:
+    name: Syntax, Quality & Security Checks
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -27,6 +29,9 @@ jobs:
 
       - name: Run syntax verification across all JS modules
         run: npm run test:syntax
+
+      - name: Run code quality & accessibility audit
+        run: npm run test:quality
 
       - name: Run unit and security test suite
         run: npm run test:unit

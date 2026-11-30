@@ -52,7 +52,9 @@ function parseUpstreamErrorMessage(text) {
     if (parsedErr && parsedErr.error && parsedErr.error.message) {
       msg = String(parsedErr.error.message).split("\n")[0].slice(0, 160);
     }
-  } catch (e) {}
+  } catch (err) {
+    return msg;
+  }
   return msg;
 }
 

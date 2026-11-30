@@ -113,6 +113,59 @@ describe("API proxy handlers", () => {
     }
   });
 
+  it("proxies Traffic & Geocode happy paths and unconfigured key responses", async () => {
+    const prevTt = process.env.TOMTOM_API_KEY;
+    const prevGm = process.env.GOOGLE_MAPS_API_KEY;
+    const prevFetch = globalThis.fetch;
+    const calledUrls = [];
+
+    delete process.env.TOMTOM_API_KEY;
+    delete process.env.GOOGLE_MAPS_API_KEY;
+    const unconfTt = createMockRes();
+    await trafficHandler({ method: "GET", headers: { host: "localhost" }, query: { point: "22.57,88.36" } }, unconfTt);
+    assert.equal(unconfTt.body.configured, false);
+
+    const unconfGm = createMockRes();
+    await geocodeHandler({ method: "GET", headers: { host: "localhost" }, query: { mode: "reverse", lat: "22.57", lon: "88.36" } }, unconfGm);
+    assert.equal(unconfGm.body.configured, false);
+
+    process.env.TOMTOM_API_KEY = "dummy-tt";
+    process.env.GOOGLE_MAPS_API_KEY = "dummy-gm";
+    globalThis.fetch = async (url) => {
+      calledUrls.push(String(url));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, flowSegmentData: { currentSpeed: 28, freeFlowSpeed: 50 }, status: "OK", results: [] })
+      };
+    };
+
+    try {
+      const okTt = createMockRes();
+      await trafficHandler({ method: "GET", headers: { host: "localhost" }, query: { point: "22.5726,88.3639" } }, okTt);
+      assert.equal(okTt.statusCode, 200);
+      assert.equal(okTt.body.flowSegmentData.currentSpeed, 28);
+      assert.equal(calledUrls[0].includes("api.tomtom.com/traffic"), true);
+
+      const okRev = createMockRes();
+      await geocodeHandler({ method: "GET", headers: { host: "localhost" }, query: { mode: "reverse", lat: "22.5726", lon: "88.3639" } }, okRev);
+      assert.equal(okRev.statusCode, 200);
+      assert.equal(calledUrls[1].includes("latlng=22.572600,88.363900"), true);
+
+      const okFwd = createMockRes();
+      await geocodeHandler({ method: "GET", headers: { host: "localhost" }, query: { mode: "forward", q: "Salt Lake", bounds: "22.2,88.0|22.9,88.7" } }, okFwd);
+      assert.equal(okFwd.statusCode, 200);
+      assert.equal(calledUrls[2].includes("address=Salt%20Lake"), true);
+      assert.equal(calledUrls[2].includes("bounds="), true);
+    } finally {
+      globalThis.fetch = prevFetch;
+      if (prevTt === undefined) delete process.env.TOMTOM_API_KEY;
+      else process.env.TOMTOM_API_KEY = prevTt;
+      if (prevGm === undefined) delete process.env.GOOGLE_MAPS_API_KEY;
+      else process.env.GOOGLE_MAPS_API_KEY = prevGm;
+    }
+  });
+
   it("falls back automatically across Gemini model cascade on transient 503", async () => {
     const prevKey = process.env.GEMINI_API_KEY;
     const prevFetch = globalThis.fetch;

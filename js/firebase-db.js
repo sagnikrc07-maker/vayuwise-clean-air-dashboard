@@ -1,6 +1,7 @@
 (function (window) {
   "use strict";
 
+  const U = window.VAYU_UTILS;
   const SDK_BASE = "https://www.gstatic.com/firebasejs/13.4.0";
   const HOUSEHOLD_ID_KEY = "vayuwise_household_id";
 
@@ -34,16 +35,12 @@
   };
 
   function getOrCreateHouseholdId() {
-    try {
-      let id = window.localStorage.getItem(HOUSEHOLD_ID_KEY);
-      if (!id || id.length < 6) {
-        id = "hh_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-        window.localStorage.setItem(HOUSEHOLD_ID_KEY, id);
-      }
-      return id;
-    } catch (e) {
-      return "hh_guest_session";
+    let id = U.readStorage(window.localStorage, HOUSEHOLD_ID_KEY, "");
+    if (!id || id.length < 6) {
+      id = "hh_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      U.writeStorage(window.localStorage, HOUSEHOLD_ID_KEY, id);
     }
+    return id || "hh_guest_session";
   }
 
   function cancelPendingSync() {
@@ -61,7 +58,9 @@
     authListeners.forEach(function (cb) {
       try {
         cb(user, info || {});
-      } catch (e) {}
+      } catch (err) {
+        console.warn("[VAYU_DB] Auth listener error:", err);
+      }
     });
   }
 
@@ -92,6 +91,53 @@
     return msg || "Unable to complete Google sign-in.";
   }
 
+  async function initOptionalAnalytics(cfg) {
+    if (!cfg.measurementId || (window.location.protocol !== "http:" && window.location.protocol !== "https:")) return;
+    try {
+      const analyticsMod = await import(`${SDK_BASE}/firebase-analytics.js`);
+      analytics = analyticsMod.getAnalytics(app);
+    } catch (err) {
+      analytics = null;
+    }
+  }
+
+  async function processRedirectCredential() {
+    try {
+      const redirRes = await authMod.getRedirectResult(auth);
+      if (redirRes && window.VAYU_TASKS && window.VAYU_TASKS.setSessionToken) {
+        const oauthCred = authMod.GoogleAuthProvider.credentialFromResult(redirRes);
+        const tok = (oauthCred && oauthCred.accessToken) || (redirRes._tokenResponse && redirRes._tokenResponse.oauthAccessToken);
+        if (tok) window.VAYU_TASKS.setSessionToken(tok, redirRes.user && redirRes.user.email);
+      }
+    } catch (err) {
+      console.warn("[VAYU_DB] Redirect result skipped:", err && err.code);
+    }
+  }
+
+  async function handleAuthStateChange(user) {
+    const prevUid = currentUser ? currentUser.uid : null;
+    const nextUid = user ? user.uid : null;
+    if (prevUid !== nextUid) cancelPendingSync();
+    currentUser = user || null;
+    if (!user) {
+      if (prevUid && window.VAYU_STATE) window.VAYU_STATE.clearAuthenticatedUser();
+      statusInfo.householdId = getOrCreateHouseholdId();
+      notifyAuthListeners(null, { isNewUser: false });
+      return;
+    }
+    const targetDocId = getDocIdForUser(user);
+    statusInfo.householdId = targetDocId;
+    if (window.VAYU_TASKS && window.VAYU_TASKS.loadTokenObj) {
+      const tk = window.VAYU_TASKS.loadTokenObj();
+      if (tk && tk.email && user.email && tk.email.toLowerCase() !== user.email.toLowerCase()) {
+        window.VAYU_TASKS.clearSessionToken();
+      }
+    }
+    if (window.VAYU_STATE) window.VAYU_STATE.bindAuthenticatedUser(user);
+    const result = await hydrateFromCloud({ docId: targetDocId, uid: user.uid, forceApply: prevUid !== nextUid });
+    notifyAuthListeners(user, { isNewUser: result && result.isNewUser, switchedAccount: prevUid !== nextUid });
+  }
+
   async function init() {
     const cfg = window.VAYU_FIREBASE_CONFIG;
     if (!cfg || !cfg.apiKey || cfg.apiKey === "YOUR_FIREBASE_API_KEY" || !cfg.projectId) {
@@ -117,59 +163,9 @@
       auth = authModule.getAuth(app);
       initialized = true;
 
-      if (
-        cfg.measurementId &&
-        (window.location.protocol === "http:" || window.location.protocol === "https:")
-      ) {
-        try {
-          const analyticsMod = await import(`${SDK_BASE}/firebase-analytics.js`);
-          analytics = analyticsMod.getAnalytics(app);
-        } catch (analyticsErr) {}
-      }
-
-      // Check redirect sign-in result if returning from redirect flow
-      try {
-        const redirRes = await authMod.getRedirectResult(auth);
-        if (redirRes && window.VAYU_TASKS && window.VAYU_TASKS.setSessionToken) {
-          const oauthCred = authMod.GoogleAuthProvider.credentialFromResult(redirRes);
-          const tok = (oauthCred && oauthCred.accessToken) || (redirRes._tokenResponse && redirRes._tokenResponse.oauthAccessToken);
-          if (tok) {
-            window.VAYU_TASKS.setSessionToken(tok, redirRes.user && redirRes.user.email);
-          }
-        }
-      } catch (redirErr) {}
-
-      // Listen for Firebase Auth state changes
-      authMod.onAuthStateChanged(auth, async function (user) {
-        const prevUid = currentUser ? currentUser.uid : null;
-        const nextUid = user ? user.uid : null;
-        if (prevUid !== nextUid) {
-          cancelPendingSync();
-        }
-        currentUser = user || null;
-        if (user) {
-          const targetDocId = getDocIdForUser(user);
-          statusInfo.householdId = targetDocId;
-          if (window.VAYU_TASKS && window.VAYU_TASKS.loadTokenObj) {
-            const tk = window.VAYU_TASKS.loadTokenObj();
-            if (tk && tk.email && user.email && tk.email.toLowerCase() !== user.email.toLowerCase()) {
-              window.VAYU_TASKS.clearSessionToken();
-            }
-          }
-          if (window.VAYU_STATE) {
-            window.VAYU_STATE.bindAuthenticatedUser(user);
-          }
-          const result = await hydrateFromCloud({ docId: targetDocId, uid: user.uid, forceApply: prevUid !== nextUid });
-          notifyAuthListeners(user, { isNewUser: result && result.isNewUser, switchedAccount: prevUid !== nextUid });
-        } else {
-          if (prevUid && window.VAYU_STATE) {
-            window.VAYU_STATE.clearAuthenticatedUser();
-          }
-          statusInfo.householdId = getOrCreateHouseholdId();
-          notifyAuthListeners(null, { isNewUser: false });
-        }
-      });
-
+      await initOptionalAnalytics(cfg);
+      await processRedirectCredential();
+      authMod.onAuthStateChanged(auth, handleAuthStateChange);
       await seedTelemetryIfNeeded();
     } catch (err) {
       statusInfo.mode = "awaiting-db";
@@ -319,10 +315,10 @@
   async function signOutUser() {
     cancelPendingSync();
     try {
-      if (auth && authMod) {
-        await authMod.signOut(auth);
-      }
-    } catch (e) {}
+      if (auth && authMod) await authMod.signOut(auth);
+    } catch (err) {
+      console.warn("[VAYU_DB] Sign-out warning:", err && err.code);
+    }
     currentUser = null;
     inFlightHydration = null;
     statusInfo.householdId = getOrCreateHouseholdId();
@@ -433,7 +429,9 @@
         },
         { merge: true }
       );
-    } catch (e) {}
+    } catch (err) {
+      statusInfo.mode = "awaiting-db";
+    }
   }
 
   async function pushStateImmediate(opts) {
@@ -466,9 +464,7 @@
           storageScope: currentUser ? "authenticated-user" : "guest-session",
           userEmail: currentUser ? currentUser.email : null,
           userName: currentUser ? currentUser.displayName : null,
-          userPhotoURL: (currentUser && window.VAYU_UI && window.VAYU_UI.safeImageUrl)
-            ? (window.VAYU_UI.safeImageUrl(currentUser.photoURL) || null)
-            : (currentUser && /^https:\/\//i.test(String(currentUser.photoURL || "")) ? currentUser.photoURL : null),
+          userPhotoURL: currentUser ? (U.safeImageUrl(currentUser.photoURL) || null) : null,
           createdAtMs: createdAtByDoc[expectedDocId],
           lastSignInAtMs: currentUser ? nowMs : null,
           theme: s.theme,

@@ -1,6 +1,11 @@
+/**
+ * Google Tasks alert notification sync client.
+ * Keeps OAuth bearer tokens strictly in closure memory (never Web Storage).
+ */
 (function (window) {
   "use strict";
 
+  const U = window.VAYU_UTILS;
   const TASKS_BASE = "https://tasks.googleapis.com/tasks/v1";
   const LEGACY_TOKEN_SESSION_KEY = "vayuwise_gtasks_token_v1";
   const SYNC_CACHE_KEY = "vayuwise_gtasks_synced_v1";
@@ -9,23 +14,13 @@
   const REQUEST_TIMEOUT_MS = 8000;
 
   let autoSyncInFlight = false;
-  // Keep OAuth bearer token strictly in memory (never persisted in localStorage/sessionStorage)
   let memoryToken = null;
 
-  try {
-    window.sessionStorage.removeItem(LEGACY_TOKEN_SESSION_KEY);
-  } catch (e) {}
+  U.removeStorage(window.sessionStorage, LEGACY_TOKEN_SESSION_KEY);
 
   function todayDateKey() {
     const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
-
-  function todayDueRfc3339() {
-    return `${todayDateKey()}T00:00:00.000Z`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   function loadTokenObj() {
@@ -51,78 +46,42 @@
     const tok = loadTokenObj();
     if (tok && tok.email) return tok.email.trim().toLowerCase();
     const u = window.VAYU_STATE && window.VAYU_STATE.state && window.VAYU_STATE.state.user;
-    if (u && u.uid) return "uid_" + u.uid;
-    return "guest";
-  }
-
-  function getScopedSyncCacheKey() {
-    return `${SYNC_CACHE_KEY}_${getTasksAccountScopeKey()}`;
-  }
-
-  function getScopedTaskListKey() {
-    return `${TASKLIST_ID_KEY}_${getTasksAccountScopeKey()}`;
+    return u && u.uid ? "uid_" + u.uid : "guest";
   }
 
   function clearSessionToken() {
-    try {
-      const scopedListKey = getScopedTaskListKey();
-      memoryToken = null;
-      window.sessionStorage.removeItem(LEGACY_TOKEN_SESSION_KEY);
-      window.localStorage.removeItem(TASKLIST_ID_KEY);
-      window.localStorage.removeItem(scopedListKey);
-    } catch (e) {}
-  }
-
-  function getActiveToken() {
-    const t = loadTokenObj();
-    return t ? t.accessToken : "";
+    const scopedListKey = `${TASKLIST_ID_KEY}_${getTasksAccountScopeKey()}`;
+    memoryToken = null;
+    U.removeStorage(window.sessionStorage, LEGACY_TOKEN_SESSION_KEY);
+    U.removeStorage(window.localStorage, TASKLIST_ID_KEY);
+    U.removeStorage(window.localStorage, scopedListKey);
   }
 
   function isConnected() {
-    return Boolean(getActiveToken());
+    return Boolean(loadTokenObj());
   }
 
   function loadSyncedMap() {
-    try {
-      const raw = window.localStorage.getItem(getScopedSyncCacheKey());
-      const parsed = raw ? JSON.parse(raw) || {} : {};
-      // Retain only today's keys so alerts re-arm on a new day
-      const today = todayDateKey();
-      const cleaned = {};
-      Object.keys(parsed).forEach(function (k) {
-        if (k.indexOf(today + ":") === 0) {
-          cleaned[k] = parsed[k];
-        }
-      });
-      return cleaned;
-    } catch (e) {
-      return {};
-    }
+    const raw = U.readStorage(window.localStorage, `${SYNC_CACHE_KEY}_${getTasksAccountScopeKey()}`, null);
+    const parsed = U.safeJsonParse(raw, {}) || {};
+    const today = todayDateKey();
+    const cleaned = {};
+    Object.keys(parsed).forEach(function (k) {
+      if (k.indexOf(today + ":") === 0) cleaned[k] = parsed[k];
+    });
+    return cleaned;
   }
 
   function markKeySynced(dedupeKey, taskId) {
     if (!dedupeKey) return;
-    try {
-      const map = loadSyncedMap();
-      map[dedupeKey] = { taskId: taskId || "synced", ts: Date.now() };
-      window.localStorage.setItem(getScopedSyncCacheKey(), JSON.stringify(map));
-    } catch (e) {}
-  }
-
-  function isKeySyncedLocally(dedupeKey) {
     const map = loadSyncedMap();
-    return Boolean(dedupeKey && map[dedupeKey]);
+    map[dedupeKey] = { taskId: taskId || "synced", ts: Date.now() };
+    U.writeStorage(window.localStorage, `${SYNC_CACHE_KEY}_${getTasksAccountScopeKey()}`, JSON.stringify(map));
   }
 
   function formatApiError(status, bodyText) {
-    let msg = "";
-    try {
-      const parsed = JSON.parse(bodyText);
-      if (parsed && parsed.error && parsed.error.message) {
-        msg = parsed.error.message;
-      }
-    } catch (e) {}
-
+    const parsed = U.safeJsonParse(bodyText, null);
+    const msg = parsed && parsed.error && parsed.error.message ? String(parsed.error.message) : "";
     if (status === 401) {
       clearSessionToken();
       return "Google Tasks session expired. Reconnect Google Tasks to continue.";
@@ -140,45 +99,35 @@
   }
 
   async function apiRequest(method, path, bodyObj) {
-    const token = getActiveToken();
-    if (!token) {
+    const tok = loadTokenObj();
+    if (!tok || !tok.accessToken) {
       const err = new Error("Google Tasks is not connected.");
       err.code = "no-token";
       throw err;
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
-    try {
-      const res = await fetch(`${TASKS_BASE}${path}`, {
+    const res = await U.fetchWithTimeout(
+      `${TASKS_BASE}${path}`,
+      {
         method: method || "GET",
-        signal: controller.signal,
-        headers: Object.assign(
-          { Authorization: `Bearer ${token}` },
-          bodyObj ? { "Content-Type": "application/json" } : {}
-        ),
+        headers: Object.assign({ Authorization: `Bearer ${tok.accessToken}` }, bodyObj ? { "Content-Type": "application/json" } : {}),
         body: bodyObj ? JSON.stringify(bodyObj) : undefined
-      });
+      },
+      REQUEST_TIMEOUT_MS
+    );
 
-      const text = await res.text().catch(function () { return ""; });
-      if (!res.ok) {
-        const err = new Error(formatApiError(res.status, text));
-        err.status = res.status;
-        throw err;
-      }
-      return text ? JSON.parse(text) : {};
-    } finally {
-      clearTimeout(timer);
+    const text = await res.text().catch(function () { return ""; });
+    if (!res.ok) {
+      const err = new Error(formatApiError(res.status, text));
+      err.status = res.status;
+      throw err;
     }
+    return text ? JSON.parse(text) : {};
   }
 
   async function ensureVayuTaskList() {
-    let cachedId = "";
-    const listStorageKey = getScopedTaskListKey();
-    try {
-      cachedId = window.localStorage.getItem(listStorageKey) || "";
-    } catch (e) {}
-
+    const listStorageKey = `${TASKLIST_ID_KEY}_${getTasksAccountScopeKey()}`;
+    const cachedId = U.readStorage(window.localStorage, listStorageKey, "") || "";
     const listsRes = await apiRequest("GET", "/users/@me/lists?maxResults=50");
     const items = Array.isArray(listsRes.items) ? listsRes.items : [];
     const found =
@@ -186,43 +135,29 @@
       items.find(function (l) { return l.title === DEFAULT_LIST_TITLE; });
 
     if (found && found.id) {
-      try { window.localStorage.setItem(listStorageKey, found.id); } catch (e) {}
+      U.writeStorage(window.localStorage, listStorageKey, found.id);
       return found;
     }
 
     const created = await apiRequest("POST", "/users/@me/lists", { title: DEFAULT_LIST_TITLE });
-    if (created && created.id) {
-      try { window.localStorage.setItem(listStorageKey, created.id); } catch (e) {}
-    }
+    if (created && created.id) U.writeStorage(window.localStorage, listStorageKey, created.id);
     return created;
   }
 
   async function listAlertTasks() {
     const list = await ensureVayuTaskList();
     if (!list || !list.id) return { listTitle: DEFAULT_LIST_TITLE, items: [] };
-    const tasksRes = await apiRequest(
-      "GET",
-      `/lists/${encodeURIComponent(list.id)}/tasks?showCompleted=false&maxResults=25`
-    );
-    const items = Array.isArray(tasksRes.items) ? tasksRes.items : [];
+    const tasksRes = await apiRequest("GET", `/lists/${encodeURIComponent(list.id)}/tasks?showCompleted=false&maxResults=25`);
     return {
       listId: list.id,
       listTitle: list.title || DEFAULT_LIST_TITLE,
-      items
+      items: Array.isArray(tasksRes.items) ? tasksRes.items : []
     };
   }
 
-  function buildSituationNotifications(city, t, state) {
-    const c = city || { id: "delhi", name: "New Delhi, IN", shortName: "New Delhi" };
-    const tel = t || {};
-    const st = state || (window.VAYU_STATE && window.VAYU_STATE.state) || {};
-    const s = st.settings || { aqiAlertThreshold: 200, cleanWindowAlerts: true, morningBriefPush: true };
-    const today = todayDateKey();
-    const list = [];
-
-    const thresholdExceeded = tel.aqi != null && tel.aqi >= (s.aqiAlertThreshold || 200);
-    if (thresholdExceeded || st.simulateSevereSmog) {
-      list.push({
+  function buildAirStatusNotice(c, tel, s, today, forceSevere) {
+    if ((tel.aqi != null && tel.aqi >= (s.aqiAlertThreshold || 200)) || forceSevere) {
+      return {
         id: "threshold_alert",
         dedupeKey: `${today}:threshold:${c.id}`,
         icon: "warning",
@@ -240,26 +175,59 @@
           `Safest Window: ${tel.cleanWindowRange || "Afternoon pocket"} (~AQI ${tel.cleanWindowAqi || "—"})`
         ].join("\n"),
         href: "#dashboard"
-      });
-    } else {
-      list.push({
-        id: "air_status",
-        dedupeKey: `${today}:air:${c.id}`,
-        icon: tel.aqi != null && tel.aqi > 150 ? "air" : "verified",
-        severity: tel.aqi != null && tel.aqi > 150 ? "medium" : "normal",
-        badge: tel.aqi != null ? `AQI ${tel.aqi}` : "Live",
-        autoEligible: false,
-        title: `[VayuWise] ${c.shortName} Air Status: AQI ${tel.aqi != null ? tel.aqi : "—"} (${tel.category || "Live"})`,
-        shortTitle: tel.alertTitle || "Current Atmospheric Status",
-        desc: tel.aqi != null ? `${c.name}: AQI ${tel.aqi} (${tel.category}).` : `${c.name}: Syncing live Open-Meteo AQI...`,
-        notes: [
-          `Location: ${c.name}`,
-          `Status: AQI ${tel.aqi != null ? tel.aqi : "—"} (${tel.category || "Live"}) · PM2.5 ${tel.pm25 != null ? tel.pm25 + " µg/m³" : "—"}`,
-          `Guidance: ${tel.alertMsg || tel.briefText || ""}`
-        ].join("\n"),
-        href: "#dashboard"
-      });
+      };
     }
+
+    return {
+      id: "air_status",
+      dedupeKey: `${today}:air:${c.id}`,
+      icon: tel.aqi != null && tel.aqi > 150 ? "air" : "verified",
+      severity: tel.aqi != null && tel.aqi > 150 ? "medium" : "normal",
+      badge: tel.aqi != null ? `AQI ${tel.aqi}` : "Live",
+      autoEligible: false,
+      title: `[VayuWise] ${c.shortName} Air Status: AQI ${tel.aqi != null ? tel.aqi : "—"} (${tel.category || "Live"})`,
+      shortTitle: tel.alertTitle || "Current Atmospheric Status",
+      desc: tel.aqi != null ? `${c.name}: AQI ${tel.aqi} (${tel.category}).` : `${c.name}: Syncing live Open-Meteo AQI...`,
+      notes: `Location: ${c.name}\nStatus: AQI ${tel.aqi != null ? tel.aqi : "—"} (${tel.category || "Live"}) · PM2.5 ${tel.pm25 != null ? tel.pm25 + " µg/m³" : "—"}\nGuidance: ${tel.alertMsg || tel.briefText || ""}`,
+      href: "#dashboard"
+    };
+  }
+
+  function buildCustomPlanNotice(pl, c, today) {
+    const code = (pl.combined && pl.combined.code) || (pl.timingEval && pl.timingEval.tier) || "good";
+    const chipLabel = (pl.combined && pl.combined.chipLabel) || (pl.timingEval && pl.timingEval.chipLabel) || "Checked";
+    const timeDisplay = (pl.timingEval && pl.timingEval.startDisplay) || pl.startTime || "Today";
+    const isWarning = ["avoid", "avoid_both", "avoid_time", "avoid_route", "mixed", "caution"].indexOf(code) >= 0;
+    const routeSuffix = pl.routeEval && pl.routeEval.routeLabel ? ` · Route: ${pl.routeEval.routeLabel}` : "";
+    return {
+      id: "custom_plan_" + pl.id,
+      dedupeKey: `${today}:plan:${pl.id}:${code}`,
+      icon: isWarning ? "directions_walk" : "event_available",
+      severity: isWarning ? "high" : "normal",
+      badge: chipLabel,
+      autoEligible: ["avoid", "avoid_both", "avoid_time", "avoid_route"].indexOf(code) >= 0,
+      title: `[VayuWise Plan] ${pl.activity} (${timeDisplay}) · ${chipLabel}`,
+      shortTitle: `${pl.activity} · ${timeDisplay} · ${chipLabel}`,
+      desc: (pl.combined && pl.combined.actionAdvice) || (pl.timingEval && pl.timingEval.comment) || "Scheduled outdoor check.",
+      notes: [
+        `Situation: Custom Outdoor Plan Advisory (${chipLabel})`,
+        `Activity: ${pl.activity} at ${timeDisplay} (${pl.durationMins || 45} min)${routeSuffix}`,
+        `Location: ${c.name}`,
+        `Timing Verdict: ${(pl.timingEval && pl.timingEval.comment) || ""}`,
+        pl.routeEval ? `Route Verdict: ${pl.routeEval.routeComment}` : "",
+        `Recommendation: ${(pl.combined && pl.combined.actionAdvice) || ""}`
+      ].filter(Boolean).join("\n"),
+      href: "#dashboard"
+    };
+  }
+
+  function buildSituationNotifications(city, t, state) {
+    const c = city || { id: "delhi", name: "New Delhi, IN", shortName: "New Delhi" };
+    const tel = t || {};
+    const st = state || (window.VAYU_STATE && window.VAYU_STATE.state) || {};
+    const s = st.settings || { aqiAlertThreshold: 200, cleanWindowAlerts: true, morningBriefPush: true };
+    const today = todayDateKey();
+    const list = [buildAirStatusNotice(c, tel, s, today, Boolean(st.simulateSevereSmog))];
 
     if (tel.cleanWindowRange && !String(tel.cleanWindowRange).includes("Syncing")) {
       list.push({
@@ -272,12 +240,7 @@
         title: `[VayuWise] Clean-Air Window (${tel.cleanWindowRange}) · ${c.shortName}`,
         shortTitle: `Clean Window: ${tel.cleanWindowRange}`,
         desc: `Expected AQI ${tel.cleanWindowAqi}. Ideal window for brief errands and room aeration.`,
-        notes: [
-          `Situation: Daily Midday Clean-Window Reminder`,
-          `Location: ${c.name}`,
-          `Window: ${tel.cleanWindowRange} (Projected AQI ${tel.cleanWindowAqi})`,
-          `Recommended Use: Flush indoor CO₂ with brief cross-ventilation and complete outdoor errands during this dispersion pocket.`
-        ].join("\n"),
+        notes: `Situation: Daily Midday Clean-Window Reminder\nLocation: ${c.name}\nWindow: ${tel.cleanWindowRange} (Projected AQI ${tel.cleanWindowAqi})\nRecommended Use: Flush indoor CO₂ with brief cross-ventilation and complete outdoor errands.`,
         href: "#action-plan"
       });
     }
@@ -293,140 +256,72 @@
         title: `[VayuWise Digest] Morning Smog Prep · ${c.shortName}`,
         shortTitle: "Morning Smog Brief Digest",
         desc: `Daily commute & mask check for ${c.shortName}. Clean window ${tel.cleanWindowRange || "TBD"}.`,
-        notes: [
-          `Situation: Morning Smog Brief Digest`,
-          `Location: ${c.name}`,
-          `Morning Status: Current AQI ${tel.aqi != null ? tel.aqi : "—"} (${tel.category || ""})`,
-          `Prep: Verify N95 masks before school/office commutes and track ${tel.cleanWindowRange || "afternoon"} dispersion window.`
-        ].join("\n"),
+        notes: `Situation: Morning Smog Brief Digest\nLocation: ${c.name}\nMorning Status: Current AQI ${tel.aqi != null ? tel.aqi : "—"} (${tel.category || ""})\nPrep: Verify N95 masks before commutes and track ${tel.cleanWindowRange || "afternoon"} dispersion window.`,
         href: "#action-plan"
       });
     }
 
-    const plans = Array.isArray(st.customPlans) ? st.customPlans : [];
-    plans.slice(0, 2).forEach(function (pl) {
-      const code = (pl.combined && pl.combined.code) || (pl.timingEval && pl.timingEval.tier) || "good";
-      const chipLabel = (pl.combined && pl.combined.chipLabel) || (pl.timingEval && pl.timingEval.chipLabel) || "Checked";
-      const timeDisplay = (pl.timingEval && pl.timingEval.startDisplay) || pl.startTime || "Today";
-      const isWarning = code === "avoid" || code === "avoid_both" || code === "avoid_time" || code === "avoid_route" || code === "mixed" || code === "caution";
-      const routeSuffix = pl.routeEval && pl.routeEval.routeLabel ? ` · Route: ${pl.routeEval.routeLabel}` : "";
-      list.push({
-        id: "custom_plan_" + pl.id,
-        dedupeKey: `${today}:plan:${pl.id}:${code}`,
-        icon: isWarning ? "directions_walk" : "event_available",
-        severity: isWarning ? "high" : "normal",
-        badge: chipLabel,
-        autoEligible: code === "avoid" || code === "avoid_both" || code === "avoid_time" || code === "avoid_route",
-        title: `[VayuWise Plan] ${pl.activity} (${timeDisplay}) · ${chipLabel}`,
-        shortTitle: `${pl.activity} · ${timeDisplay} · ${chipLabel}`,
-        desc: (pl.combined && pl.combined.actionAdvice) || (pl.timingEval && pl.timingEval.comment) || "Scheduled outdoor check.",
-        notes: [
-          `Situation: Custom Outdoor Plan Advisory (${chipLabel})`,
-          `Activity: ${pl.activity} at ${timeDisplay} (${pl.durationMins || 45} min)${routeSuffix}`,
-          `Location: ${c.name}`,
-          `Timing Verdict: ${(pl.timingEval && pl.timingEval.comment) || ""}`,
-          pl.routeEval ? `Route Verdict: ${pl.routeEval.routeComment}` : "",
-          `Recommendation: ${(pl.combined && pl.combined.actionAdvice) || ""}`
-        ].filter(Boolean).join("\n"),
-        href: "#dashboard"
-      });
+    (Array.isArray(st.customPlans) ? st.customPlans : []).slice(0, 2).forEach(function (pl) {
+      list.push(buildCustomPlanNotice(pl, c, today));
     });
-
     return list;
   }
 
   async function pushNotificationTask(notifObj, forceDuplicate) {
-    if (!notifObj || !notifObj.title) {
-      return { ok: false, error: "Invalid notification payload." };
-    }
+    if (!notifObj || !notifObj.title) return { ok: false, error: "Invalid notification payload." };
     const dedupeKey = notifObj.dedupeKey || `${todayDateKey()}:custom:${notifObj.title.slice(0, 30)}`;
-    if (!forceDuplicate && isKeySyncedLocally(dedupeKey)) {
+    if (!forceDuplicate && Boolean(dedupeKey && loadSyncedMap()[dedupeKey])) {
       return { ok: true, skippedDuplicate: true, dedupeKey };
     }
 
     const list = await ensureVayuTaskList();
-    if (!list || !list.id) {
-      return { ok: false, error: "Unable to resolve Google Tasks list." };
-    }
+    if (!list || !list.id) return { ok: false, error: "Unable to resolve Google Tasks list." };
 
-    // Check existing open tasks on the remote list to prevent duplicates across browsers
     if (!forceDuplicate) {
       try {
-        const existingRes = await apiRequest(
-          "GET",
-          `/lists/${encodeURIComponent(list.id)}/tasks?showCompleted=false&maxResults=30`
-        );
-        const existing = Array.isArray(existingRes.items) ? existingRes.items : [];
+        const existingRes = await apiRequest("GET", `/lists/${encodeURIComponent(list.id)}/tasks?showCompleted=false&maxResults=30`);
         const sig = `[vayu-key:${dedupeKey}]`;
-        const match = existing.find(function (item) {
+        const match = (Array.isArray(existingRes.items) ? existingRes.items : []).find(function (item) {
           return (item.notes && item.notes.indexOf(sig) >= 0) || item.title === notifObj.title;
         });
         if (match) {
           markKeySynced(dedupeKey, match.id);
           return { ok: true, skippedDuplicate: true, task: match, dedupeKey };
         }
-      } catch (e) {}
+      } catch (err) {
+        console.warn("[VAYU_TASKS] Remote dedupe check skipped:", err && err.message);
+      }
     }
 
-    const fullNotes = `${notifObj.notes || notifObj.desc || ""}\n\n[vayu-key:${dedupeKey}]`.trim();
-    const created = await apiRequest(
-      "POST",
-      `/lists/${encodeURIComponent(list.id)}/tasks`,
-      {
-        title: notifObj.title,
-        notes: fullNotes,
-        due: todayDueRfc3339()
-      }
-    );
-
+    const created = await apiRequest("POST", `/lists/${encodeURIComponent(list.id)}/tasks`, {
+      title: notifObj.title,
+      notes: `${notifObj.notes || notifObj.desc || ""}\n\n[vayu-key:${dedupeKey}]`.trim(),
+      due: `${todayDateKey()}T00:00:00.000Z`
+    });
     markKeySynced(dedupeKey, created && created.id);
-    return {
-      ok: true,
-      created: true,
-      task: created,
-      listTitle: list.title || DEFAULT_LIST_TITLE,
-      dedupeKey
-    };
+    return { ok: true, created: true, task: created, listTitle: list.title || DEFAULT_LIST_TITLE, dedupeKey };
   }
 
   async function syncEligibleSituationAlerts(options) {
     const opts = options || {};
-    if (!isConnected() || !window.VAYU_STATE) {
-      return { ok: false, syncedCount: 0, reason: "not-connected" };
-    }
-    if (autoSyncInFlight) {
-      return { ok: false, syncedCount: 0, reason: "in-flight" };
-    }
+    if (!isConnected() || !window.VAYU_STATE) return { ok: false, syncedCount: 0, reason: "not-connected" };
+    if (autoSyncInFlight) return { ok: false, syncedCount: 0, reason: "in-flight" };
 
     autoSyncInFlight = true;
     try {
       const { state, getCity, getTelemetry } = window.VAYU_STATE;
       const situations = buildSituationNotifications(getCity(), getTelemetry(), state);
-      const targets = opts.syncAll
-        ? situations
-        : situations.filter(function (item) { return item.autoEligible; });
-
+      const targets = opts.syncAll ? situations : situations.filter(function (item) { return item.autoEligible; });
       let createdCount = 0;
       let skippedCount = 0;
-
       for (let i = 0; i < targets.length; i++) {
         const res = await pushNotificationTask(targets[i], false);
         if (res.ok && res.created) createdCount++;
         else if (res.ok && res.skippedDuplicate) skippedCount++;
       }
-
-      return {
-        ok: true,
-        createdCount,
-        skippedCount,
-        totalChecked: targets.length
-      };
+      return { ok: true, createdCount, skippedCount, totalChecked: targets.length };
     } catch (err) {
-      return {
-        ok: false,
-        syncedCount: 0,
-        error: err && err.message ? err.message : "Failed to sync alerts to Google Tasks."
-      };
+      return { ok: false, syncedCount: 0, error: err && err.message ? err.message : "Failed to sync alerts to Google Tasks." };
     } finally {
       autoSyncInFlight = false;
     }
@@ -434,20 +329,13 @@
 
   async function completeTask(listId, taskId) {
     if (!listId || !taskId) return false;
-    await apiRequest(
-      "PATCH",
-      `/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`,
-      { status: "completed" }
-    );
+    await apiRequest("PATCH", `/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`, { status: "completed" });
     return true;
   }
 
   async function deleteTask(listId, taskId) {
     if (!listId || !taskId) return false;
-    await apiRequest(
-      "DELETE",
-      `/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`
-    );
+    await apiRequest("DELETE", `/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`);
     return true;
   }
 
@@ -457,8 +345,7 @@
     const c = city || (window.VAYU_STATE && window.VAYU_STATE.getCity ? window.VAYU_STATE.getCity() : { id: "city", name: "Local Area", shortName: "Local Area" });
     const list = buildSituationNotifications(c, null, Object.assign({}, st, { customPlans: [plan] }));
     const planItem = list.find(function (x) { return x.id === "custom_plan_" + plan.id; });
-    if (!planItem) return { ok: false, error: "Unable to format plan task." };
-    return pushNotificationTask(planItem, false);
+    return planItem ? pushNotificationTask(planItem, false) : { ok: false, error: "Unable to format plan task." };
   }
 
   function getStatus() {

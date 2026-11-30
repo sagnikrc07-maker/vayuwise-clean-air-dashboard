@@ -1,32 +1,39 @@
 // Pre-paint route shell & theme initialization so reload never flashes
 (function () {
-  var hash = (window.location.hash || "").replace(/^#\/?/, "").trim();
-  var baseHash = (hash.split("/")[0] || "");
-  var onboarded = false;
-  try {
-    onboarded = window.localStorage.getItem("vayuwise_onboarded_v1") === "true" ||
-      window.localStorage.getItem("vayuwise_onboarded") === "true";
-    if (!onboarded) {
-      var rawState = window.localStorage.getItem("vayuwise_state_v3");
-      if (rawState) {
-        var ps = JSON.parse(rawState);
-        if (ps && (ps.user || ps.guestMode || ps.onboarded)) onboarded = true;
-      }
+  "use strict";
+  const hash = (window.location.hash || "").replace(/^#\/?/, "").trim();
+  const baseHash = hash.split("/")[0] || "";
+
+  function readBootStorage(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (err) {
+      return null;
     }
-  } catch (e) { }
-  window.__vayuInitialShell = (baseHash === "onboarding" || baseHash === "auth" || (!baseHash && !onboarded)) ? "onboarding" : "dashboard";
-  try {
-    var savedTheme = window.localStorage.getItem("vayuwise_theme");
-    if (!savedTheme) {
-      var rawState = window.localStorage.getItem("vayuwise_state_v3");
-      if (rawState) {
-        var parsed = JSON.parse(rawState);
-        if (parsed && parsed.theme) savedTheme = parsed.theme;
-      }
+  }
+
+  let parsedState = null;
+  const rawState = readBootStorage("vayuwise_state_v3");
+  if (rawState) {
+    try {
+      parsedState = JSON.parse(rawState);
+    } catch (err) {
+      parsedState = null;
     }
-    var isDark = savedTheme === "dark";
-    if (isDark) {
-      document.documentElement.classList.add("dark");
-    }
-  } catch (e) { }
+  }
+
+  const onboarded =
+    readBootStorage("vayuwise_onboarded_v1") === "true" ||
+    readBootStorage("vayuwise_onboarded") === "true" ||
+    Boolean(parsedState && (parsedState.user || parsedState.guestMode || parsedState.onboarded));
+
+  window.__vayuInitialShell =
+    baseHash === "onboarding" || baseHash === "auth" || (!baseHash && !onboarded)
+      ? "onboarding"
+      : "dashboard";
+
+  const savedTheme = readBootStorage("vayuwise_theme") || (parsedState && parsedState.theme) || "light";
+  if (savedTheme === "dark") {
+    document.documentElement.classList.add("dark");
+  }
 })();

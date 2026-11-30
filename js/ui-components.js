@@ -1,15 +1,22 @@
+/**
+ * Accessible dialog manager, card primitives, and sub-screen header components.
+ */
 (function (window) {
   "use strict";
 
+  const U = window.VAYU_UTILS;
   let activeDialog = null;
 
   function escapeHtml(str) {
-    return String(str == null ? "" : str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return U.escapeHtml(str);
+  }
+
+  function safeImageUrl(url) {
+    return U.safeImageUrl(url);
+  }
+
+  function safeHashHref(href) {
+    return U.safeHashHref(href);
   }
 
   function getFocusableElements(container) {
@@ -34,7 +41,9 @@
     if (typeof prev.onClose === "function") {
       try {
         prev.onClose();
-      } catch (e) { }
+      } catch (err) {
+        console.warn("[VAYU_UI] onClose handler error:", err);
+      }
     }
     if (prev.returnFocusEl && typeof prev.returnFocusEl.focus === "function" && document.contains(prev.returnFocusEl)) {
       window.requestAnimationFrame(function () {
@@ -55,32 +64,16 @@
     forceCloseActiveDialog();
   }
 
-  function openDialog(opts) {
-    const options = opts || {};
-    // Enforce single-dialog invariant: never stack a dialog on top of another dialog
-    if (activeDialog) {
-      forceCloseActiveDialog();
-    }
-
-    const root = document.getElementById("vayu-dialog-root");
-    if (!root) return null;
-
-    const returnFocusEl = options.returnFocusTo || document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
+  function buildDialogShellHtml(options, titleId) {
     const maxWidthCls =
-      options.size === "lg"
-        ? "sm:max-w-2xl"
-        : options.size === "sm"
-          ? "sm:max-w-md"
-          : "sm:max-w-lg";
-
-    const titleId = "vayu-dialog-title-" + Date.now();
+      options.size === "lg" ? "sm:max-w-2xl" : options.size === "sm" ? "sm:max-w-md" : "sm:max-w-lg";
     const safeTitle = escapeHtml(options.title || "");
     const safeSubtitle = options.subtitle ? escapeHtml(options.subtitle) : "";
+    const subtitleHtml = safeSubtitle
+      ? `<p id="vayu-dialog-subtitle" class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${safeSubtitle}</p>`
+      : `<p id="vayu-dialog-subtitle" class="hidden font-body-sm text-body-sm text-on-surface-variant mt-0.5"></p>`;
 
-    root.innerHTML = `
+    return `
       <div id="vayu-dialog-backdrop" class="vayu-dialog-backdrop-anim fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs sm:p-4" role="presentation">
         <div
           id="vayu-dialog-panel"
@@ -95,7 +88,7 @@
           <div class="flex items-start justify-between gap-3 px-5 pt-4 sm:pt-5 pb-3.5 border-b border-surface-container shrink-0">
             <div class="min-w-0">
               <h2 id="${titleId}" class="font-headline-sm text-headline-sm font-bold text-on-surface leading-snug">${safeTitle}</h2>
-              ${safeSubtitle ? `<p id="vayu-dialog-subtitle" class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${safeSubtitle}</p>` : `<p id="vayu-dialog-subtitle" class="hidden font-body-sm text-body-sm text-on-surface-variant mt-0.5"></p>`}
+              ${subtitleHtml}
             </div>
             <button
               id="vayu-dialog-close-btn"
@@ -103,7 +96,7 @@
               aria-label="Close dialog"
               class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
-              <span class="material-symbols-outlined text-[20px]">close</span>
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
             </button>
           </div>
 
@@ -115,54 +108,102 @@
             </div>
           </div>
 
-          <div id="vayu-dialog-body" class="p-5 overflow-y-auto flex-1 flex flex-col gap-space-md">
-            ${options.bodyHtml || ""}
-          </div>
-
-          ${options.footerHtml
-        ? `<div id="vayu-dialog-footer" class="px-5 py-3.5 border-t border-surface-container bg-surface-container-low/50 flex flex-wrap items-center justify-end gap-2 shrink-0">${options.footerHtml}</div>`
-        : ""
-      }
+          <div id="vayu-dialog-body" class="p-5 overflow-y-auto flex-1 flex flex-col gap-space-md">${options.bodyHtml || ""}</div>
+          ${options.footerHtml ? `<div id="vayu-dialog-footer" class="px-5 py-3.5 border-t border-surface-container bg-surface-container-low/50 flex flex-wrap items-center justify-end gap-2 shrink-0">${options.footerHtml}</div>` : ""}
         </div>
       </div>
     `;
+  }
 
-    const backdrop = document.getElementById("vayu-dialog-backdrop");
-    const panel = document.getElementById("vayu-dialog-panel");
-    const closeBtn = document.getElementById("vayu-dialog-close-btn");
-    const discardBanner = document.getElementById("vayu-dialog-discard-banner");
-    const bodyEl = document.getElementById("vayu-dialog-body");
-
-    function onKeyDown(e) {
+  function createDialogKeyHandler(panel) {
+    return function onKeyDown(e) {
       if (!activeDialog) return;
       if (e.key === "Escape") {
         e.preventDefault();
         attemptCloseDialog();
         return;
       }
-      if (e.key === "Tab") {
-        const focusables = getFocusableElements(panel);
-        if (focusables.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+      if (e.key !== "Tab") return;
+
+      const focusables = getFocusableElements(panel);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
       }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+  }
+
+  function bindDialogLifecycle(els, options) {
+    if (options.trackDirty) {
+      const markDirty = function () {
+        if (activeDialog) activeDialog.dirty = true;
+      };
+      els.bodyEl.addEventListener("input", markDirty);
+      els.bodyEl.addEventListener("change", markDirty);
     }
+
+    if (els.closeBtn) els.closeBtn.addEventListener("click", attemptCloseDialog);
+    if (els.backdrop) {
+      els.backdrop.addEventListener("click", function (e) {
+        if (e.target === els.backdrop) attemptCloseDialog();
+      });
+    }
+    if (els.discardBanner) {
+      const keepBtn = els.discardBanner.querySelector("[data-keep-editing]");
+      const discBtn = els.discardBanner.querySelector("[data-confirm-discard]");
+      if (keepBtn) {
+        keepBtn.addEventListener("click", function () {
+          els.discardBanner.classList.add("hidden");
+          const firstField = els.bodyEl.querySelector("input, select, textarea, button");
+          if (firstField) firstField.focus();
+        });
+      }
+      if (discBtn) discBtn.addEventListener("click", forceCloseActiveDialog);
+    }
+  }
+
+  /**
+   * Opens an accessible modal dialog with focus trapping and optional unsaved-changes confirmation.
+   * @param {object} opts
+   * @returns {object|null}
+   */
+  function openDialog(opts) {
+    const options = opts || {};
+    if (activeDialog) forceCloseActiveDialog();
+
+    const root = document.getElementById("vayu-dialog-root");
+    if (!root) return null;
+
+    const returnFocusEl = options.returnFocusTo || document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const titleId = "vayu-dialog-title-" + Date.now();
+    root.innerHTML = buildDialogShellHtml(options, titleId);
+
+    const els = {
+      backdrop: document.getElementById("vayu-dialog-backdrop"),
+      panel: document.getElementById("vayu-dialog-panel"),
+      closeBtn: document.getElementById("vayu-dialog-close-btn"),
+      discardBanner: document.getElementById("vayu-dialog-discard-banner"),
+      bodyEl: document.getElementById("vayu-dialog-body")
+    };
+    const onKeyDown = createDialogKeyHandler(els.panel);
 
     activeDialog = {
       root,
-      panel,
-      bodyEl,
-      discardBanner,
+      panel: els.panel,
+      bodyEl: els.bodyEl,
+      discardBanner: els.discardBanner,
       returnFocusEl,
       prevOverflow,
       dirty: false,
@@ -171,45 +212,12 @@
       onKeyDown
     };
 
-    if (options.trackDirty) {
-      bodyEl.addEventListener("input", function () {
-        if (activeDialog) activeDialog.dirty = true;
-      });
-      bodyEl.addEventListener("change", function () {
-        if (activeDialog) activeDialog.dirty = true;
-      });
-    }
-
-    if (closeBtn) {
-      closeBtn.addEventListener("click", attemptCloseDialog);
-    }
-    if (backdrop) {
-      backdrop.addEventListener("click", function (e) {
-        if (e.target === backdrop) {
-          attemptCloseDialog();
-        }
-      });
-    }
-    if (discardBanner) {
-      const keepBtn = discardBanner.querySelector("[data-keep-editing]");
-      const discBtn = discardBanner.querySelector("[data-confirm-discard]");
-      if (keepBtn) {
-        keepBtn.addEventListener("click", function () {
-          discardBanner.classList.add("hidden");
-          const firstField = bodyEl.querySelector("input, select, textarea, button");
-          if (firstField) firstField.focus();
-        });
-      }
-      if (discBtn) {
-        discBtn.addEventListener("click", forceCloseActiveDialog);
-      }
-    }
-
+    bindDialogLifecycle(els, options);
     document.addEventListener("keydown", onKeyDown, true);
 
     const api = {
-      panel,
-      bodyEl,
+      panel: els.panel,
+      bodyEl: els.bodyEl,
       close: forceCloseActiveDialog,
       markClean: function () {
         if (activeDialog) activeDialog.dirty = false;
@@ -224,20 +232,16 @@
         }
       },
       setBody: function (html) {
-        if (bodyEl) bodyEl.innerHTML = html || "";
+        if (els.bodyEl) els.bodyEl.innerHTML = html || "";
       }
     };
 
-    if (typeof options.onMount === "function") {
-      options.onMount(api);
-    }
+    if (typeof options.onMount === "function") options.onMount(api);
 
     window.requestAnimationFrame(function () {
-      const focusables = getFocusableElements(panel);
-      const preferred = bodyEl.querySelector("input, select, textarea") || focusables[0];
-      if (preferred && typeof preferred.focus === "function") {
-        preferred.focus();
-      }
+      const focusables = getFocusableElements(els.panel);
+      const preferred = els.bodyEl.querySelector("input, select, textarea") || focusables[0];
+      if (preferred && typeof preferred.focus === "function") preferred.focus();
     });
 
     return api;
@@ -245,42 +249,20 @@
 
   /**
    * Reusable minimalist summary card used consistently across main screens.
-   * Shows at most tag/metric + concise title + 1-line summary + explicit trigger label.
+   * @param {object} opts
+   * @returns {string}
    */
-  function safeImageUrl(url) {
-    if (typeof url !== "string") return "";
-    const trimmed = url.trim();
-    if (!trimmed) return "";
-    if (/^https:\/\//i.test(trimmed)) return trimmed;
-    if (/^assets\/[a-zA-Z0-9._\/-]+$/i.test(trimmed)) return trimmed;
-    return "";
-  }
-
-  function safeHashHref(href) {
-    if (typeof href !== "string") return "";
-    const trimmed = href.trim();
-    if (/^#[a-zA-Z0-9_\/-]*$/.test(trimmed)) return trimmed;
-    if (/^\/[a-zA-Z0-9_\/.-]*$/.test(trimmed)) return trimmed;
-    return "";
-  }
-
   function renderSummaryCard(opts) {
     const o = opts || {};
     const tagHtml = o.tag
       ? `<span class="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">${escapeHtml(o.tag)}</span>`
       : "";
-    const statusDot = o.dotClass
-      ? `<span class="w-2 h-2 rounded-full ${o.dotClass} shrink-0" aria-hidden="true"></span>`
-      : "";
+    const statusDot = o.dotClass ? `<span class="w-2 h-2 rounded-full ${o.dotClass} shrink-0" aria-hidden="true"></span>` : "";
     const badgeHtml = o.badge
       ? `<span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-semibold ${o.badgeClass || "bg-surface-container text-on-surface-variant"} shrink-0">${escapeHtml(o.badge)}</span>`
       : "";
-
     const actionInner = o.actionLabel
-      ? `<span class="inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary group-hover:underline mt-auto pt-2">
-           <span>${escapeHtml(o.actionLabel)}</span>
-           <span class="vayu-arrow-cue material-symbols-outlined text-[15px]" aria-hidden="true">arrow_outward</span>
-         </span>`
+      ? `<span class="inline-flex items-center gap-1 font-label-sm text-label-sm font-semibold text-secondary group-hover:underline mt-auto pt-2"><span>${escapeHtml(o.actionLabel)}</span><span class="vayu-arrow-cue material-symbols-outlined text-[15px]" aria-hidden="true">arrow_outward</span></span>`
       : "";
 
     const baseCls =
@@ -299,17 +281,15 @@
     `;
 
     const safeHref = safeHashHref(o.href);
-    if (safeHref) {
-      return `<a href="${safeHref}" class="${baseCls}" ${o.attrs || ""}>${inner}</a>`;
-    }
-    if (o.isButton !== false) {
-      return `<button type="button" class="${baseCls} w-full cursor-pointer" ${o.attrs || ""}>${inner}</button>`;
-    }
+    if (safeHref) return `<a href="${safeHref}" class="${baseCls}" ${o.attrs || ""}>${inner}</a>`;
+    if (o.isButton !== false) return `<button type="button" class="${baseCls} w-full cursor-pointer" ${o.attrs || ""}>${inner}</button>`;
     return `<section class="${baseCls}" ${o.attrs || ""}>${inner}</section>`;
   }
 
   /**
    * Reusable sub-screen header with Breadcrumbs + working Back button.
+   * @param {object} opts
+   * @returns {string}
    */
   function renderSubScreenHeader(opts) {
     const o = opts || {};
@@ -318,40 +298,37 @@
       .map(function (c, idx) {
         const isLast = idx === crumbs.length - 1;
         if (isLast || !c.href) {
-          return `<span class="${isLast ? "text-on-surface font-semibold" : "text-on-surface-variant"}">${c.label}</span>`;
+          return `<span class="${isLast ? "text-on-surface font-semibold" : "text-on-surface-variant"}">${escapeHtml(c.label)}</span>`;
         }
-        return `<a href="${c.href}" class="text-on-surface-variant hover:text-secondary transition-colors">${c.label}</a>`;
+        return `<a href="${safeHashHref(c.href) || "#dashboard"}" class="text-on-surface-variant hover:text-secondary transition-colors">${escapeHtml(c.label)}</a>`;
       })
       .join('<span class="text-outline-variant mx-1.5" aria-hidden="true">/</span>');
 
     const baseWatermark = (crumbs.length && crumbs[crumbs.length - 1].label) || String(o.title || "VAYUWISE").split("·")[0].trim();
-    const rawWatermark = String(baseWatermark).toUpperCase();
 
     return `
       <header class="relative overflow-hidden flex flex-col gap-space-sm pb-space-md border-b border-surface-container-high">
-        <span class="vayu-editorial-ghost hidden sm:block absolute top-1 right-0 font-display-hero text-[3.2rem] md:text-[4.25rem] font-extrabold leading-none whitespace-nowrap" aria-hidden="true">${escapeHtml(rawWatermark)}</span>
+        <span class="vayu-editorial-ghost hidden sm:block absolute top-1 right-0 font-display-hero text-[3.2rem] md:text-[4.25rem] font-extrabold leading-none whitespace-nowrap" aria-hidden="true">${escapeHtml(String(baseWatermark).toUpperCase())}</span>
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-space-sm">
           <div class="flex items-center gap-space-sm flex-wrap">
             <button
               type="button"
-              data-sub-back="${o.parentHash || "#dashboard"}"
+              data-sub-back="${safeHashHref(o.parentHash) || "#dashboard"}"
               class="vayu-sub-back-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest/90 backdrop-blur-md border border-outline-variant/60 font-label-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-low hover:-translate-x-0.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
               <span>Back</span>
             </button>
-            <nav aria-label="Breadcrumb" class="font-label-sm text-label-sm flex items-center flex-wrap">
-              ${crumbsHtml}
-            </nav>
+            <nav aria-label="Breadcrumb" class="font-label-sm text-label-sm flex items-center flex-wrap">${crumbsHtml}</nav>
           </div>
           ${o.rightHtml || ""}
         </div>
         <div class="relative z-10 flex flex-col gap-1 pt-1">
           <div class="flex items-baseline gap-2">
             <span class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-extrabold text-secondary select-none" aria-hidden="true">/</span>
-            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">${o.title || ""}</h1>
+            <h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg font-bold text-on-surface tracking-tight">${escapeHtml(o.title || "")}</h1>
           </div>
-          ${o.subtitle ? `<p class="font-body-md text-body-md text-on-surface-variant">${o.subtitle}</p>` : ""}
+          ${o.subtitle ? `<p class="font-body-md text-body-md text-on-surface-variant">${escapeHtml(o.subtitle)}</p>` : ""}
         </div>
       </header>
     `;
@@ -359,7 +336,8 @@
 
   function renderBackIconButton(fallbackHash, label) {
     const ariaLbl = escapeHtml(label || "Back");
-    return `<button type="button" data-back-fallback="${escapeHtml(fallbackHash || "#dashboard")}" aria-label="${ariaLbl}" title="${ariaLbl}" class="vayu-section-back-btn w-9 h-9 rounded-full bg-surface-container-lowest/92 border border-outline-variant/55 hover:bg-surface-container-low hover:border-secondary/60 text-on-surface hover:text-secondary hover:-translate-x-0.5 flex items-center justify-center transition-all shrink-0 mt-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span></button>`;
+    const safeBack = safeHashHref(fallbackHash) || "#dashboard";
+    return `<button type="button" data-back-fallback="${safeBack}" aria-label="${ariaLbl}" title="${ariaLbl}" class="vayu-section-back-btn w-9 h-9 rounded-full bg-surface-container-lowest/92 border border-outline-variant/55 hover:bg-surface-container-low hover:border-secondary/60 text-on-surface hover:text-secondary hover:-translate-x-0.5 flex items-center justify-center transition-all shrink-0 mt-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span></button>`;
   }
 
   function bindSubScreenBackButtons(rootContainer, fallbackHash) {
