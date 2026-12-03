@@ -3,7 +3,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const CODE_DIRS = ["api", "scripts", "js"];
-const SKIP_FILES = new Set(["js/firebase-config.local.js"]);
+const SKIP_FILES = new Set(["js/proxy-caps.local.js", "js/firebase-config.local.js"]);
 const MAX_FN_LINES = 95;
 
 const RE_ESC_CHAIN = new RegExp('\\.replace\\(/&/g,\\s*"&amp;"\\)');

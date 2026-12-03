@@ -45,8 +45,7 @@
   function getTasksAccountScopeKey() {
     const tok = loadTokenObj();
     if (tok && tok.email) return tok.email.trim().toLowerCase();
-    const u = window.VAYU_STATE && window.VAYU_STATE.state && window.VAYU_STATE.state.user;
-    return u && u.uid ? "uid_" + u.uid : "guest";
+    return "local";
   }
 
   function clearSessionToken() {
@@ -88,7 +87,7 @@
     }
     if (status === 403) {
       if (/has not been used in project|accessNotConfigured|disabled/i.test(msg || bodyText)) {
-        return "Enable the Google Tasks API (tasks.googleapis.com) in Google Cloud Console for your Firebase project.";
+        return "Enable the Google Tasks API (tasks.googleapis.com) in Google Cloud Console.";
       }
       if (/insufficient/i.test(msg || bodyText)) {
         return "Google Tasks write permission not granted. Reconnect and approve Tasks access.";

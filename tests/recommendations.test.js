@@ -3,21 +3,20 @@ const assert = require("node:assert/strict");
 const { loadScriptsInSandbox } = require("./_browser-harness");
 
 describe("VAYU_RECO and VAYU_CUSTOM_PLAN logic", () => {
-  it("calibrates sensitivity thresholds strictly to AQI 100+ for sensitive signed-in households", () => {
+  it("calibrates sensitivity thresholds strictly to AQI 100+ for sensitive households", () => {
     const win = loadScriptsInSandbox(["js/data.js", "js/recommendations.js", "js/custom-plan-advisor.js"]);
     const cp = win.VAYU_CUSTOM_PLAN;
 
-    const guestSens = cp.getSensitivityContext({ user: null, profile: { healthConditions: ["Asthma / Wheezing"] } });
-    assert.equal(guestSens.isSensitive, false);
-    assert.equal(guestSens.avoidThreshold, 150);
+    const standardSens = cp.getSensitivityContext({ profile: { healthConditions: ["None of the above"] } });
+    assert.equal(standardSens.isSensitive, false);
+    assert.equal(standardSens.avoidThreshold, 150);
 
-    const sensitiveAuth = cp.getSensitivityContext({
-      user: { uid: "u1" },
+    const sensitiveProfile = cp.getSensitivityContext({
       profile: { healthConditions: ["Asthma / Wheezing"], hasChildrenUnder12: true }
     });
-    assert.equal(sensitiveAuth.isSensitive, true);
-    assert.equal(sensitiveAuth.avoidThreshold, 100);
-    assert.equal(sensitiveAuth.cautionThreshold, 76);
+    assert.equal(sensitiveProfile.isSensitive, true);
+    assert.equal(sensitiveProfile.avoidThreshold, 100);
+    assert.equal(sensitiveProfile.cautionThreshold, 76);
   });
 
   it("evaluates activity timing cleanly against EPA/VayuWise AQI limits", () => {

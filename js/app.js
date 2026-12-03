@@ -4,7 +4,6 @@
   const U = window.VAYU_UTILS;
 
   const ROUTE_CONFIG = {
-    auth: [],
     onboarding: [],
     dashboard: ["forecast", "traffic", "cities"],
     "action-plan": ["schedule", "ai-suggestions"],
@@ -22,7 +21,7 @@
     { href: "#settings", icon: "settings", label: "Settings" }
   ];
 
-  let currentRoute = "auth";
+  let currentRoute = "dashboard";
   let currentSubRoute = "";
   let toastTimer = null;
   const navHistory = [];
@@ -35,7 +34,7 @@
     const sub = parts[1] || "";
 
     if (!base || !Object.prototype.hasOwnProperty.call(ROUTE_CONFIG, base)) {
-      return { base: window.VAYU_STATE.isOnboarded() ? "dashboard" : "auth", sub: "" };
+      return { base: "dashboard", sub: "" };
     }
 
     const allowedSubs = ROUTE_CONFIG[base] || [];
@@ -119,36 +118,19 @@
     }
   }
 
-  function syncHeaderAvatars(state, initials) {
-    const signedIn = Boolean(state.user);
-    const safePhotoUrl = signedIn ? U.safeImageUrl(state.user.photoURL) : "";
-    const authDotEl = document.getElementById("header-auth-dot");
-    if (authDotEl) authDotEl.classList.toggle("hidden", !signedIn);
-
+  function syncHeaderAvatars(_state, initials) {
     const userPhotoEl = document.getElementById("header-user-photo");
     const userInitEl = document.getElementById("header-user-initials");
     if (userPhotoEl && userInitEl) {
-      if (signedIn && safePhotoUrl) {
-        userPhotoEl.src = safePhotoUrl;
-        userPhotoEl.classList.remove("hidden");
-        userInitEl.classList.add("hidden");
-      } else {
-        userPhotoEl.removeAttribute("src");
-        userPhotoEl.classList.add("hidden");
-        userInitEl.classList.remove("hidden");
-        userInitEl.textContent = initials;
-      }
+      userPhotoEl.removeAttribute("src");
+      userPhotoEl.classList.add("hidden");
+      userInitEl.classList.remove("hidden");
+      userInitEl.textContent = initials;
     }
 
     const standaloneBadge = document.getElementById("standalone-avatar-badge");
     if (standaloneBadge) {
-      if (signedIn && safePhotoUrl) {
-        standaloneBadge.innerHTML = `<img src="${U.escapeHtml(safePhotoUrl)}" alt="User" class="w-8 h-8 rounded-full object-cover" />`;
-      } else if (signedIn) {
-        standaloneBadge.innerHTML = `<span class="font-label-sm font-bold text-on-primary">${U.escapeHtml(initials)}</span>`;
-      } else {
-        standaloneBadge.innerHTML = '<span class="material-symbols-outlined text-on-primary text-[18px]" aria-hidden="true">person</span>';
-      }
+      standaloneBadge.innerHTML = `<span class="font-label-sm font-bold text-on-primary">${U.escapeHtml(initials)}</span>`;
     }
   }
 
@@ -361,17 +343,8 @@
       },
       ensureConnected: async function () {
         if (window.VAYU_TASKS && window.VAYU_TASKS.isConnected()) return true;
-        if (!window.VAYU_DB || !window.VAYU_DB.connectGoogleTasks) {
-          showToast("Google Tasks authorization unavailable.");
-          return false;
-        }
-        const res = await window.VAYU_DB.connectGoogleTasks();
-        if (!res || !res.ok) {
-          remoteState.error = (res && res.error) || "Unable to connect Google Tasks.";
-          return false;
-        }
-        showToast("Connected to Google Tasks");
-        return true;
+        showToast("Google Tasks OAuth is not active in local mode; alerts stay synced in-browser.");
+        return false;
       },
       fetchRemoteTasks: async function (silent) {
         if (!window.VAYU_TASKS || !window.VAYU_TASKS.isConnected()) return;
@@ -511,18 +484,13 @@
   }
 
   function buildAccountModalBody(state, city, t, curPreview, presets) {
-    const { getUserDisplayLabel, getUserInitials } = window.VAYU_STATE;
-    const signedIn = Boolean(state.user);
+    const { getUserDisplayLabel, getUserInitials, isPersonalizedMode } = window.VAYU_STATE;
+    const personalized = isPersonalizedMode();
     const isDark = state.theme === "dark";
     const initials = getUserInitials();
-    const safeMenuPhoto = signedIn ? U.safeImageUrl(state.user.photoURL) : "";
-    const avatarHtml = signedIn && safeMenuPhoto
-      ? `<img src="${U.escapeHtml(safeMenuPhoto)}" alt="${U.escapeHtml(getUserDisplayLabel())}" class="w-10 h-10 rounded-full object-cover shrink-0" />`
-      : `<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md font-bold shrink-0">${U.escapeHtml(initials)}</div>`;
+    const avatarHtml = `<div class="w-10 h-10 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md font-bold shrink-0">${U.escapeHtml(initials)}</div>`;
 
-    const actionCard = !signedIn
-      ? '<button id="dlg-personalize-signin-btn" type="button" class="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-secondary text-on-secondary hover:opacity-95 transition-opacity text-left"><div class="flex flex-col"><span class="font-label-md text-label-md font-bold">Personalize (Sign in)</span><span class="font-body-sm text-[11.5px] opacity-90">Tailor advisories &amp; routines to your household</span></div><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">arrow_forward</span></button>'
-      : '<button id="dlg-open-my-profile-btn" type="button" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold text-on-surface transition-colors"><span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">tune</span><span>Edit My Profile &amp; Footprint</span></span><span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span></button>';
+    const actionCard = '<button id="dlg-open-my-profile-btn" type="button" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold text-on-surface transition-colors"><span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">tune</span><span>Edit My Profile &amp; Footprint</span></span><span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">chevron_right</span></button>';
 
     const navHtml = ACCOUNT_NAV_LINKS.map(function (lnk) {
       return `
@@ -559,10 +527,10 @@
           ${avatarHtml}
           <div class="flex flex-col min-w-0">
             <span class="font-label-md font-bold text-on-surface truncate">${U.escapeHtml(getUserDisplayLabel())}</span>
-            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">${signedIn ? `${U.escapeHtml(state.user.email || "Google Account")} · DB: user_${U.escapeHtml(String(state.user.uid || "").slice(0, 8))}` : "Guest Mode · Isolated Browser Session"}</span>
+            <span class="font-body-sm text-[12px] text-on-surface-variant truncate">Open Access · Saved Locally in Browser</span>
           </div>
         </div>
-        <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold ${signedIn ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container text-on-surface-variant"}">${signedIn ? "Personalized" : "Guest"}</span>
+        <span class="px-2.5 py-0.5 rounded-full font-label-sm text-[11px] font-bold ${personalized ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container text-on-surface-variant"}">${personalized ? "Personalized" : "Free Access"}</span>
       </div>
       ${actionCard}
       <div id="dlg-menu-err" class="hidden rounded-xl bg-error-container/50 text-on-error-container p-2.5 text-[12px]"></div>
@@ -588,40 +556,7 @@
     `;
   }
 
-  async function triggerGoogleAuthFromMenu(btn, menuErr, ctx, isSwitch) {
-    const { state, setOnboarded } = window.VAYU_STATE;
-    if (!window.VAYU_DB || !window.VAYU_DB.signInWithGoogle) {
-      ctx.close();
-      window.location.hash = "#auth";
-      return;
-    }
-    btn.disabled = true;
-    const res = await window.VAYU_DB.signInWithGoogle();
-    btn.disabled = false;
-    if (!res.ok) {
-      if (menuErr) {
-        menuErr.textContent = res.error;
-        menuErr.classList.remove("hidden");
-      }
-      return;
-    }
-    ctx.close();
-    if (res.redirecting) return;
-    if (!isSwitch) setOnboarded(true);
-    syncHeader();
-    if (res.isNewUser || !state.profile.onboardingCompleted) {
-      state.onboardingStep = 1;
-      window.location.hash = "#onboarding";
-    } else {
-      renderActiveRoute();
-    }
-    if (isSwitch) {
-      showToast("Switched account to " + (res.user.displayName || res.user.email || "Google User"));
-    }
-  }
-
-  function bindAccountDialogActions(ctx, triggerEl, signedIn) {
-    const menuErr = document.getElementById("dlg-menu-err");
+  function bindAccountDialogActions(ctx, triggerEl) {
     ctx.bodyEl.querySelectorAll(".dlg-nav-item").forEach(function (a) { a.addEventListener("click", ctx.close); });
 
     const editProfBtn = document.getElementById("dlg-open-my-profile-btn");
@@ -635,12 +570,6 @@
         }
       });
     }
-
-    const persBtn = document.getElementById("dlg-personalize-signin-btn");
-    if (persBtn) persBtn.addEventListener("click", function () { triggerGoogleAuthFromMenu(persBtn, menuErr, ctx, false); });
-
-    const switchBtn = document.getElementById("dlg-switch-acct-btn");
-    if (switchBtn) switchBtn.addEventListener("click", function () { triggerGoogleAuthFromMenu(switchBtn, menuErr, ctx, true); });
 
     ctx.bodyEl.querySelectorAll(".dlg-menu-theme-btn").forEach(function (tb) {
       tb.addEventListener("click", function () {
@@ -674,16 +603,11 @@
       });
     }
 
-    const authBtn = document.getElementById("dlg-auth-btn");
-    if (authBtn) {
-      authBtn.addEventListener("click", async function () {
+    const wizardBtn = document.getElementById("dlg-run-wizard-btn");
+    if (wizardBtn) {
+      wizardBtn.addEventListener("click", function () {
         ctx.close();
-        if (signedIn && window.VAYU_DB && window.VAYU_DB.signOutUser) {
-          await window.VAYU_DB.signOutUser();
-          syncHeader();
-          showToast("Signed out");
-        }
-        window.location.hash = "#auth";
+        window.location.hash = "#onboarding";
       });
     }
   }
@@ -691,23 +615,20 @@
   function openAccountDialog(triggerEl) {
     if (!window.VAYU_UI) return;
     const { state, getCity, getTelemetry } = window.VAYU_STATE;
-    const signedIn = Boolean(state.user);
     const dash = window.VAYU_PAGES && window.VAYU_PAGES.dashboard;
     const curPreview = dash && dash.getPreviewAqi ? dash.getPreviewAqi() : null;
     const presets = (dash && dash.PRESETS) || [];
-    const footerHtml = signedIn
-      ? '<div class="flex flex-wrap items-center gap-2"><button id="dlg-switch-acct-btn" type="button" class="px-4 py-2 rounded-full border border-outline-variant/65 text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container-low">Switch Account</button><button id="dlg-auth-btn" type="button" class="px-4 py-2 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:opacity-90 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span><span>Sign Out</span></button></div>'
-      : '<button id="dlg-auth-btn" type="button" class="px-4 py-2 rounded-full border border-outline-variant/65 text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container-low">Switch Account</button>';
+    const footerHtml = '<button id="dlg-run-wizard-btn" type="button" class="px-4 py-2 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold hover:opacity-90">4-Step Personalization Wizard</button>';
 
     window.VAYU_UI.openDialog({
       title: "Menu & Profile",
-      subtitle: signedIn ? (state.user.email || "Google Sync Active") : "Calm clean-air controls",
+      subtitle: "Free-to-use clean-air controls & household profile",
       size: "sm",
       returnFocusTo: triggerEl,
       bodyHtml: buildAccountModalBody(state, getCity(), getTelemetry(), curPreview, presets),
       footerHtml,
       onMount: function (ctx) {
-        bindAccountDialogActions(ctx, triggerEl, signedIn);
+        bindAccountDialogActions(ctx, triggerEl);
       }
     });
   }
@@ -773,7 +694,7 @@
     currentSubRoute = parsed.sub;
 
     const fullHash = "#" + currentRoute + (currentSubRoute ? "/" + currentSubRoute : "");
-    if (currentRoute !== "auth" && currentRoute !== "onboarding") {
+    if (currentRoute !== "onboarding") {
       if (isNavigatingBack) isNavigatingBack = false;
       else if (navHistory[navHistory.length - 1] !== fullHash) {
         navHistory.push(fullHash);
@@ -787,15 +708,14 @@
     const onboardingFooter = document.getElementById("onboarding-footer");
     const onboardingMain = document.getElementById("onboarding-main");
 
-    if (currentRoute === "onboarding" || currentRoute === "auth") {
+    if (currentRoute === "onboarding") {
       if (dashboardShell) dashboardShell.classList.add("hidden");
       if (onboardingShell) onboardingShell.classList.remove("hidden");
-      const isAuthGate = currentRoute === "auth";
-      if (onboardingHeader) onboardingHeader.classList.toggle("hidden", isAuthGate);
-      if (onboardingFooter) onboardingFooter.classList.toggle("hidden", isAuthGate);
+      if (onboardingHeader) onboardingHeader.classList.remove("hidden");
+      if (onboardingFooter) onboardingFooter.classList.remove("hidden");
       if (onboardingMain) {
-        onboardingMain.classList.toggle("pt-16", !isAuthGate);
-        onboardingMain.classList.toggle("pt-0", isAuthGate);
+        onboardingMain.classList.add("pt-16");
+        onboardingMain.classList.remove("pt-0");
       }
     } else {
       if (onboardingShell) onboardingShell.classList.add("hidden");
@@ -803,7 +723,7 @@
     }
 
     const standaloneGuestLink = document.getElementById("standalone-guest-link");
-    if (standaloneGuestLink) standaloneGuestLink.classList.toggle("hidden", currentRoute === "auth");
+    if (standaloneGuestLink) standaloneGuestLink.classList.remove("hidden");
 
     document.querySelectorAll(".route-view").forEach(function (el) { el.classList.add("hidden"); });
     const activeEl = document.getElementById("page-" + currentRoute);
@@ -946,51 +866,19 @@
     });
   }
 
-  function bootstrapTelemetryAndDb() {
-    if (window.VAYU_LIVE) {
-      const { state } = window.VAYU_STATE;
-      if (state.locationStatus === "locating" && window.VAYU_LIVE.detectAndSyncUserLocation) {
-        window.VAYU_LIVE.detectAndSyncUserLocation({ timeoutMs: 8000, switchActive: true }).then(function () {
-          syncHeader();
-          if (currentRoute === "auth" && window.VAYU_PAGES && window.VAYU_PAGES.auth && window.VAYU_PAGES.auth.syncLocationPill) {
-            window.VAYU_PAGES.auth.syncLocationPill();
-          } else {
-            renderActiveRoute();
-          }
-          syncCustomPlansForTelemetry();
-        });
-      } else {
-        Promise.all([
-          window.VAYU_LIVE.fetchAllCitiesLive(false),
-          window.VAYU_LIVE.fetchCityHourlyLive(state.cityId, false)
-        ]).then(syncTelemetryAndViews);
-        if (state.locationMode === "live" && window.VAYU_LIVE.maybeRefreshLiveInBackground) {
-          window.VAYU_LIVE.maybeRefreshLiveInBackground(syncTelemetryAndViews);
-        }
+  function bootstrapTelemetry() {
+    if (!window.VAYU_LIVE) return;
+    const { state } = window.VAYU_STATE;
+    if (state.locationStatus === "locating" && window.VAYU_LIVE.detectAndSyncUserLocation) {
+      window.VAYU_LIVE.detectAndSyncUserLocation({ timeoutMs: 8000, switchActive: true }).then(syncTelemetryAndViews);
+    } else {
+      Promise.all([
+        window.VAYU_LIVE.fetchAllCitiesLive(false),
+        window.VAYU_LIVE.fetchCityHourlyLive(state.cityId, false)
+      ]).then(syncTelemetryAndViews);
+      if (state.locationMode === "live" && window.VAYU_LIVE.maybeRefreshLiveInBackground) {
+        window.VAYU_LIVE.maybeRefreshLiveInBackground(syncTelemetryAndViews);
       }
-    }
-
-    if (window.VAYU_DB && window.VAYU_DB.init) {
-      if (window.VAYU_DB.onAuthChange) {
-        window.VAYU_DB.onAuthChange(function (user, info) {
-          if (user && window.VAYU_STATE && window.VAYU_STATE.setOnboarded) window.VAYU_STATE.setOnboarded(true);
-          syncHeader();
-          const st = window.VAYU_STATE ? window.VAYU_STATE.state : null;
-          if (user && ((info && info.isNewUser) || (st && !st.profile.onboardingCompleted)) && currentRoute === "auth") {
-            if (st) st.onboardingStep = 1;
-            window.location.hash = "#onboarding";
-          } else if (user && currentRoute === "auth") {
-            window.location.hash = "#dashboard";
-          } else {
-            renderActiveRoute();
-          }
-        });
-      }
-      window.VAYU_DB.init().then(function () {
-        if (currentRoute === "settings" && window.VAYU_PAGES && window.VAYU_PAGES.settings) {
-          window.VAYU_PAGES.settings.render(currentSubRoute);
-        }
-      });
     }
   }
 
@@ -1001,7 +889,7 @@
     revealAppCleanly();
     window.setTimeout(function () { document.body.classList.remove("vayu-booting"); }, 250);
     window.addEventListener("hashchange", renderActiveRoute);
-    bootstrapTelemetryAndDb();
+    bootstrapTelemetry();
   });
 
   function goBack(fallbackHash) {

@@ -2,7 +2,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadScriptsInSandbox } = require("./_browser-harness");
 
-describe("VAYU_STATE security, prototype safety, and multi-user isolation", () => {
+describe("VAYU_STATE security, prototype safety, and local persistence", () => {
   it("strips prototype-pollution keys and caps bounded collections on hydration", () => {
     const hugeActions = Array.from({ length: 65 }, (_, i) => ({
       id: `act-${i}`,
@@ -24,17 +24,10 @@ describe("VAYU_STATE security, prototype safety, and multi-user isolation", () =
 
     const payloadJson = JSON.stringify({
       theme: "dark",
-      guestMode: true,
       onboarded: true,
       customActions: hugeActions,
       customPlans: hugePlans,
-      chatHistory: validChats,
-      user: {
-        uid: "u1",
-        displayName: "Alice",
-        email: "alice@example.com",
-        photoURL: "javascript:alert(1)"
-      }
+      chatHistory: validChats
     }).slice(0, -1) + ',"__proto__":{"pollutedFlag":true},"profile":{"constructor":{"prototype":{"evil":1}},"dailyElectricityTier":"5-12 kWh/day"}}';
 
     const win = loadScriptsInSandbox(["js/data.js", "js/state.js"], {
@@ -49,25 +42,24 @@ describe("VAYU_STATE security, prototype safety, and multi-user isolation", () =
     assert.equal(win.VAYU_STATE.state.customPlans.length, 30);
     // Corrupted chat entry filtered out and remaining entries capped at 20
     assert.equal(win.VAYU_STATE.state.chatHistory.length, 20);
-    // Rejects javascript: URI scheme in photoURL
-    assert.equal(win.VAYU_STATE.state.user.photoURL, "");
   });
 
-  it("isolates persisted state strictly per authenticated UID", () => {
+  it("persists local household profile and personalization mode without authentication", () => {
     const win = loadScriptsInSandbox(["js/data.js", "js/state.js"]);
     const st = win.VAYU_STATE;
 
-    st.bindAuthenticatedUser({ uid: "uid_alice", displayName: "Alice", email: "alice@test.dev", photoURL: "https://example.com/a.png" });
-    st.addCustomAction({ title: "Alice Only HEPA Action", category: "indoor", cost: "Free" });
+    assert.equal(st.isPersonalizedMode(), false);
+    st.state.profile.householdName = "Sen Household";
+    st.state.profile.onboardingCompleted = true;
+    st.addCustomAction({ title: "Seal Bedroom Doors", category: "indoor", cost: "Free" });
+    assert.equal(st.isPersonalizedMode(), true);
+    assert.equal(st.getUserDisplayLabel(), "Sen Household");
+    assert.equal(st.getUserInitials(), "SH");
     assert.equal(st.state.customActions.length, 1);
-    assert.equal(st.state.user.photoURL, "https://example.com/a.png");
 
-    st.bindAuthenticatedUser({ uid: "uid_bob", displayName: "Bob", email: "bob@test.dev", photoURL: "https://example.com/b.png" });
+    st.resetAll();
     assert.equal(st.state.customActions.length, 0);
-
-    st.bindAuthenticatedUser({ uid: "uid_alice", displayName: "Alice", email: "alice@test.dev", photoURL: "https://example.com/a.png" });
-    assert.equal(st.state.customActions.length, 1);
-    assert.equal(st.state.customActions[0].title, "Alice Only HEPA Action");
+    assert.equal(st.isPersonalizedMode(), false);
   });
 
   it("never stores OAuth bearer tokens or third-party API keys in browser Web Storage", () => {

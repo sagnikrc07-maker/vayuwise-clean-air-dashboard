@@ -294,11 +294,11 @@
     container.innerHTML = `
       <div class="max-w-[980px] mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         ${window.VAYU_UI.renderSubScreenHeader({
-          parentHash: "#action-plan",
-          breadcrumbs: [{ label: "Actions", href: "#action-plan" }, { label: "Full Day Schedule" }],
-          title: "Full Day Clean-Air Schedule",
-          subtitle: `${filtered.length} tailored plans across morning, midday clean window, and evening.`
-        })}
+      parentHash: "#action-plan",
+      breadcrumbs: [{ label: "Actions", href: "#action-plan" }, { label: "Full Day Schedule" }],
+      title: "Full Day Clean-Air Schedule",
+      subtitle: `${filtered.length} tailored plans across morning, midday clean window, and evening.`
+    })}
         <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter schedule by cost tier">${costTabsHtml}</div>
         <div class="flex flex-col gap-space-lg">${sectionsHtml || '<div class="p-8 rounded-xl bg-surface-container-lowest text-center text-on-surface-variant font-body-sm">No plans match this filter.</div>'}</div>
       </div>
@@ -394,12 +394,12 @@
     container.innerHTML = `
       <div class="max-w-[880px] mx-auto px-space-md sm:px-space-lg py-space-xl flex flex-col gap-space-lg page-enter">
         ${window.VAYU_UI.renderSubScreenHeader({
-          parentHash: "#action-plan",
-          breadcrumbs: [{ label: "Actions", href: "#action-plan" }, { label: "AI Suggestion Plans" }],
-          title: "AI Suggestion Plans",
-          subtitle: `Generate tailored Indoor Hacks, Low-Emission Routines & Alternatives for ${city.shortName} (${t.aqi != null ? "AQI " + t.aqi : "Live"}).`,
-          rightHtml: `<span class="px-3 py-1 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm font-semibold">${U.escapeHtml(modelLabel)}</span>`
-        })}
+      parentHash: "#action-plan",
+      breadcrumbs: [{ label: "Actions", href: "#action-plan" }, { label: "AI Suggestion Plans" }],
+      title: "AI Suggestion Plans",
+      subtitle: `Generate tailored Indoor Hacks, Low-Emission Routines & Alternatives for ${city.shortName} (${t.aqi != null ? "AQI " + t.aqi : "Live"}).`,
+      rightHtml: `<span class="px-3 py-1 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm font-semibold">${U.escapeHtml(modelLabel)}</span>`
+    })}
         <section class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md">
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="ap-ai-focus" type="text" value="${U.escapeHtml(aiFocusQuery)}" aria-label="Optional plan focus topic"

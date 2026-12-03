@@ -3,11 +3,8 @@
 
   const U = window.VAYU_UTILS;
   const STORAGE_KEY = "vayuwise_state_v3";
-  const ACCOUNT_SNAPSHOT_PREFIX = "vayuwise_account_v1_";
-  const GUEST_SNAPSHOT_KEY = "vayuwise_guest_state_v1";
   const ONBOARDED_KEY = "vayuwise_onboarded";
   const LOCATION_CACHE_KEY = "vayuwise_location_cache_v1";
-  const PROFILES_BY_UID_KEY = "vayuwise_profiles_by_uid_v1";
 
   const DEFAULT_PROFILE = {
     householdName: "",
@@ -53,17 +50,6 @@
 
   const stripUnsafeKeys = U.stripUnsafeKeys;
   const safeJsonParse = U.safeJsonParse;
-  const safePhotoUrl = U.safeImageUrl;
-
-  function sanitizeUserRecord(u) {
-    if (!u || typeof u !== "object" || !u.uid) return null;
-    return {
-      uid: String(u.uid).slice(0, 128),
-      displayName: typeof u.displayName === "string" ? u.displayName.slice(0, 120) : "",
-      email: typeof u.email === "string" ? u.email.slice(0, 160) : "",
-      photoURL: safePhotoUrl(u.photoURL)
-    };
-  }
 
   function getDefaultDoneIds() {
     return [];
@@ -103,7 +89,7 @@
 
   function readOnboardedFlag() {
     if (U.readStorage(window.localStorage, ONBOARDED_KEY, null) === "true") return true;
-    return Boolean(saved.onboarded || saved.user || saved.guestMode);
+    return Boolean(saved.onboarded);
   }
 
   const locCache = loadLocationCache();
@@ -146,8 +132,6 @@
 
   const state = {
     theme: getInitialTheme(),
-    user: sanitizeUserRecord(saved.user), // { uid, displayName, email, photoURL }
-    guestMode: Boolean(saved.guestMode),
     onboarded: readOnboardedFlag(),
     liveLocation: resolvedLiveLoc,
     locationMode: initialLocationMode, // "live" | "default" | "manual" | "pending"
@@ -180,43 +164,9 @@
     updatedAtMs: typeof saved.updatedAtMs === "number" ? saved.updatedAtMs : 0
   };
 
-  function getAccountSnapshotKey(uid) {
-    return uid ? (ACCOUNT_SNAPSHOT_PREFIX + String(uid)) : "";
-  }
-
-  function loadAccountSnapshot(uid) {
-    if (!uid) return null;
-    const raw = U.readStorage(window.localStorage, getAccountSnapshotKey(uid), null);
-    if (raw) {
-      const parsed = safeJsonParse(raw, null);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
-    }
-    const legacyProfile = loadProfileForUid(uid);
-    return legacyProfile ? { profile: legacyProfile } : null;
-  }
-
-  function saveAccountSnapshot(uid, snapshotObj) {
-    if (!uid || !snapshotObj) return;
-    U.writeStorage(window.localStorage, getAccountSnapshotKey(uid), JSON.stringify(snapshotObj));
-  }
-
-  function loadGuestSnapshot() {
-    const raw = U.readStorage(window.localStorage, GUEST_SNAPSHOT_KEY, null);
-    if (!raw) return null;
-    const parsed = safeJsonParse(raw, null);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-  }
-
-  function saveGuestSnapshot(snapshotObj) {
-    if (!snapshotObj) return;
-    U.writeStorage(window.localStorage, GUEST_SNAPSHOT_KEY, JSON.stringify(snapshotObj));
-  }
-
   function buildPersistableSnapshot() {
     return {
       theme: state.theme,
-      user: state.user,
-      guestMode: state.guestMode,
       onboarded: state.onboarded,
       liveLocation: state.liveLocation,
       locationMode: state.locationMode,
@@ -292,25 +242,6 @@
     syncLegacyCountsAndSources();
   }
 
-  function loadUidProfiles() {
-    const raw = U.readStorage(window.localStorage, PROFILES_BY_UID_KEY, null);
-    const parsed = raw ? safeJsonParse(raw, {}) : {};
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  }
-
-  function saveProfileForUid(uid, profileObj) {
-    if (!uid || !profileObj) return;
-    const map = loadUidProfiles();
-    map[uid] = JSON.parse(JSON.stringify(profileObj));
-    U.writeStorage(window.localStorage, PROFILES_BY_UID_KEY, JSON.stringify(map));
-  }
-
-  function loadProfileForUid(uid) {
-    if (!uid) return null;
-    const map = loadUidProfiles();
-    return map[uid] || null;
-  }
-
   function syncLegacyCountsAndSources() {
     const p = state.profile;
     const tierCountMap = { "1": 1, "2-3": 2, "4-5": 4, "6+": 6 };
@@ -327,7 +258,6 @@
     p.kids = p.hasChildrenUnder12 ? Math.max(1, p.members.filter(function (m) { return m.role === "Child"; }).length) : p.members.filter(function (m) { return m.role === "Child"; }).length;
     p.seniors = p.hasSeniorsOver60 ? Math.max(1, p.members.filter(function (m) { return m.role === "Senior"; }).length) : p.members.filter(function (m) { return m.role === "Senior"; }).length;
 
-    // Sync commuteModes -> commute
     if (Array.isArray(p.commuteModes) && p.commuteModes.length > 0) {
       p.commute = p.commuteModes.slice();
     } else {
@@ -337,7 +267,6 @@
       }
     }
 
-    // Sync appliances -> filtration & electricityRoutines
     if (Array.isArray(p.appliances)) {
       const filt = [];
       if (p.appliances.indexOf("Air Purifier") >= 0) filt.push("HEPA Purifier");
@@ -353,18 +282,15 @@
       }
     }
 
-    // Sync healthConditions -> sensitivity
     if (Array.isArray(p.healthConditions) && p.healthConditions.length > 0) {
       const activeCond = p.healthConditions.filter(function (h) { return h !== "None of the above"; });
       p.sensitivity = activeCond.length > 0 ? activeCond[0] : "No Known Respiratory Condition";
     }
 
-    // Sync outdoor window -> outdoorActivity
     if (p.preferredOutdoorWindow) {
       p.outdoorActivity = p.preferredOutdoorWindow;
     }
 
-    // Derive combined indoorSources summary
     const combinedSources = [];
     if ((p.gasBurnerRoutines || []).length > 0 || (p.fuelTypes || []).indexOf("LPG/Generator") >= 0) combinedSources.push("Gas Burner");
     if ((p.electricityRoutines || []).length > 0) combinedSources.push("Electric Appliances");
@@ -376,105 +302,15 @@
 
   syncLegacyCountsAndSources();
 
-  function saveState(skipCloudSync) {
+  function saveState() {
     syncLegacyCountsAndSources();
-    if (!skipCloudSync) {
-      state.updatedAtMs = Date.now();
-    }
+    state.updatedAtMs = Date.now();
     const toPersist = buildPersistableSnapshot();
     U.writeStorage(window.localStorage, STORAGE_KEY, JSON.stringify(toPersist));
-    if (state.user && state.user.uid) {
-      saveAccountSnapshot(state.user.uid, toPersist);
-      saveProfileForUid(state.user.uid, state.profile);
-    } else if (state.guestMode) {
-      saveGuestSnapshot(toPersist);
-    }
-    if (!skipCloudSync && window.VAYU_DB && window.VAYU_DB.scheduleSync) {
-      window.VAYU_DB.scheduleSync();
-    }
-  }
-
-  function persistCurrentBucketBeforeSwitch() {
-    const snap = buildPersistableSnapshot();
-    if (state.user && state.user.uid) {
-      saveAccountSnapshot(state.user.uid, snap);
-      saveProfileForUid(state.user.uid, state.profile);
-    } else if (state.guestMode) {
-      saveGuestSnapshot(snap);
-    }
-  }
-
-  function bindAuthenticatedUser(firebaseUser) {
-    if (!firebaseUser || !firebaseUser.uid) return { switchedAccount: false };
-    const incomingUid = firebaseUser.uid;
-    const prevUid = state.user && state.user.uid;
-    const switchedAccount = Boolean(prevUid && prevUid !== incomingUid) || !prevUid;
-
-    if (prevUid === incomingUid) {
-      // Same authenticated account refreshed/re-emitted — keep loaded state intact and refresh identity
-      state.user = sanitizeUserRecord({
-        uid: incomingUid,
-        displayName: firebaseUser.displayName || state.user.displayName || "",
-        email: firebaseUser.email || state.user.email || "",
-        photoURL: firebaseUser.photoURL || state.user.photoURL || ""
-      });
-      state.guestMode = false;
-      saveState(true);
-      return { switchedAccount: false };
-    }
-
-    // Switching from guest or a different authenticated user: persist outgoing bucket then load clean user snapshot
-    persistCurrentBucketBeforeSwitch();
-    const accountSnap = loadAccountSnapshot(incomingUid);
-    applyStateObject(accountSnap || {}, { preserveTheme: !prevUid && !accountSnap });
-
-    state.user = sanitizeUserRecord({
-      uid: incomingUid,
-      displayName: firebaseUser.displayName || "",
-      email: firebaseUser.email || "",
-      photoURL: firebaseUser.photoURL || ""
-    });
-    state.guestMode = false;
-    state.onboarded = true;
-    U.writeStorage(window.localStorage, ONBOARDED_KEY, "true");
-
-    // Pre-fill first household member name with user's Google name only if empty in their own profile
-    if (
-      state.profile.members &&
-      state.profile.members[0] &&
-      !state.profile.members[0].name &&
-      firebaseUser.displayName
-    ) {
-      state.profile.members[0].name = firebaseUser.displayName;
-    }
-    if (!state.profile.householdName && firebaseUser.displayName) {
-      state.profile.householdName = firebaseUser.displayName.split(" ")[0] + "'s Household";
-    }
-    saveState(true);
-    return { switchedAccount };
-  }
-
-  function enterGuestMode() {
-    const hadAuthedUser = Boolean(state.user && state.user.uid);
-    persistCurrentBucketBeforeSwitch();
-    const guestSnap = loadGuestSnapshot();
-    applyStateObject(guestSnap || {}, { preserveTheme: !hadAuthedUser && !guestSnap });
-    state.user = null;
-    state.guestMode = true;
-    state.onboarded = true;
-    U.writeStorage(window.localStorage, ONBOARDED_KEY, "true");
-    saveState(true);
   }
 
   function isPersonalizedMode() {
-    return Boolean(state.user);
-  }
-
-  function hasSavedUserProfile(uid) {
-    const id = uid || (state.user && state.user.uid);
-    if (!id) return false;
-    const savedProfile = loadProfileForUid(id);
-    return Boolean(savedProfile && savedProfile.onboardingCompleted);
+    return Boolean(state.profile && state.profile.onboardingCompleted);
   }
 
   function setOnboarded(flag) {
@@ -489,17 +325,7 @@
 
   function isOnboarded() {
     if (U.readStorage(window.localStorage, ONBOARDED_KEY, null) === "true") return true;
-    return Boolean(state.onboarded || state.user || state.guestMode);
-  }
-
-  function clearAuthenticatedUser() {
-    persistCurrentBucketBeforeSwitch();
-    state.user = null;
-    state.guestMode = false;
-    state.onboarded = false;
-    U.removeStorage(window.localStorage, ONBOARDED_KEY);
-    applyStateObject({});
-    saveState(true);
+    return Boolean(state.onboarded);
   }
 
   function setHouseholdMemberCount(count) {
@@ -519,20 +345,6 @@
     state.profile.memberCount = target;
     syncLegacyCountsAndSources();
     saveState();
-  }
-
-  function applyCloudSnapshot(remote) {
-    if (!remote || typeof remote !== "object") return;
-    // Enforce account match when remote specifies an authenticated uid
-    if (remote.uid && state.user && state.user.uid && remote.uid !== state.user.uid) {
-      return;
-    }
-    applyStateObject(remote);
-    saveState(true);
-    if (window.VayuApp && window.VayuApp.syncHeader && window.VayuApp.renderActiveRoute) {
-      window.VayuApp.syncHeader();
-      window.VayuApp.renderActiveRoute();
-    }
   }
 
   function getCity(cityIdOverride) {
@@ -746,16 +558,13 @@
   }
 
   function getUserDisplayLabel() {
-    if (state.user && state.user.displayName) return state.user.displayName;
     if (state.profile.householdName) return state.profile.householdName;
-    if (state.user && state.user.email) return state.user.email.split("@")[0];
-    return "Guest Session";
+    return "VayuWise Household";
   }
 
   function getUserInitials() {
-    const label = (state.user && state.user.displayName) ||
-      (state.profile.members && state.profile.members[0] && state.profile.members[0].name) ||
-      (state.user && state.user.email);
+    const label = state.profile.householdName ||
+      (state.profile.members && state.profile.members[0] && state.profile.members[0].name);
     if (!label) return "VW";
     const parts = label.trim().split(/\s+/);
     if (parts.length >= 2) {
@@ -828,8 +637,6 @@
     U.removeStorage(window.localStorage, STORAGE_KEY);
     U.removeStorage(window.localStorage, ONBOARDED_KEY);
     U.removeStorage(window.localStorage, LOCATION_CACHE_KEY);
-    state.user = null;
-    state.guestMode = false;
     state.onboarded = false;
     state.liveLocation = null;
     state.locationMode = "pending";
@@ -861,14 +668,8 @@
     setOnboarded,
     isOnboarded,
     isPersonalizedMode,
-    hasSavedUserProfile,
-    bindAuthenticatedUser,
-    enterGuestMode,
-    clearAuthenticatedUser,
-    loadAccountSnapshot,
     buildPersistableSnapshot,
     setHouseholdMemberCount,
-    applyCloudSnapshot,
     getCity,
     setLiveLocation,
     setDefaultLocationFallback,

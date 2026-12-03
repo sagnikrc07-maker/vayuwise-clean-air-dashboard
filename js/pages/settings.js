@@ -16,31 +16,17 @@
     if (gBtn) {
       gBtn.addEventListener("click", async function () {
         gBtn.disabled = true;
-        if (window.VAYU_TASKS && window.VAYU_TASKS.isConnected()) {
-          const res = await window.VAYU_TASKS.syncEligibleSituationAlerts({ syncAll: true });
+        if (!window.VAYU_TASKS || !window.VAYU_TASKS.isConnected()) {
           gBtn.disabled = false;
-          if (res.ok) {
-            window.VayuApp.showToast(res.createdCount > 0 ? `Synced ${res.createdCount} alert(s) to Google Tasks` : "Alerts already up to date in Google Tasks");
-          } else if (gTxt && res.error) {
-            gTxt.textContent = res.error;
-          }
+          if (gTxt) gTxt.textContent = "Alerts run locally in-browser (no external auth required).";
           return;
         }
-        if (!window.VAYU_DB || !window.VAYU_DB.connectGoogleTasks) {
-          gBtn.disabled = false;
-          return;
-        }
-        const authRes = await window.VAYU_DB.connectGoogleTasks();
+        const res = await window.VAYU_TASKS.syncEligibleSituationAlerts({ syncAll: true });
         gBtn.disabled = false;
-        if (authRes && authRes.ok) {
-          const autoCb = document.getElementById("settings-gtasks-auto");
-          if (autoCb) autoCb.checked = true;
-          if (gTxt) gTxt.textContent = `Connected${authRes.email ? " (" + authRes.email + ")" : ""}`;
-          gBtn.textContent = "Sync Alerts Now";
-          if (window.VAYU_TASKS) await window.VAYU_TASKS.syncEligibleSituationAlerts();
-          window.VayuApp.showToast("Connected & synced alerts to Google Tasks");
-        } else if (gTxt && authRes && authRes.error) {
-          gTxt.textContent = authRes.error;
+        if (res.ok) {
+          window.VayuApp.showToast(res.createdCount > 0 ? `Synced ${res.createdCount} alert(s) to Google Tasks` : "Alerts already up to date in Google Tasks");
+        } else if (gTxt && res.error) {
+          gTxt.textContent = res.error;
         }
       });
     }

@@ -71,7 +71,6 @@ describe("Accessibility landmarks and heading hierarchy across index.html & page
       "js/pages/aiAssistant.js",
       "js/pages/community.js",
       "js/pages/settings.js",
-      "js/pages/auth.js",
       "js/pages/onboarding.js"
     ];
     for (const rel of pageFiles) {

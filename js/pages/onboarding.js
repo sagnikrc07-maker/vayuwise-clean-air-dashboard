@@ -270,7 +270,7 @@
           </div>
           ${current.body}
           <div class="flex items-center justify-between pt-4 border-t border-surface-container">
-            <button id="wiz-back-btn" type="button" class="px-4 py-2 rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low">${step > 1 ? "← Back" : "← Sign in Options"}</button>
+            <button id="wiz-back-btn" type="button" class="px-4 py-2 rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low">${step > 1 ? "← Back" : "← Dashboard"}</button>
             <button id="wiz-next-btn" type="button" class="px-5 py-2.5 rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:opacity-90">${step < 4 ? "Continue →" : "Finish & Open Dashboard →"}</button>
           </div>
         </section>
@@ -291,7 +291,7 @@
     if (backBtn) {
       backBtn.addEventListener("click", function () {
         if (step > 1) { state.onboardingStep = step - 1; renderOnboardingWizard(); }
-        else { window.location.hash = "#auth"; }
+        else { window.location.hash = "#dashboard"; }
       });
     }
     const nextBtn = document.getElementById("wiz-next-btn");

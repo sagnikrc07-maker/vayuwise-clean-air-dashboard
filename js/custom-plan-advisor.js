@@ -52,16 +52,6 @@
   /** Determine sensitive-group AQI cutoffs from profile conditions and demographics. */
   function getSensitivityContext(state) {
     const st = state || (window.VAYU_STATE && window.VAYU_STATE.state) || {};
-    if (!st.user) {
-      return {
-        isSensitive: false,
-        reasons: [],
-        cautionThreshold: 91,
-        avoidThreshold: 150,
-        badgeNote: "Standard US AQI / WHO thresholds"
-      };
-    }
-
     const p = st.profile || {};
     const activeConds = Array.isArray(p.healthConditions)
       ? p.healthConditions.filter(function (c) { return c && c !== "None of the above"; })
@@ -82,7 +72,7 @@
       avoidThreshold: isSensitive ? 100 : 150,
       badgeNote: isSensitive
         ? `Strict threshold (AQI 100+ · ${reasons.slice(0, 2).join(", ")})`
-        : "Personalized standard threshold"
+        : "Standard US AQI / WHO thresholds"
     };
   }
 
@@ -812,19 +802,10 @@
 
     btn.disabled = true;
     if (!window.VAYU_TASKS.isConnected()) {
-      if (!window.VAYU_DB || !window.VAYU_DB.connectGoogleTasks) {
-        btn.disabled = false;
-        ctrl.errorMsg = "Google Tasks authorization requires HTTP/HTTPS Firebase Auth hosting.";
-        ctrl.render();
-        return;
-      }
-      const authRes = await window.VAYU_DB.connectGoogleTasks();
-      if (!authRes || !authRes.ok) {
-        btn.disabled = false;
-        ctrl.errorMsg = (authRes && authRes.error) || "Google Tasks authorization failed.";
-        ctrl.render();
-        return;
-      }
+      btn.disabled = false;
+      ctrl.errorMsg = "Google Tasks OAuth is not active in auth-free mode; your custom plan remains saved locally.";
+      ctrl.render();
+      return;
     }
 
     try {

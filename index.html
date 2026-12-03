@@ -170,7 +170,7 @@
     </a>
   </div>
 
-  <!-- ==================== STANDALONE ONBOARDING SHELL (Route: #auth & #onboarding) ==================== -->
+  <!-- ==================== STANDALONE ONBOARDING SHELL (Route: #onboarding) ==================== -->
   <div id="onboarding-shell" class="relative hidden min-h-screen flex flex-col bg-surface overflow-x-hidden">
     <div class="vayu-sky-canvas" aria-hidden="true">
       <div
@@ -207,7 +207,6 @@
       </div>
     </header>
     <main id="onboarding-main" class="relative z-10 w-full flex-1 pt-16 flex flex-col items-center justify-center">
-      <div id="page-auth" class="route-view hidden w-full"></div>
       <div id="page-onboarding"
         class="route-view hidden w-full max-w-7xl mx-auto px-margin-sm md:px-margin lg:px-margin-lg py-space-xl"></div>
     </main>
@@ -230,19 +229,17 @@
     <span id="vayu-toast-msg">Updated</span>
   </div>
 
-  <!-- Application Config (gitignored local config), Shared Utils, Data, Live Telemetry, Firebase DB, State, Pages, and Router -->
-  <script defer src="js/firebase-config.local.js"></script>
+  <!-- Application Proxy Capability Flags (gitignored local config), Shared Utils, Data, Live Telemetry, State, Pages, and Router -->
+  <script defer src="js/proxy-caps.local.js"></script>
   <script defer src="js/utils.js"></script>
   <script defer src="js/data.js"></script>
   <script defer src="js/live-telemetry.js"></script>
   <script defer src="js/recommendations.js"></script>
-  <script defer src="js/firebase-db.js"></script>
   <script defer src="js/state.js"></script>
   <script defer src="js/google-tasks.js"></script>
   <script defer src="js/ai-engine.js"></script>
   <script defer src="js/ui-components.js"></script>
   <script defer src="js/custom-plan-advisor.js"></script>
-  <script defer src="js/pages/auth.js"></script>
   <script defer src="js/pages/dashboard.js"></script>
   <script defer src="js/pages/actionPlan.js"></script>
   <script defer src="js/pages/impactTracker.js"></script>

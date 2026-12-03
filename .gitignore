@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+js/proxy-caps.local.js
 js/firebase-config.local.js
 *.pem
 *.key
